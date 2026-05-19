@@ -18,6 +18,10 @@ from services.fields import (
     unique_field_key,
 )
 from services.markdown import render_md
+from services.relations import (
+    candidate_cards,
+    related_groups_for_card,
+)
 from services.views import (
     VALID_KINDS,
     VALID_SORT_BY,
@@ -132,6 +136,41 @@ def show() -> Any:
     for c in sorted_cards:
         cards_by_status.setdefault(c.status_id, []).append(c)
 
+    # Pre-build relation panels for every visible card's modal.
+    relations_by_card = {
+        c.id: related_groups_for_card(c) for c in sorted_cards
+    }
+    # Cards available to link, per (card.id, field.id).
+    link_candidates: dict[tuple[int, int], list[Card]] = {}
+    for c in sorted_cards:
+        for entry in relations_by_card[c.id]["forward"]:
+            link_candidates[(c.id, entry["field"].id)] = candidate_cards(
+                entry["field"], c
+            )
+
+    # For the view-config modal: pickable target cards per relation field.
+    from services.relations import related_binder as _related_binder
+
+    relation_filter_options: dict[int, dict[str, Any]] = {}
+    for f in fields:
+        if f.type != "relation":
+            continue
+        target = _related_binder(f)
+        if target is None:
+            continue
+        relation_filter_options[f.id] = {
+            "field": f,
+            "binder": target,
+            "cards": list(
+                Card.select()
+                .where(
+                    (Card.binder == target)
+                    & (Card.archived_at.is_null(True))
+                )
+                .order_by(Card.title)
+            ),
+        }
+
     views = list_views(g.binder, user)
     template = f"binder/view_{view.kind}.html"
 
@@ -154,6 +193,9 @@ def show() -> Any:
         values_by_card=values_by_card,
         field_configs=field_configs,
         valid_sort_by=VALID_SORT_BY,
+        relations_by_card=relations_by_card,
+        link_candidates=link_candidates,
+        relation_filter_options=relation_filter_options,
     )
 
 
@@ -174,6 +216,14 @@ def settings() -> Any:
         for f in fields
     }
     field_configs = {f.id: config_for(f) for f in fields}
+    workspace_binders = list(
+        Binder.select()
+        .where(
+            (Binder.workspace == g.workspace)
+            & (Binder.archived_at.is_null(True))
+        )
+        .order_by(Binder.position, Binder.id)
+    )
     return render_template(
         "binder/settings.html",
         user=user,
@@ -184,6 +234,7 @@ def settings() -> Any:
         field_options_text=field_options_text,
         field_configs=field_configs,
         valid_field_types=VALID_TYPES,
+        workspace_binders=workspace_binders,
         role=g.workspace_role,
     )
 
@@ -316,6 +367,17 @@ def create_field() -> Any:
     if ftype in ("select", "multi_select") and not cfg.get("options"):
         flash("Add at least one option for a select field.", "error")
         return redirect(url_for("binder.settings"))
+    if ftype == "relation":
+        target_id = cfg.get("related_binder_id")
+        if target_id is None:
+            flash("Pick a target binder for the relation.", "error")
+            return redirect(url_for("binder.settings"))
+        target_ok = Binder.select().where(
+            (Binder.id == target_id) & (Binder.workspace == g.workspace)
+        ).exists()
+        if not target_ok:
+            flash("Target binder not in this workspace.", "error")
+            return redirect(url_for("binder.settings"))
 
     last = (
         FieldDef.select()
@@ -501,15 +563,22 @@ def update_view(view_id: int) -> Any:
     if due:
         filters["due"] = due
     field_filters: dict[str, list[str]] = {}
+    relation_filters: dict[str, list[int]] = {}
     for key in request.form.keys():
-        if not key.startswith("filter_field_"):
-            continue
-        fid = key.removeprefix("filter_field_")
-        vals = [v for v in request.form.getlist(key) if v]
-        if vals:
-            field_filters[fid] = vals
+        if key.startswith("filter_field_"):
+            fid = key.removeprefix("filter_field_")
+            vals = [v for v in request.form.getlist(key) if v]
+            if vals:
+                field_filters[fid] = vals
+        elif key.startswith("filter_relation_"):
+            fid = key.removeprefix("filter_relation_")
+            ids = [int(v) for v in request.form.getlist(key) if v.isdigit()]
+            if ids:
+                relation_filters[fid] = ids
     if field_filters:
         filters["fields"] = field_filters
+    if relation_filters:
+        filters["relations"] = relation_filters
     cfg["filters"] = filters
 
     if view.kind == "table":

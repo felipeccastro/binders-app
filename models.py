@@ -166,6 +166,22 @@ class FieldValue(BaseModel):
         indexes = ((("field", "card"), True),)
 
 
+class CardLink(BaseModel):
+    id = AutoField()
+    from_card = ForeignKeyField(Card, backref="outgoing_links", on_delete="CASCADE")
+    to_card = ForeignKeyField(Card, backref="incoming_links", on_delete="CASCADE")
+    field = ForeignKeyField(FieldDef, backref="links", on_delete="CASCADE")
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = (
+            (("from_card", "to_card", "field"), True),
+            (("to_card", "field"), False),
+            (("field",), False),
+        )
+
+
 # ---------------------------------------------------------------------------
 # Views
 # ---------------------------------------------------------------------------
@@ -429,6 +445,7 @@ def init_db() -> None:
                 Card,
                 FieldDef,
                 FieldValue,
+                CardLink,
                 View,
                 Invite,
             ],

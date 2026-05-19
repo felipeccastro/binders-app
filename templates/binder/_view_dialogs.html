@@ -110,6 +110,26 @@
         </div>
       </div>
 
+      {% set saved_rel = saved_filters.get('relations', {}) %}
+      {% for fid, opt in relation_filter_options.items() %}
+        {% set chosen = (saved_rel.get(fid|string) or saved_rel.get(fid) or []) %}
+        <div class="task-meta-row">
+          <span class="task-meta-label">{{ opt.field.name }}</span>
+          <div class="pill-group">
+            {% for c in opt.cards %}
+              <label class="pill">
+                <input type="checkbox" name="filter_relation_{{ fid }}" value="{{ c.id }}"
+                       {% if c.id in chosen %}checked{% endif %}>
+                {{ c.title }}
+              </label>
+            {% endfor %}
+            {% if not opt.cards %}
+              <span class="muted">No {{ opt.binder.name }} cards yet.</span>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+
       <div class="task-meta-row">
         <span class="task-meta-label">Due date</span>
         <select name="filter_due">

@@ -6,10 +6,11 @@ from typing import Any
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from peewee import DoesNotExist
 
-from models import Binder, Card, Status, User, WorkspaceMember
+from models import Binder, Card, FieldDef, Status, User, WorkspaceMember
 from services.auth import current_user, load_workspace
 from services.fields import apply_form
 from services.markdown import render_md
+from services.relations import add_link, remove_link, related_binder_id
 
 
 bp = Blueprint("card", __name__, url_prefix="/w/<slug>/b/<binder_slug>/cards")
@@ -200,3 +201,78 @@ def delete(card_id: int) -> Any:
         return redirect(_board_url())
     card.delete_instance()
     return redirect(_board_url())
+
+
+# ---------------------------------------------------------------------------
+# Relations
+# ---------------------------------------------------------------------------
+
+
+def _resolve_relation_field(field_id_raw: str | None) -> FieldDef | None:
+    fid = _parse_int(field_id_raw)
+    if fid is None:
+        return None
+    try:
+        f = FieldDef.get(
+            (FieldDef.id == fid)
+            & (FieldDef.binder == g.binder)
+            & (FieldDef.type == "relation")
+        )
+    except DoesNotExist:
+        return None
+    return f
+
+
+def _resolve_target_card(card_id_raw: str | None, field: FieldDef) -> Card | None:
+    cid = _parse_int(card_id_raw)
+    if cid is None:
+        return None
+    target_bid = related_binder_id(field)
+    if target_bid is None:
+        return None
+    try:
+        target = Card.get((Card.id == cid) & (Card.binder == target_bid))
+    except DoesNotExist:
+        return None
+    # Confirm the target binder belongs to the active workspace.
+    if target.binder.workspace_id != g.workspace.id:
+        return None
+    return target
+
+
+@bp.route("/<int:card_id>/link", methods=["POST"])
+def link(card_id: int) -> Any:
+    try:
+        card = Card.get((Card.id == card_id) & (Card.binder == g.binder))
+    except DoesNotExist:
+        abort(404)
+
+    field = _resolve_relation_field(request.form.get("field_id"))
+    if field is None:
+        flash("Unknown relation field.", "error")
+        return redirect(_board_url() + f"?card={card.id}")
+    target = _resolve_target_card(request.form.get("target_card_id"), field)
+    if target is None:
+        flash("Couldn't link — target card not found.", "error")
+        return redirect(_board_url() + f"?card={card.id}")
+    if add_link(card, target, field) is None:
+        flash("Couldn't create that link.", "error")
+    return redirect(_board_url() + f"?card={card.id}")
+
+
+@bp.route("/<int:card_id>/unlink", methods=["POST"])
+def unlink(card_id: int) -> Any:
+    try:
+        card = Card.get((Card.id == card_id) & (Card.binder == g.binder))
+    except DoesNotExist:
+        abort(404)
+    field = _resolve_relation_field(request.form.get("field_id"))
+    target_id = _parse_int(request.form.get("target_card_id"))
+    if field is None or target_id is None:
+        return redirect(_board_url() + f"?card={card.id}")
+    try:
+        target = Card.get_by_id(target_id)
+    except DoesNotExist:
+        return redirect(_board_url() + f"?card={card.id}")
+    remove_link(card, target, field)
+    return redirect(_board_url() + f"?card={card.id}")

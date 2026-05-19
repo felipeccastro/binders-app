@@ -106,6 +106,15 @@
       }
     });
   });
+
+  // Auto-open a card if the URL has ?card=<id> (used by relation chip links).
+  (() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('card');
+    if (!id) return;
+    const d = document.getElementById('edit-card-' + id);
+    if (d) d.showModal();
+  })();
 </script>
 {% block view_scripts %}{% endblock %}
 {% endblock %}

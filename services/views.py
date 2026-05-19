@@ -27,7 +27,7 @@ from typing import Any
 
 from peewee import fn
 
-from models import Card, FieldDef, FieldValue, Status, View
+from models import Card, CardLink, FieldDef, FieldValue, Status, View
 
 
 # ---------------------------------------------------------------------------
@@ -110,6 +110,29 @@ def filter_cards(
         for fid, vals in (filters.get("fields") or {}).items()
         if vals
     }
+    # Relation filters: {field_id: [target_card_id, ...]}.
+    raw_rel = filters.get("relations") or {}
+    relation_filters: dict[int, set[int]] = {}
+    for fid, ids in raw_rel.items():
+        try:
+            relation_filters[int(fid)] = {
+                int(x) for x in ids if str(x).isdigit()
+            }
+        except (TypeError, ValueError):
+            continue
+    # Pre-fetch the matching links: {field_id: {from_card_id, ...}}.
+    matching_from_cards: dict[int, set[int]] = {}
+    if relation_filters:
+        for fid, targets in relation_filters.items():
+            if not targets:
+                continue
+            from_ids = {
+                row.from_card_id
+                for row in CardLink.select().where(
+                    (CardLink.field == fid) & (CardLink.to_card.in_(targets))
+                )
+            }
+            matching_from_cards[fid] = from_ids
 
     today = datetime.date.today()
     week_end = today + datetime.timedelta(days=7)
@@ -168,6 +191,14 @@ def filter_cards(
                     if not any(i in allowed for i in items):
                         ok = False
                         break
+            if not ok:
+                continue
+        if matching_from_cards:
+            ok = True
+            for fid, from_ids in matching_from_cards.items():
+                if c.id not in from_ids:
+                    ok = False
+                    break
             if not ok:
                 continue
         out.append(c)

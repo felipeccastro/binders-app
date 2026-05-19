@@ -35,6 +35,7 @@ VALID_TYPES = (
     "select",
     "multi_select",
     "checkbox",
+    "relation",
 )
 
 SELECT_COLORS = {"gray", "blue", "green", "orange", "red", "purple", "pink"}
@@ -130,6 +131,10 @@ def build_config(field_type: str, form) -> dict:
                     cfg[k] = float(raw)
                 except ValueError:
                     pass
+    if field_type == "relation":
+        raw = form.get("related_binder_id")
+        if raw and raw.isdigit():
+            cfg["related_binder_id"] = int(raw)
     return cfg
 
 
@@ -206,6 +211,11 @@ def coerce_value(
             return empty(field.name)
         return True, {"value_json": json.dumps(items)}, None
 
+    if ft == "relation":
+        # Relations are managed via CardLink rows, not FieldValue. The form
+        # binder skips this type; nothing to coerce here.
+        return True, {}, None
+
     return False, {}, f"{field.name}: unsupported type"
 
 
@@ -245,6 +255,8 @@ def apply_form(card: Card, form) -> list[str]:
     fields = list_fields(card.binder)
     errors: list[str] = []
     for f in fields:
+        if f.type == "relation":
+            continue  # relations are managed via CardLink, not form values
         key = f"field_{f.id}"
         if f.type == "multi_select":
             raw: Any = form.getlist(key)

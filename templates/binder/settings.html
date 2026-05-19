@@ -30,6 +30,7 @@
     'select': 'Select',
     'multi_select': 'Multi-select',
     'checkbox': 'Checkbox',
+    'relation': 'Relation',
   } %}
 
   <section class="settings-section">
@@ -138,6 +139,16 @@
                       </div>
                     </div>
                   {% endif %}
+                  {% if f.type == 'relation' %}
+                    <div class="field">
+                      <label>Related binder</label>
+                      <input type="text" value="{% set t = field_configs[f.id].get('related_binder_id') %}{% for b in workspace_binders if b.id == t %}{{ b.name }}{% endfor %}"
+                             disabled readonly>
+                      <span class="field-hint">Target binder is locked after creation.</span>
+                      <input type="hidden" name="related_binder_id"
+                             value="{{ field_configs[f.id].get('related_binder_id', '') }}">
+                    </div>
+                  {% endif %}
                   <label class="field-required">
                     <input type="checkbox" name="required" value="1"
                            {% if f.required %}checked{% endif %}>
@@ -198,6 +209,16 @@
               <label>Max</label>
               <input type="number" name="max" step="any">
             </div>
+          </div>
+          <div class="field" data-when="relation" hidden>
+            <label>Related binder</label>
+            <select name="related_binder_id">
+              <option value="">— pick a binder —</option>
+              {% for b in workspace_binders %}
+                <option value="{{ b.id }}">{{ b.name }}</option>
+              {% endfor %}
+            </select>
+            <span class="field-hint">Cards in this binder can be linked to cards in the chosen binder.</span>
           </div>
           <label class="field-required">
             <input type="checkbox" name="required" value="1">

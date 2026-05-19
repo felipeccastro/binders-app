@@ -1551,3 +1551,111 @@ dialog::backdrop {
   align-items: center;
   gap: 0.4rem;
 }
+
+/* ── Card modal: Related section ─────────────────────────── */
+
+.task-related {
+  padding: 0.5rem 1.75rem 1.25rem;
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.related-group {
+  background: var(--page-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 0.625rem 0.75rem;
+}
+.related-group.inverse {
+  border-style: dashed;
+}
+
+.related-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.related-group-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.related-group-meta {
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-family: monospace;
+}
+
+.related-cards {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.related-card {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  font-size: 0.8125rem;
+}
+.related-card-link {
+  flex: 1;
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.related-card-link:hover { color: var(--indigo); }
+.related-unlink button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+.related-unlink button:hover {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.related-add {
+  display: flex;
+  gap: 0.4rem;
+}
+.related-add select {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+.related-add button {
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.3rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.related-add button:hover { background: var(--border); }
+
+.related-empty {
+  font-size: 0.75rem;
+  margin: 0;
+}
