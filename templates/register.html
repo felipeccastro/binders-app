@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}Join workspace — Scalar{% endblock %}
+{% block body %}
+<div class="auth-wrap">
+  <div class="auth-card">
+
+    <div class="auth-brand">
+      <div class="logo-mark">S</div>
+      <span class="auth-brand-name">Scalar</span>
+    </div>
+
+    <h1 class="auth-heading">Join workspace</h1>
+    <p class="auth-sub">You've been invited. Create a password to get started.</p>
+
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="alert {{ category }}">{{ message }}</div>
+    {% endfor %}
+
+    <form method="post">
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" value="{{ invite.email }}" disabled
+               style="opacity:.6; cursor:not-allowed">
+      </div>
+      <div class="field">
+        <label for="name">Full name</label>
+        <input type="text" id="name" name="name" placeholder="Your name"
+               required autocomplete="name">
+      </div>
+      <div class="field" style="margin-bottom: 1.25rem">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="••••••••"
+               required autocomplete="new-password">
+      </div>
+      <button type="submit" style="width: 100%">Create account</button>
+    </form>
+
+  </div>
+</div>
+{% endblock %}

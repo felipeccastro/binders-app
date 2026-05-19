@@ -1,0 +1,423 @@
+{% extends 'base.html' %}
+{% block title %}Board — Scalar{% endblock %}
+
+{% set all_tasks = tasks_todo + tasks_doing + tasks_done %}
+
+{% block body %}
+<div class="app" data-sidebar-layout>
+
+  {# ── Mobile topbar ── #}
+  <header class="topbar">
+    <button class="topbar-toggle" data-sidebar-toggle aria-label="Toggle menu">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="3" y1="6"  x2="21" y2="6"/>
+        <line x1="3" y1="12" x2="21" y2="12"/>
+        <line x1="3" y1="18" x2="21" y2="18"/>
+      </svg>
+    </button>
+    <div class="topbar-brand">
+      <div class="logo-mark">S</div>
+      Scalar
+    </div>
+  </header>
+
+  {# ── Sidebar ── #}
+  <aside class="sidebar" data-sidebar>
+    <div class="sidebar-logo">
+      <div class="logo-mark">S</div>
+      Scalar
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-label">Workspace</div>
+        <a href="{{ url_for('board') }}" class="nav-link active">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"/>
+            <rect x="14" y="3" width="7" height="7"/>
+            <rect x="3" y="14" width="7" height="7"/>
+            <rect x="14" y="14" width="7" height="7"/>
+          </svg>
+          Board
+        </a>
+        <a href="{{ url_for('members') }}" class="nav-link">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          Members
+        </a>
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="user-row">
+        <div class="avatar">{{ user.name[0] | upper }}</div>
+        <span class="user-name">{{ user.name }}</span>
+        <form method="post" action="{{ url_for('logout') }}" style="display:contents">
+          <button class="logout-btn" title="Sign out">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </button>
+        </form>
+      </div>
+    </div>
+  </aside>
+
+  {# ── Main ── #}
+  <main class="main">
+    <header class="page-header">
+      <h1 class="page-title">Board</h1>
+      <button class="btn-save-task" commandfor="new-task" command="show-modal">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        New task
+      </button>
+    </header>
+
+    <div class="page-body">
+      {% for category, message in get_flashed_messages(with_categories=true) %}
+        <div class="alert {{ category }}">{{ message }}</div>
+      {% endfor %}
+
+      <div class="kanban">
+
+        {# ── Todo ── #}
+        <section class="column" data-status="todo">
+          <div class="column-head">
+            <span class="column-name">
+              <span class="dot dot-todo"></span> Todo
+            </span>
+            <span class="column-count">{{ tasks_todo | length }}</span>
+          </div>
+          <div class="task-list">
+            {% for task in tasks_todo %}
+              {% include '_task_card.html' %}
+            {% endfor %}
+          </div>
+          {% include '_column_add.html' %}
+        </section>
+
+        {# ── Doing ── #}
+        <section class="column" data-status="doing">
+          <div class="column-head">
+            <span class="column-name">
+              <span class="dot dot-doing"></span> In Progress
+            </span>
+            <span class="column-count">{{ tasks_doing | length }}</span>
+          </div>
+          <div class="task-list">
+            {% for task in tasks_doing %}
+              {% include '_task_card.html' %}
+            {% endfor %}
+          </div>
+          {% include '_column_add.html' %}
+        </section>
+
+        {# ── Done ── #}
+        <section class="column" data-status="done">
+          <div class="column-head">
+            <span class="column-name">
+              <span class="dot dot-done"></span> Done
+            </span>
+            <span class="column-count">{{ tasks_done | length }}</span>
+          </div>
+          <div class="task-list">
+            {% for task in tasks_done %}
+              {% include '_task_card.html' %}
+            {% endfor %}
+          </div>
+          {% include '_column_add.html' %}
+        </section>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+{# ── New task dialog ── #}
+<dialog id="new-task">
+  <div class="dialog-head">
+    <span class="dialog-title">New task</span>
+    <button class="dialog-close" commandfor="new-task" command="close">✕</button>
+  </div>
+  <form method="post" action="{{ url_for('create_task') }}">
+    <div class="dialog-body">
+      <div class="field">
+        <label for="nt-title">Title</label>
+        <input type="text" id="nt-title" name="title" placeholder="Task title" required>
+      </div>
+      <div class="field">
+        <label for="nt-desc">Description</label>
+        <textarea id="nt-desc" name="description" rows="3"
+                  placeholder="Optional description…"></textarea>
+      </div>
+      <div class="field">
+        <label for="nt-status">Status</label>
+        <select id="nt-status" name="status">
+          <option value="todo">Todo</option>
+          <option value="doing">In Progress</option>
+          <option value="done">Done</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="nt-assignee">Assignee</label>
+        <select id="nt-assignee" name="assignee_id">
+          <option value="">Unassigned</option>
+          {% for u in users %}
+            <option value="{{ u.id }}">{{ u.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="secondary" commandfor="new-task" command="close">Cancel</button>
+      <button type="submit">Create task</button>
+    </div>
+  </form>
+</dialog>
+
+{# ── Edit dialogs (one per task) ── #}
+{% for task in all_tasks %}
+<dialog id="edit-{{ task.id }}" class="task-dialog">
+  <div class="dialog-head">
+    <div class="dialog-head-left">
+      <span class="task-id-badge">SCL-{{ '%03d' % task.id }}</span>
+      <span class="dialog-title">Edit task</span>
+    </div>
+    <button class="dialog-close" commandfor="edit-{{ task.id }}" command="close">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+  </div>
+
+  <form id="edit-form-{{ task.id }}" method="post"
+        action="{{ url_for('update_task', task_id=task.id) }}">
+    <div class="task-dialog-body">
+      <input class="task-title-input" type="text" name="title"
+             value="{{ task.title }}" required placeholder="Task title">
+      <div class="task-desc-input" contenteditable="true"
+           data-placeholder="Add a description…">{{ task.description | safe }}</div>
+      <input type="hidden" name="description">
+
+      <div class="task-meta-row">
+        <span class="task-meta-label">Status</span>
+        <div class="pill-group">
+          <label class="pill">
+            <input type="radio" name="status" value="todo" {% if task.status == 'todo' %}checked{% endif %}>
+            To Do
+          </label>
+          <label class="pill">
+            <input type="radio" name="status" value="doing" {% if task.status == 'doing' %}checked{% endif %}>
+            In Progress
+          </label>
+          <label class="pill">
+            <input type="radio" name="status" value="done" {% if task.status == 'done' %}checked{% endif %}>
+            Done
+          </label>
+        </div>
+      </div>
+
+      <div class="task-meta-row">
+        <span class="task-meta-label">Assignee</span>
+        <div class="pill-group">
+          <label class="pill">
+            <input type="radio" name="assignee_id" value="" {% if not task.assignee_id %}checked{% endif %}>
+            None
+          </label>
+          {% for u in users %}
+          <label class="pill">
+            <input type="radio" name="assignee_id" value="{{ u.id }}"
+                   {% if task.assignee_id == u.id %}checked{% endif %}>
+            {%- set parts = u.name.split() -%}
+            <span class="avatar sm">{{ parts[0][0]|upper }}{% if parts|length > 1 %}{{ parts[1][0]|upper }}{% endif %}</span>
+            {{ u.name }}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="task-dialog-foot">
+    <form method="post" action="{{ url_for('delete_task', task_id=task.id) }}"
+          onsubmit="return confirm('Delete this task?')">
+      <button type="submit" class="btn-delete-task">Delete task</button>
+    </form>
+    <div class="task-dialog-foot-right">
+      <button type="button" class="btn-cancel-task"
+              commandfor="edit-{{ task.id }}" command="close">Cancel</button>
+      <button type="submit" class="btn-save-task"
+              form="edit-form-{{ task.id }}">Save changes</button>
+    </div>
+  </div>
+</dialog>
+{% endfor %}
+
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1/Sortable.min.js"></script>
+<script>
+  // Rich description editor — drag-drop & paste images
+  function compressImage(file) {
+    return new Promise(resolve => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 800;
+        let w = img.naturalWidth, h = img.naturalHeight;
+        if (w > h) { if (w > MAX) { h = Math.round(h * MAX / w); w = MAX; } }
+        else        { if (h > MAX) { w = Math.round(w * MAX / h); h = MAX; } }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/jpeg', 0.65));
+      };
+      img.src = url;
+    });
+  }
+
+  async function insertImageIntoEditor(editor, file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const src = await compressImage(file);
+    editor.focus();
+    const img = document.createElement('img');
+    img.src = src;
+    const sel = window.getSelection();
+    if (sel.rangeCount && editor.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(img);
+      range.setStartAfter(img);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } else {
+      editor.appendChild(img);
+    }
+    editor.dispatchEvent(new Event('input'));
+  }
+
+  document.querySelectorAll('.task-desc-input[contenteditable]').forEach(editor => {
+    const form = editor.closest('form');
+    const hidden = form.querySelector('input[name="description"]');
+
+    // Sync innerHTML → hidden input on submit
+    form.addEventListener('submit', () => { hidden.value = editor.innerHTML; });
+
+    // Placeholder management
+    const updatePlaceholder = () => {
+      const empty = !editor.textContent.trim() && !editor.querySelector('img');
+      empty ? editor.setAttribute('data-empty', '') : editor.removeAttribute('data-empty');
+    };
+    updatePlaceholder();
+    editor.addEventListener('input', updatePlaceholder);
+
+    // Drag-over highlight (only for file drags)
+    editor.addEventListener('dragover', e => {
+      if ([...e.dataTransfer.types].includes('Files')) {
+        e.preventDefault();
+        editor.classList.add('drag-over');
+      }
+    });
+    editor.addEventListener('dragleave', e => {
+      if (!editor.contains(e.relatedTarget)) editor.classList.remove('drag-over');
+    });
+    editor.addEventListener('drop', e => {
+      editor.classList.remove('drag-over');
+      const file = [...e.dataTransfer.files].find(f => f.type.startsWith('image/'));
+      if (!file) return;
+      e.preventDefault();
+      insertImageIntoEditor(editor, file);
+    });
+
+    // Paste image from clipboard
+    editor.addEventListener('paste', e => {
+      const file = [...(e.clipboardData?.files ?? [])].find(f => f.type.startsWith('image/'));
+      if (!file) return;
+      e.preventDefault();
+      insertImageIntoEditor(editor, file);
+    });
+  });
+
+  // Column quick-add
+  document.querySelectorAll('.col-add').forEach(add => {
+    const trigger = add.querySelector('.col-add-trigger');
+    const form    = add.querySelector('.col-add-form');
+    const cancel  = add.querySelector('.col-add-cancel');
+    const status  = add.closest('[data-status]').dataset.status;
+
+    form.querySelector('[name="status"]').value = status;
+
+    trigger.addEventListener('click', () => {
+      trigger.style.display = 'none';
+      form.classList.add('open');
+      form.querySelector('textarea').focus();
+    });
+
+    cancel.addEventListener('click', () => {
+      form.classList.remove('open');
+      form.querySelector('textarea').value = '';
+      trigger.style.display = '';
+    });
+  });
+
+  document.querySelectorAll('.column').forEach(col => {
+    Sortable.create(col.querySelector('.task-list'), {
+      group: 'tasks',
+      animation: 150,
+      forceFallback: true,
+      ghostClass: 'task-ghost',
+      onEnd(evt) {
+        const taskId = evt.item.dataset.taskId;
+        const newStatus = evt.to.closest('[data-status]').dataset.status;
+        const oldStatus = evt.from.closest('[data-status]').dataset.status;
+
+        if (newStatus !== oldStatus) {
+          fetch(`/tasks/${taskId}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `status=${newStatus}`,
+          });
+
+          [evt.from, evt.to].forEach(list => {
+            const col = list.closest('[data-status]');
+            col.querySelector('.column-count').textContent = list.children.length;
+          });
+
+          // Keep the edit dialog's status pill in sync
+          const dialog = document.getElementById('edit-' + taskId);
+          if (dialog) {
+            const radio = dialog.querySelector(`input[name="status"][value="${newStatus}"]`);
+            if (radio) radio.checked = true;
+          }
+        }
+      },
+    });
+  });
+
+  // forceFallback calls preventDefault() on mousedown, killing the click event.
+  // Use mousedown/mouseup with a movement threshold to detect taps reliably.
+  document.querySelectorAll('.task-card').forEach(card => {
+    let startX = 0, startY = 0;
+    card.addEventListener('mousedown', e => { startX = e.clientX; startY = e.clientY; });
+    card.addEventListener('mouseup', e => {
+      if (Math.abs(e.clientX - startX) < 5 && Math.abs(e.clientY - startY) < 5) {
+        document.getElementById('edit-' + card.dataset.taskId).showModal();
+      }
+    });
+  });
+</script>
+
+{% endblock %}

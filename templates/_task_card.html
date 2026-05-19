@@ -1,0 +1,14 @@
+<article class="task-card" data-task-id="{{ task.id }}">
+  <div class="task-title">{{ task.title }}</div>
+  {% if task.description %}
+    <div class="task-desc">{{ task.description | striptags }}</div>
+  {% endif %}
+  <div class="task-foot">
+    <div class="assignee-chip">
+      {% if task.assignee_id %}
+        <div class="avatar sm">{{ task.assignee.name[0] | upper }}</div>
+        {{ task.assignee.name }}
+      {% endif %}
+    </div>
+  </div>
+</article>
