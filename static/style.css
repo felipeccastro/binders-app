@@ -209,7 +209,7 @@ main {
 
 .kanban {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 0.875rem;
   align-items: start;
 }
@@ -246,6 +246,14 @@ main {
 .dot-todo  { background: #52525b; }
 .dot-doing { background: var(--amber); }
 .dot-done  { background: var(--emerald); }
+
+.dot-gray   { background: #52525b; }
+.dot-blue   { background: #60a5fa; }
+.dot-green  { background: var(--emerald); }
+.dot-orange { background: #fb923c; }
+.dot-red    { background: var(--red); }
+.dot-purple { background: #c084fc; }
+.dot-pink   { background: #f472b6; }
 
 .column-count {
   font-size: 0.6875rem;
@@ -568,7 +576,8 @@ dialog::backdrop {
   user-select: none;
 }
 
-.pill input[type="radio"] { display: none; }
+.pill input[type="radio"],
+.pill input[type="checkbox"] { display: none; }
 
 .pill:hover {
   border-color: var(--muted);
@@ -844,4 +853,442 @@ dialog::backdrop {
 
   .kanban  { grid-template-columns: 1fr; }
   .two-col { grid-template-columns: 1fr; }
+  .binder-grid { grid-template-columns: 1fr; }
+  .status-form { flex-wrap: wrap; }
+}
+
+/* ── Workspace switcher ──────────────────────────────────── */
+
+.workspace-switcher {
+  border-bottom: 1px solid var(--border-soft);
+}
+.workspace-switcher > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem 1.125rem;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  border-bottom: none;
+}
+.workspace-switcher > summary::-webkit-details-marker { display: none; }
+.workspace-switcher .ws-name { flex: 1; }
+.workspace-switcher .ws-caret {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.workspace-switcher[open] .ws-caret { transform: rotate(180deg); }
+.ws-menu {
+  padding: 0.375rem;
+  background: var(--elevated);
+  border-bottom: 1px solid var(--border-soft);
+}
+.ws-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 6px;
+  color: var(--muted-hi);
+  text-decoration: none;
+  font-size: 0.8125rem;
+}
+.ws-menu-item:hover { background: var(--surface); color: var(--text); }
+.ws-menu-item.is-current { color: var(--text); font-weight: 500; }
+.logo-mark.sm {
+  width: 18px; height: 18px;
+  font-size: 0.7rem;
+  border-radius: 4px;
+}
+
+/* ── Binder grid ──────────────────────────────────────────── */
+
+.binder-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.75rem;
+}
+.binder-card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.binder-card:hover { border-color: var(--border); }
+.binder-card-ghost { opacity: 0.4; }
+.binder-card-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  text-decoration: none;
+  color: var(--text);
+}
+.binder-card-icon { font-size: 1.25rem; }
+.binder-card-body { flex: 1; min-width: 0; }
+.binder-card-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin-bottom: 0.125rem;
+}
+.binder-card-meta {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.binder-card-menu {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 1rem;
+  line-height: 1;
+}
+.binder-card-menu:hover { background: var(--elevated); color: var(--text); }
+
+/* Sidebar binder list */
+.nav-binder { gap: 0.5rem; }
+.nav-binder .binder-icon { font-size: 0.95rem; line-height: 1; }
+.nav-binder .binder-name {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Empty state ─────────────────────────────────────────── */
+
+.empty-state {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--muted);
+}
+.empty-state h2 {
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+}
+.empty-state p {
+  font-size: 0.875rem;
+  margin: 0 0 1rem;
+}
+
+/* ── Page header extras ──────────────────────────────────── */
+
+.page-header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.page-header-link, .page-header-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+}
+.page-header-link:hover, .page-header-back:hover {
+  background: var(--elevated);
+  color: var(--text);
+}
+
+/* ── Due chip ────────────────────────────────────────────── */
+
+.due-chip {
+  font-size: 0.6875rem;
+  color: var(--muted-hi);
+  background: var(--surface);
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  margin-right: 0.375rem;
+}
+
+/* ── Card edit dialog: plain textarea desc (replaces contenteditable) ── */
+
+.task-desc-textarea {
+  width: 100%;
+  background: transparent;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 0.625rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 6rem;
+  margin-bottom: 1rem;
+}
+.task-desc-textarea:focus {
+  outline: none;
+  border-color: var(--indigo);
+}
+.due-date-input {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 0.375rem 0.5rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+/* ── Settings: status list ───────────────────────────────── */
+
+.settings-section { margin-bottom: 2rem; }
+.section-sub {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  margin: -0.25rem 0 0.75rem;
+}
+.status-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.status-row:last-child { border-bottom: none; }
+.status-drag {
+  color: var(--muted);
+  cursor: grab;
+  user-select: none;
+  padding: 0 0.25rem;
+}
+.status-form {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.status-form input[type="text"] { flex: 1; min-width: 8rem; }
+.status-form select { min-width: 6rem; }
+.status-form button { background: var(--elevated); border: 1px solid var(--border); }
+.status-delete {
+  background: transparent;
+  border: 1px solid var(--border-soft);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+}
+.status-delete:hover { color: var(--red); border-color: var(--red); }
+.status-add-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-soft);
+  margin-top: 0.5rem;
+  flex-wrap: wrap;
+}
+.status-add-form input[type="text"] { flex: 1; min-width: 8rem; }
+
+/* ── Settings: field list ────────────────────────────────── */
+
+.field-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+.field-row {
+  border-bottom: 1px solid var(--border-soft);
+}
+.field-row:last-child { border-bottom: none; }
+
+.field-detail { padding: 0.5rem 0; }
+.field-detail[open] { padding-bottom: 1rem; }
+
+.field-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+.field-summary::-webkit-details-marker { display: none; }
+.field-summary::marker { content: ''; }
+
+.field-drag {
+  color: var(--muted);
+  cursor: grab;
+  user-select: none;
+  padding: 0 0.25rem;
+}
+
+.field-type-chip {
+  font-size: 0.6875rem;
+  color: var(--muted-hi);
+  background: var(--elevated);
+  border: 1px solid var(--border-soft);
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.field-name-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.field-key-mono {
+  margin-left: auto;
+  font-family: monospace;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.field-form {
+  padding: 0.75rem 0 0 1.625rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.field-form .field { margin: 0; }
+.field-form input[type="text"],
+.field-form input[type="number"],
+.field-form select,
+.field-form textarea {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 0.375rem 0.5rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+.field-form textarea { resize: vertical; min-height: 4.5rem; }
+.field-form input:focus,
+.field-form select:focus,
+.field-form textarea:focus {
+  outline: none;
+  border-color: var(--indigo);
+}
+
+.field-hint {
+  display: block;
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 0.125rem;
+}
+.field-hint code {
+  background: var(--elevated);
+  padding: 0.05rem 0.3rem;
+  border-radius: 3px;
+  font-size: 0.7rem;
+}
+
+.field-inline {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.625rem;
+}
+
+.field-required {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--muted-hi);
+  cursor: pointer;
+}
+
+.field-form-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.field-form-actions button {
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.375rem 0.875rem;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.field-form-actions button:hover { background: var(--border); }
+
+.field-delete-form {
+  padding: 0.75rem 0 0 1.625rem;
+}
+.field-delete-form .btn-delete-task {
+  font-size: 0.8125rem;
+  padding: 0.35rem 0.875rem;
+}
+
+.field-add { margin-top: 0.5rem; border-top: 1px solid var(--border-soft); }
+.field-add-trigger {
+  list-style: none;
+  cursor: pointer;
+  padding: 0.625rem 0 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--muted-hi);
+}
+.field-add-trigger::-webkit-details-marker { display: none; }
+.field-add-trigger:hover { color: var(--text); }
+.field-add[open] .field-add-trigger { color: var(--text); }
+.field-add-form { padding-left: 0; }
+
+/* ── Card modal: custom-field controls ───────────────────── */
+
+.field-meta-row { align-items: flex-start; }
+.field-meta-row .task-meta-label { padding-top: 0.4rem; }
+
+.field-control {
+  flex: 1;
+  min-width: 0;
+}
+.field-control input[type="text"],
+.field-control input[type="number"],
+.field-control textarea {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 0.4rem 0.55rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+.field-control textarea { resize: vertical; min-height: 4rem; }
+.field-control input:focus, .field-control textarea:focus {
+  outline: none;
+  border-color: var(--indigo);
+}
+
+.field-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  color: var(--muted-hi);
+  cursor: pointer;
+}
+
+.field-req {
+  color: var(--red);
+  font-weight: 600;
 }

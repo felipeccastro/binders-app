@@ -1,0 +1,110 @@
+"""Auth + workspace context helpers."""
+
+from functools import wraps
+from typing import Any, Callable
+
+from flask import abort, g, redirect, request, session, url_for
+from peewee import DoesNotExist
+
+from models import User, Workspace, WorkspaceMember
+
+
+F = Callable[..., Any]
+
+
+def public(f: F) -> F:
+    """Mark a view as not requiring authentication."""
+    f.is_public = True  # type: ignore[attr-defined]
+    return f
+
+
+def current_user() -> User | None:
+    uid = session.get("user_id")
+    if uid is None:
+        return None
+    try:
+        return User.get_by_id(uid)
+    except DoesNotExist:
+        return None
+
+
+def user_workspaces(user: User) -> list[Workspace]:
+    return list(
+        Workspace.select()
+        .join(WorkspaceMember, on=(WorkspaceMember.workspace == Workspace.id))
+        .where(
+            (WorkspaceMember.user == user)
+            & (Workspace.archived_at.is_null(True))
+        )
+        .order_by(Workspace.name)
+    )
+
+
+def membership(workspace: Workspace, user: User) -> WorkspaceMember | None:
+    try:
+        return WorkspaceMember.get(
+            (WorkspaceMember.workspace == workspace)
+            & (WorkspaceMember.user == user)
+        )
+    except DoesNotExist:
+        return None
+
+
+_ROLE_RANK = {"member": 1, "admin": 2, "owner": 3}
+
+
+def role_at_least(role: str, minimum: str) -> bool:
+    return _ROLE_RANK.get(role, 0) >= _ROLE_RANK.get(minimum, 99)
+
+
+def load_workspace(slug: str) -> Workspace:
+    """Resolve a workspace by slug and verify the current user is a member.
+
+    Sets g.workspace and g.workspace_role. Aborts 404 if not found or not a
+    member (404 rather than 403 to avoid leaking workspace existence).
+    """
+    user = current_user()
+    if user is None:
+        abort(401)
+    try:
+        workspace = Workspace.get(
+            (Workspace.slug == slug) & (Workspace.archived_at.is_null(True))
+        )
+    except DoesNotExist:
+        abort(404)
+    member = membership(workspace, user)
+    if member is None:
+        abort(404)
+    g.workspace = workspace
+    g.workspace_role = member.role
+    return workspace
+
+
+def requires(minimum_role: str) -> Callable[[F], F]:
+    """Decorator: require g.workspace_role >= minimum_role."""
+
+    def decorator(view: F) -> F:
+        @wraps(view)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            role = getattr(g, "workspace_role", None)
+            if role is None or not role_at_least(role, minimum_role):
+                abort(403)
+            return view(*args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
+def require_login_before_request() -> Any:
+    """Registered as before_request: redirect anonymous traffic to login."""
+    if request.endpoint is None or request.endpoint == "static":
+        return None
+    from flask import current_app
+
+    view = current_app.view_functions.get(request.endpoint)
+    if view is not None and getattr(view, "is_public", False):
+        return None
+    if "user_id" not in session:
+        return redirect(url_for("auth.login"))
+    return None

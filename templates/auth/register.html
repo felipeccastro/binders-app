@@ -1,15 +1,15 @@
 {% extends 'base.html' %}
-{% block title %}Join workspace — Scalar{% endblock %}
+{% block title %}Join workspace — Binders{% endblock %}
 {% block body %}
 <div class="auth-wrap">
   <div class="auth-card">
 
     <div class="auth-brand">
-      <div class="logo-mark">S</div>
-      <span class="auth-brand-name">Scalar</span>
+      <div class="logo-mark">B</div>
+      <span class="auth-brand-name">Binders</span>
     </div>
 
-    <h1 class="auth-heading">Join workspace</h1>
+    <h1 class="auth-heading">Join {{ invite.workspace.name if invite.workspace else 'workspace' }}</h1>
     <p class="auth-sub">You've been invited. Create a password to get started.</p>
 
     {% for category, message in get_flashed_messages(with_categories=true) %}

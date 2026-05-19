@@ -1,0 +1,107 @@
+# Binders
+
+## The lightweight system of record for small businesses.
+
+Your business is already running on boards and spreadsheets.
+Binders brings them together.
+
+Track clients, support, billing, onboarding, operations, and internal workflows in connected boards that stay simple as your business grows.
+
+[ Start with a template ] [ Import spreadsheet ]
+
+---
+
+Most small businesses already have:
+
+* a board for work
+* a spreadsheet for billing
+* another spreadsheet for clients
+* support messages somewhere else
+* onboarding docs scattered around
+
+It works… until everything becomes fragmented.
+
+Binders turns that operational chaos into one connected workspace.
+
+---
+
+## Built around the way businesses already operate.
+
+Create binders for:
+
+* clients
+* support
+* finance
+* product
+* operations
+
+or start from a workspace template for:
+
+* agencies
+* SaaS
+* clinics
+* schools
+* consultancies
+
+No complicated setup.
+No workflow engineering.
+No enterprise software migration.
+
+---
+
+## Boards become operational records.
+
+A client can connect to:
+
+* invoices
+* onboarding
+* support tickets
+* feature requests
+* internal tasks
+
+without duplicated cards or disconnected spreadsheets.
+
+Every workflow stays connected.
+
+---
+
+## Import your spreadsheets instantly.
+
+Upload CSV or Excel files and Binders automatically creates:
+
+* cards
+* statuses
+* views
+* relationships
+* operational structure
+
+including multi-sheet workbooks.
+
+---
+
+## Built for real operational work.
+
+* custom views
+* notifications
+* dashboards
+* recurring workflows
+* public intake forms
+* activity history
+* relationships across binders
+* localized for Brazil and Spanish-speaking teams
+
+Everything stays lightweight and understandable.
+
+---
+
+## Software that stays light.
+
+Binders gives small businesses:
+
+* the simplicity of Trello
+* the structure of operational systems
+* the flexibility to grow gradually
+
+without turning into bloated ERP software.
+
+[ Start free ]

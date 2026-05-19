@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
-{% block title %}Set up workspace — Scalar{% endblock %}
+{% block title %}Set up Binders{% endblock %}
 {% block body %}
 <div class="auth-wrap">
   <div class="auth-card">
 
     <div class="auth-brand">
-      <div class="logo-mark">S</div>
-      <span class="auth-brand-name">Scalar</span>
+      <div class="logo-mark">B</div>
+      <span class="auth-brand-name">Binders</span>
     </div>
 
     <h1 class="auth-heading">Create your workspace</h1>
@@ -16,10 +16,15 @@
       <div class="alert {{ category }}">{{ message }}</div>
     {% endfor %}
 
-    <form method="post" action="{{ url_for('setup') }}">
+    <form method="post" action="{{ url_for('auth.setup') }}">
       <div class="field">
-        <label for="name">Full name</label>
-        <input type="text" id="name" name="name" placeholder="Your name"
+        <label for="org">Organization name</label>
+        <input type="text" id="org" name="org" placeholder="Acme Inc."
+               required autocomplete="organization">
+      </div>
+      <div class="field">
+        <label for="name">Your name</label>
+        <input type="text" id="name" name="name" placeholder="Jane Doe"
                required autocomplete="name">
       </div>
       <div class="field">

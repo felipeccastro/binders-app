@@ -1,0 +1,265 @@
+{% extends '_layouts/shell.html' %}
+{% set nav_active = 'binder' %}
+{% block title %}{{ binder.name }} settings — Binders{% endblock %}
+
+{% block main %}
+<header class="page-header">
+  <div class="page-header-left">
+    <a class="page-header-back"
+       href="{{ url_for('binder.board', slug=workspace.slug, binder_slug=binder.slug) }}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+      {{ binder.name }}
+    </a>
+    <h1 class="page-title">Settings</h1>
+  </div>
+</header>
+
+<div class="page-body">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="alert {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  {% set type_labels = {
+    'text': 'Short text',
+    'textarea': 'Long text',
+    'number': 'Number',
+    'date': 'Date',
+    'select': 'Select',
+    'multi_select': 'Multi-select',
+    'checkbox': 'Checkbox',
+  } %}
+
+  <section class="settings-section">
+    <h2 class="section-title">Statuses</h2>
+    <p class="section-sub">
+      Statuses are the columns on your board. Drag to reorder.
+    </p>
+
+    <div class="card">
+      <ul class="status-list" id="status-list">
+        {% for status in statuses %}
+          <li class="status-row" data-status-id="{{ status.id }}">
+            <span class="status-drag" title="Drag to reorder">⋮⋮</span>
+            <form method="post"
+                  action="{{ url_for('binder.update_status', slug=workspace.slug, binder_slug=binder.slug, status_id=status.id) }}"
+                  class="status-form">
+              <span class="dot dot-{{ status.color }}"></span>
+              <input type="text" name="name" value="{{ status.name }}" required>
+              <select name="color">
+                {% for c in ['gray','blue','green','orange','red','purple','pink'] %}
+                  <option value="{{ c }}" {% if status.color == c %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+              </select>
+              <select name="category">
+                {% for cat, label in [('open','Open'),('in_progress','In progress'),('done','Done'),('archived','Archived')] %}
+                  <option value="{{ cat }}" {% if status.category == cat %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit">Save</button>
+            </form>
+            <form method="post"
+                  action="{{ url_for('binder.delete_status', slug=workspace.slug, binder_slug=binder.slug, status_id=status.id) }}"
+                  onsubmit="return confirm('Delete status {{ status.name }}?')"
+                  style="display:contents">
+              <button type="submit" class="status-delete" title="Delete">✕</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <form method="post"
+            action="{{ url_for('binder.create_status', slug=workspace.slug, binder_slug=binder.slug) }}"
+            class="status-add-form">
+        <input type="text" name="name" placeholder="New status name" required>
+        <select name="color">
+          {% for c in ['gray','blue','green','orange','red','purple','pink'] %}
+            <option value="{{ c }}">{{ c }}</option>
+          {% endfor %}
+        </select>
+        <select name="category">
+          <option value="open">Open</option>
+          <option value="in_progress">In progress</option>
+          <option value="done">Done</option>
+          <option value="archived">Archived</option>
+        </select>
+        <button type="submit">Add status</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="settings-section">
+    <h2 class="section-title">Fields</h2>
+    <p class="section-sub">
+      Custom fields are saved on every card in this binder. Drag to reorder.
+    </p>
+
+    <div class="card">
+      {% if fields %}
+        <ul class="field-list" id="field-list">
+          {% for f in fields %}
+            <li class="field-row" data-field-id="{{ f.id }}">
+              <details class="field-detail">
+                <summary class="field-summary">
+                  <span class="field-drag" title="Drag to reorder">⋮⋮</span>
+                  <span class="field-type-chip">{{ type_labels.get(f.type, f.type) }}</span>
+                  <span class="field-name-label">{{ f.name }}</span>
+                  {% if f.required %}<span class="badge badge-pending">required</span>{% endif %}
+                  <span class="field-key-mono">{{ f.key }}</span>
+                </summary>
+                <form method="post"
+                      action="{{ url_for('binder.update_field', slug=workspace.slug, binder_slug=binder.slug, field_id=f.id) }}"
+                      class="field-form">
+                  <div class="field">
+                    <label>Name</label>
+                    <input type="text" name="name" value="{{ f.name }}" required>
+                  </div>
+                  {% if f.type in ('select', 'multi_select') %}
+                    <div class="field">
+                      <label>Options
+                        <span class="field-hint">One per line. Use <code>Label|color</code> (colors: gray, blue, green, orange, red, purple, pink).</span>
+                      </label>
+                      <textarea name="options" rows="4">{{ field_options_text[f.id] }}</textarea>
+                    </div>
+                  {% endif %}
+                  {% if f.type == 'number' %}
+                    <div class="field-inline">
+                      <div class="field">
+                        <label>Min</label>
+                        <input type="number" name="min" step="any"
+                               value="{{ field_configs[f.id].get('min', '') }}">
+                      </div>
+                      <div class="field">
+                        <label>Max</label>
+                        <input type="number" name="max" step="any"
+                               value="{{ field_configs[f.id].get('max', '') }}">
+                      </div>
+                    </div>
+                  {% endif %}
+                  <label class="field-required">
+                    <input type="checkbox" name="required" value="1"
+                           {% if f.required %}checked{% endif %}>
+                    Required
+                  </label>
+                  <div class="field-form-actions">
+                    <button type="submit">Save</button>
+                  </div>
+                </form>
+                <form method="post"
+                      action="{{ url_for('binder.delete_field', slug=workspace.slug, binder_slug=binder.slug, field_id=f.id) }}"
+                      onsubmit="return confirm('Delete field {{ f.name }}? Existing values will be lost.')"
+                      class="field-delete-form">
+                  <button type="submit" class="btn-delete-task">Delete field</button>
+                </form>
+              </details>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="section-sub" style="margin:0.25rem 0 1rem;">
+          No fields yet. Add one below.
+        </p>
+      {% endif %}
+
+      <details class="field-add">
+        <summary class="field-add-trigger">+ Add field</summary>
+        <form method="post"
+              action="{{ url_for('binder.create_field', slug=workspace.slug, binder_slug=binder.slug) }}"
+              class="field-form field-add-form"
+              data-add-form>
+          <div class="field-inline">
+            <div class="field">
+              <label>Name</label>
+              <input type="text" name="name" placeholder="e.g. Priority" required>
+            </div>
+            <div class="field">
+              <label>Type</label>
+              <select name="type" data-type-select>
+                {% for t in valid_field_types %}
+                  <option value="{{ t }}">{{ type_labels.get(t, t) }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="field" data-when="select,multi_select" hidden>
+            <label>Options
+              <span class="field-hint">One per line. Use <code>Label|color</code>.</span>
+            </label>
+            <textarea name="options" rows="4" placeholder="High|red&#10;Medium|orange&#10;Low|gray"></textarea>
+          </div>
+          <div class="field-inline" data-when="number" hidden>
+            <div class="field">
+              <label>Min</label>
+              <input type="number" name="min" step="any">
+            </div>
+            <div class="field">
+              <label>Max</label>
+              <input type="number" name="max" step="any">
+            </div>
+          </div>
+          <label class="field-required">
+            <input type="checkbox" name="required" value="1">
+            Required
+          </label>
+          <div class="field-form-actions">
+            <button type="submit">Add field</button>
+          </div>
+        </form>
+      </details>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1/Sortable.min.js"></script>
+<script>
+  const statusList = document.getElementById('status-list');
+  if (statusList) {
+    Sortable.create(statusList, {
+      handle: '.status-drag',
+      animation: 150,
+      onEnd() {
+        const ids = [...statusList.querySelectorAll('.status-row')]
+          .map(el => el.dataset.statusId);
+        const fd = new FormData();
+        ids.forEach(id => fd.append('status_id', id));
+        fetch('{{ url_for("binder.reorder_statuses", slug=workspace.slug, binder_slug=binder.slug) }}',
+              { method: 'POST', body: fd });
+      }
+    });
+  }
+
+  const fieldList = document.getElementById('field-list');
+  if (fieldList) {
+    Sortable.create(fieldList, {
+      handle: '.field-drag',
+      animation: 150,
+      onEnd() {
+        const ids = [...fieldList.querySelectorAll('.field-row')]
+          .map(el => el.dataset.fieldId);
+        const fd = new FormData();
+        ids.forEach(id => fd.append('field_id', id));
+        fetch('{{ url_for("binder.reorder_fields", slug=workspace.slug, binder_slug=binder.slug) }}',
+              { method: 'POST', body: fd });
+      }
+    });
+  }
+
+  // Add-field form: show only the config block matching the selected type.
+  document.querySelectorAll('[data-add-form]').forEach(form => {
+    const sel = form.querySelector('[data-type-select]');
+    const sync = () => {
+      const t = sel.value;
+      form.querySelectorAll('[data-when]').forEach(el => {
+        const types = el.dataset.when.split(',');
+        el.hidden = !types.includes(t);
+      });
+    };
+    sel.addEventListener('change', sync);
+    sync();
+  });
+</script>
+{% endblock %}

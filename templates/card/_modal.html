@@ -1,0 +1,83 @@
+<dialog id="edit-card-{{ card.id }}" class="task-dialog">
+  <div class="dialog-head">
+    <div class="dialog-head-left">
+      <span class="task-id-badge">{{ binder.name[:3] | upper }}-{{ '%03d' % card.id }}</span>
+      <span class="dialog-title">Edit card</span>
+    </div>
+    <button class="dialog-close" commandfor="edit-card-{{ card.id }}" command="close">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+  </div>
+
+  <form id="edit-card-form-{{ card.id }}" method="post"
+        action="{{ url_for('card.update', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}">
+    <div class="task-dialog-body">
+      <input class="task-title-input" type="text" name="title"
+             value="{{ card.title }}" required placeholder="Card title">
+      <textarea class="task-desc-textarea" name="description"
+                rows="5" placeholder="Add a description…">{{ card.description_md }}</textarea>
+
+      <div class="task-meta-row">
+        <span class="task-meta-label">Status</span>
+        <div class="pill-group">
+          {% for s in statuses %}
+            <label class="pill">
+              <input type="radio" name="status_id" value="{{ s.id }}"
+                     {% if card.status_id == s.id %}checked{% endif %}>
+              <span class="dot dot-{{ s.color }}"></span> {{ s.name }}
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="task-meta-row">
+        <span class="task-meta-label">Assignee</span>
+        <div class="pill-group">
+          <label class="pill">
+            <input type="radio" name="assignee_id" value=""
+                   {% if not card.assignee_id %}checked{% endif %}>
+            None
+          </label>
+          {% for u in users %}
+            <label class="pill">
+              <input type="radio" name="assignee_id" value="{{ u.id }}"
+                     {% if card.assignee_id == u.id %}checked{% endif %}>
+              {%- set parts = u.name.split() -%}
+              <span class="avatar sm">{{ parts[0][0]|upper }}{% if parts|length > 1 %}{{ parts[1][0]|upper }}{% endif %}</span>
+              {{ u.name }}
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="task-meta-row">
+        <span class="task-meta-label">Due date</span>
+        <input type="date" name="due_date"
+               value="{{ card.due_date.isoformat() if card.due_date else '' }}"
+               class="due-date-input">
+      </div>
+
+      {% if fields %}
+        {% set card_values = values_by_card.get(card.id, {}) %}
+        {% include 'card/_fields.html' %}
+      {% endif %}
+    </div>
+  </form>
+
+  <div class="task-dialog-foot">
+    <form method="post"
+          action="{{ url_for('card.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+          onsubmit="return confirm('Delete this card?')">
+      <button type="submit" class="btn-delete-task">Delete card</button>
+    </form>
+    <div class="task-dialog-foot-right">
+      <button type="button" class="btn-cancel-task"
+              commandfor="edit-card-{{ card.id }}" command="close">Cancel</button>
+      <button type="submit" class="btn-save-task"
+              form="edit-card-form-{{ card.id }}">Save changes</button>
+    </div>
+  </div>
+</dialog>

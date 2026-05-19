@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
-{% block title %}Sign in — Scalar{% endblock %}
+{% block title %}Sign in — Binders{% endblock %}
 {% block body %}
 <div class="auth-wrap">
   <div class="auth-card">
 
     <div class="auth-brand">
-      <div class="logo-mark">S</div>
-      <span class="auth-brand-name">Scalar</span>
+      <div class="logo-mark">B</div>
+      <span class="auth-brand-name">Binders</span>
     </div>
 
     <h1 class="auth-heading">Welcome back</h1>
@@ -16,7 +16,7 @@
       <div class="alert {{ category }}">{{ message }}</div>
     {% endfor %}
 
-    <form method="post" action="{{ url_for('login') }}">
+    <form method="post" action="{{ url_for('auth.login') }}">
       <div class="field">
         <label for="email">Email</label>
         <input type="email" id="email" name="email" placeholder="you@example.com"

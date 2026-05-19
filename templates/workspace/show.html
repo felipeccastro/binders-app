@@ -1,0 +1,132 @@
+{% extends '_layouts/shell.html' %}
+{% set nav_active = 'binders' %}
+{% block title %}{{ workspace.name }} — Binders{% endblock %}
+
+{% block main %}
+<header class="page-header">
+  <h1 class="page-title">{{ workspace.name }}</h1>
+  {% if role in ('owner', 'admin') %}
+    <button class="btn-save-task" commandfor="new-binder" command="show-modal">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      New binder
+    </button>
+  {% endif %}
+</header>
+
+<div class="page-body">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="alert {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  {% if not binders %}
+    <div class="empty-state">
+      <h2>No binders yet</h2>
+      <p>Create your first binder to start organizing work.</p>
+      {% if role in ('owner', 'admin') %}
+        <button class="btn-save-task" commandfor="new-binder" command="show-modal">
+          Create a binder
+        </button>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="binder-grid" id="binder-grid">
+      {% for b in binders %}
+        <div class="binder-card" data-binder-id="{{ b.id }}">
+          <a class="binder-card-link"
+             href="{{ url_for('binder.board', slug=workspace.slug, binder_slug=b.slug) }}">
+            <div class="binder-card-icon">📒</div>
+            <div class="binder-card-body">
+              <div class="binder-card-name">{{ b.name }}</div>
+              <div class="binder-card-meta">
+                {{ binder_counts.get(b.id, 0) }}
+                card{% if binder_counts.get(b.id, 0) != 1 %}s{% endif %}
+              </div>
+            </div>
+          </a>
+          {% if role in ('owner', 'admin') %}
+            <button class="binder-card-menu"
+                    type="button"
+                    commandfor="binder-actions-{{ b.id }}"
+                    command="show-modal">⋮</button>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block dialogs %}
+{% if role in ('owner', 'admin') %}
+<dialog id="new-binder">
+  <div class="dialog-head">
+    <span class="dialog-title">New binder</span>
+    <button class="dialog-close" commandfor="new-binder" command="close">✕</button>
+  </div>
+  <form method="post" action="{{ url_for('workspace.create_binder', slug=workspace.slug) }}">
+    <div class="dialog-body">
+      <div class="field">
+        <label for="nb-name">Name</label>
+        <input type="text" id="nb-name" name="name"
+               placeholder="e.g. Clients, Invoices, Tickets" required autofocus>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="secondary"
+              commandfor="new-binder" command="close">Cancel</button>
+      <button type="submit">Create binder</button>
+    </div>
+  </form>
+</dialog>
+
+{% for b in binders %}
+<dialog id="binder-actions-{{ b.id }}">
+  <div class="dialog-head">
+    <span class="dialog-title">{{ b.name }}</span>
+    <button class="dialog-close" commandfor="binder-actions-{{ b.id }}" command="close">✕</button>
+  </div>
+  <div class="dialog-body">
+    <form method="post"
+          action="{{ url_for('workspace.rename_binder', slug=workspace.slug, binder_id=b.id) }}"
+          style="display:flex; gap:.5rem; margin-bottom:.75rem">
+      <input type="text" name="name" value="{{ b.name }}" required style="flex:1">
+      <button type="submit">Rename</button>
+    </form>
+    <form method="post"
+          action="{{ url_for('workspace.archive_binder', slug=workspace.slug, binder_id=b.id) }}"
+          onsubmit="return confirm('Archive this binder? Cards will be hidden until restored.')">
+      <button type="submit" class="btn-delete-task">Archive binder</button>
+    </form>
+  </div>
+</dialog>
+{% endfor %}
+{% endif %}
+{% endblock %}
+
+{% block page_scripts %}
+{% if role in ('owner', 'admin') and binders %}
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1/Sortable.min.js"></script>
+<script>
+  const grid = document.getElementById('binder-grid');
+  if (grid) {
+    Sortable.create(grid, {
+      animation: 150,
+      ghostClass: 'binder-card-ghost',
+      draggable: '.binder-card',
+      onEnd() {
+        const ids = [...grid.querySelectorAll('.binder-card')]
+          .map(el => el.dataset.binderId);
+        const fd = new FormData();
+        ids.forEach(id => fd.append('binder_id', id));
+        fetch('{{ url_for("workspace.reorder_binders", slug=workspace.slug) }}',
+              { method: 'POST', body: fd });
+      }
+    });
+  }
+</script>
+{% endif %}
+{% endblock %}

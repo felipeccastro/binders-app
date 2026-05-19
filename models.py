@@ -1,22 +1,31 @@
 import datetime
+import re
 
 from peewee import (
     AutoField,
     BooleanField,
     CharField,
+    DateField,
     DateTimeField,
+    FloatField,
     ForeignKeyField,
+    IntegerField,
     Model,
     SqliteDatabase,
     TextField,
 )
 
-db = SqliteDatabase("scalar.db")
+db = SqliteDatabase("app.db", pragmas={"journal_mode": "wal", "foreign_keys": 1})
 
 
 class BaseModel(Model):
     class Meta:
         database = db
+
+
+# ---------------------------------------------------------------------------
+# Identity
+# ---------------------------------------------------------------------------
 
 
 class User(BaseModel):
@@ -27,26 +36,352 @@ class User(BaseModel):
     created_at = DateTimeField(default=datetime.datetime.now)
 
 
-class Task(BaseModel):
+# ---------------------------------------------------------------------------
+# Workspace
+# ---------------------------------------------------------------------------
+
+
+class Workspace(BaseModel):
     id = AutoField()
+    slug = CharField(unique=True)
+    name = CharField()
+    locale = CharField(default="en")
+    currency = CharField(default="USD")
+    owner = ForeignKeyField(User, backref="owned_workspaces")
+    archived_at = DateTimeField(null=True)
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+
+class WorkspaceMember(BaseModel):
+    id = AutoField()
+    workspace = ForeignKeyField(Workspace, backref="members", on_delete="CASCADE")
+    user = ForeignKeyField(User, backref="memberships", on_delete="CASCADE")
+    role = CharField(default="member")  # owner | admin | member
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = ((("workspace", "user"), True),)
+
+
+# ---------------------------------------------------------------------------
+# Binder + Status
+# ---------------------------------------------------------------------------
+
+
+class Binder(BaseModel):
+    id = AutoField()
+    workspace = ForeignKeyField(Workspace, backref="binders", on_delete="CASCADE")
+    slug = CharField()
+    name = CharField()
+    icon = CharField(default="folder")
+    type = CharField(default="standard")  # standard | user
+    position = IntegerField(default=0)
+    archived_at = DateTimeField(null=True)
+    created_by = ForeignKeyField(User, backref="created_binders", null=True)
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = ((("workspace", "slug"), True),)
+
+
+class Status(BaseModel):
+    id = AutoField()
+    binder = ForeignKeyField(Binder, backref="statuses", on_delete="CASCADE")
+    name = CharField()
+    color = CharField(default="gray")  # gray | blue | green | orange | red | purple | pink
+    position = IntegerField(default=0)
+    category = CharField(default="open")  # open | in_progress | done | archived
+
+    class Meta:
+        database = db
+        indexes = ((("binder", "position"), False),)
+
+
+# ---------------------------------------------------------------------------
+# Card
+# ---------------------------------------------------------------------------
+
+
+class Card(BaseModel):
+    id = AutoField()
+    binder = ForeignKeyField(Binder, backref="cards", on_delete="CASCADE")
     title = CharField()
-    description = TextField(default="")
-    status = CharField(default="todo")  # todo | doing | done
-    assignee = ForeignKeyField(User, null=True, backref="assigned_tasks")
-    created_by = ForeignKeyField(User, backref="created_tasks")
+    description_md = TextField(default="")
+    status = ForeignKeyField(Status, backref="cards", null=True, on_delete="SET NULL")
+    assignee = ForeignKeyField(User, backref="assigned_cards", null=True)
+    due_date = DateField(null=True)
+    position = IntegerField(default=0)
+    created_by = ForeignKeyField(User, backref="created_cards", null=True)
     created_at = DateTimeField(default=datetime.datetime.now)
     updated_at = DateTimeField(default=datetime.datetime.now)
+    archived_at = DateTimeField(null=True)
+
+    class Meta:
+        database = db
+        indexes = (
+            (("binder", "status", "position"), False),
+            (("assignee",), False),
+            (("due_date",), False),
+        )
+
+
+# ---------------------------------------------------------------------------
+# Custom fields
+# ---------------------------------------------------------------------------
+
+
+class FieldDef(BaseModel):
+    id = AutoField()
+    binder = ForeignKeyField(Binder, backref="field_defs", on_delete="CASCADE")
+    key = CharField()
+    name = CharField()
+    type = CharField()  # text|textarea|number|date|select|multi_select|checkbox
+    position = IntegerField(default=0)
+    config_json = TextField(default="{}")
+    required = BooleanField(default=False)
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = (
+            (("binder", "key"), True),
+            (("binder", "position"), False),
+        )
+
+
+class FieldValue(BaseModel):
+    id = AutoField()
+    card = ForeignKeyField(Card, backref="field_values", on_delete="CASCADE")
+    field = ForeignKeyField(FieldDef, backref="values", on_delete="CASCADE")
+    value_text = TextField(null=True)
+    value_num = FloatField(null=True)
+    value_date = DateField(null=True)
+    value_bool = BooleanField(null=True)
+    value_json = TextField(null=True)
+
+    class Meta:
+        database = db
+        indexes = ((("field", "card"), True),)
+
+
+# ---------------------------------------------------------------------------
+# Invite
+# ---------------------------------------------------------------------------
 
 
 class Invite(BaseModel):
     id = AutoField()
+    workspace = ForeignKeyField(Workspace, backref="invites", on_delete="CASCADE", null=True)
     email = CharField()
     token = CharField(unique=True)
+    role = CharField(default="member")
     invited_by = ForeignKeyField(User, backref="sent_invites")
     accepted = BooleanField(default=False)
     created_at = DateTimeField(default=datetime.datetime.now)
 
 
+# ---------------------------------------------------------------------------
+# Slug helpers
+# ---------------------------------------------------------------------------
+
+
+_SLUG_STRIP = re.compile(r"[^a-z0-9]+")
+
+
+def slugify(text: str) -> str:
+    s = _SLUG_STRIP.sub("-", text.lower()).strip("-")
+    return s or "untitled"
+
+
+def unique_workspace_slug(name: str) -> str:
+    base = slugify(name)
+    candidate = base
+    n = 2
+    while Workspace.select().where(Workspace.slug == candidate).exists():
+        candidate = f"{base}-{n}"
+        n += 1
+    return candidate
+
+
+def unique_binder_slug(workspace: Workspace, name: str) -> str:
+    base = slugify(name)
+    candidate = base
+    n = 2
+    while (
+        Binder.select()
+        .where((Binder.workspace == workspace) & (Binder.slug == candidate))
+        .exists()
+    ):
+        candidate = f"{base}-{n}"
+        n += 1
+    return candidate
+
+
+# ---------------------------------------------------------------------------
+# Default statuses
+# ---------------------------------------------------------------------------
+
+DEFAULT_STATUSES = [
+    ("Todo", "gray", "open"),
+    ("In Progress", "blue", "in_progress"),
+    ("Done", "green", "done"),
+]
+
+
+def seed_default_statuses(binder: Binder) -> list[Status]:
+    rows: list[Status] = []
+    for pos, (name, color, category) in enumerate(DEFAULT_STATUSES):
+        rows.append(
+            Status.create(
+                binder=binder,
+                name=name,
+                color=color,
+                category=category,
+                position=pos,
+            )
+        )
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# DB lifecycle + migration
+# ---------------------------------------------------------------------------
+
+
+def _legacy_task_table_exists() -> bool:
+    cur = db.execute_sql(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='task'"
+    )
+    return cur.fetchone() is not None
+
+
+def _legacy_task_is_v0() -> bool:
+    """Detect the original Linear-clone schema: a `task` table with `status` CHAR."""
+    if not _legacy_task_table_exists():
+        return False
+    cur = db.execute_sql("PRAGMA table_info(task)")
+    cols = {row[1] for row in cur.fetchall()}
+    return "status" in cols and "binder_id" not in cols
+
+
+def _column_exists(table: str, column: str) -> bool:
+    cur = db.execute_sql(f"PRAGMA table_info({table})")
+    return any(row[1] == column for row in cur.fetchall())
+
+
+def _migrate_v0_to_binders() -> None:
+    """One-shot migration from the original kanban schema to Binders schema."""
+    # Read out legacy tasks before we touch them.
+    legacy_rows = list(
+        db.execute_sql(
+            "SELECT id, title, description, status, assignee_id, created_by_id, "
+            "created_at, updated_at FROM task ORDER BY id"
+        ).fetchall()
+    )
+
+    # Pick an owner: first user by id (the seeded admin).
+    owner_row = db.execute_sql(
+        "SELECT id, name FROM user ORDER BY id LIMIT 1"
+    ).fetchone()
+    if owner_row is None:
+        # No user yet; nothing to migrate. Just drop the legacy table.
+        db.execute_sql("DROP TABLE IF EXISTS task")
+        return
+
+    owner_id, owner_name = owner_row
+    owner = User.get_by_id(owner_id)
+
+    # Workspace name: use owner's first name (best-effort default; user can rename).
+    first = owner_name.split()[0] if owner_name else "My"
+    ws_name = f"{first}'s Workspace"
+    workspace = Workspace.create(
+        slug=unique_workspace_slug(ws_name),
+        name=ws_name,
+        owner=owner,
+    )
+    WorkspaceMember.create(workspace=workspace, user=owner, role="owner")
+
+    # Tasks binder.
+    binder = Binder.create(
+        workspace=workspace,
+        slug=unique_binder_slug(workspace, "Tasks"),
+        name="Tasks",
+        icon="check-square",
+        position=0,
+        created_by=owner,
+    )
+    statuses = seed_default_statuses(binder)
+    legacy_status_to_new = {
+        "todo": statuses[0],
+        "doing": statuses[1],
+        "done": statuses[2],
+    }
+
+    for pos, row in enumerate(legacy_rows):
+        (
+            _legacy_id,
+            title,
+            description,
+            legacy_status,
+            assignee_id,
+            created_by_id,
+            created_at,
+            updated_at,
+        ) = row
+        status = legacy_status_to_new.get(legacy_status, statuses[0])
+        assignee = None
+        if assignee_id is not None:
+            try:
+                assignee = User.get_by_id(assignee_id)
+            except User.DoesNotExist:
+                assignee = None
+        created_by = None
+        if created_by_id is not None:
+            try:
+                created_by = User.get_by_id(created_by_id)
+            except User.DoesNotExist:
+                created_by = None
+        Card.create(
+            binder=binder,
+            title=title or "Untitled",
+            description_md=description or "",
+            status=status,
+            assignee=assignee,
+            created_by=created_by,
+            position=pos,
+            created_at=created_at or datetime.datetime.now(),
+            updated_at=updated_at or datetime.datetime.now(),
+        )
+
+    # Bind any pre-existing pending invites to the new workspace.
+    if not _column_exists("invite", "workspace_id"):
+        db.execute_sql("ALTER TABLE invite ADD COLUMN workspace_id INTEGER")
+    if not _column_exists("invite", "role"):
+        db.execute_sql("ALTER TABLE invite ADD COLUMN role VARCHAR(255) DEFAULT 'member'")
+    db.execute_sql("UPDATE invite SET workspace_id = ? WHERE workspace_id IS NULL", (workspace.id,))
+
+    db.execute_sql("DROP TABLE task")
+
+
 def init_db() -> None:
     with db:
-        db.create_tables([User, Task, Invite], safe=True)
+        needs_migration = _legacy_task_is_v0()
+        db.create_tables(
+            [
+                User,
+                Workspace,
+                WorkspaceMember,
+                Binder,
+                Status,
+                Card,
+                FieldDef,
+                FieldValue,
+                Invite,
+            ],
+            safe=True,
+        )
+        if needs_migration:
+            with db.atomic():
+                _migrate_v0_to_binders()

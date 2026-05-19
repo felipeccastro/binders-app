@@ -1,0 +1,73 @@
+{# Renders custom field inputs for a card (or a blank set if `card` is None).
+   Inputs: fields, field_configs, card (optional), card_values (optional).
+   Each input name is `field_<id>`. multi_select uses checkboxes. #}
+
+{% for f in fields %}
+  {% set cfg = field_configs[f.id] %}
+  {% set fv = (card_values or {}).get(f.id) %}
+  <div class="task-meta-row field-meta-row">
+    <span class="task-meta-label">
+      {{ f.name }}{% if f.required %} <span class="field-req">*</span>{% endif %}
+    </span>
+    <div class="field-control">
+      {% if f.type == 'text' %}
+        <input type="text" name="field_{{ f.id }}"
+               value="{{ fv.value_text if fv and fv.value_text else '' }}"
+               {% if f.required %}required{% endif %}>
+
+      {% elif f.type == 'textarea' %}
+        <textarea name="field_{{ f.id }}" rows="3"
+                  {% if f.required %}required{% endif %}>{{ fv.value_text if fv and fv.value_text else '' }}</textarea>
+
+      {% elif f.type == 'number' %}
+        <input type="number" name="field_{{ f.id }}" step="any"
+               value="{{ fv.value_num if fv and fv.value_num is not none else '' }}"
+               {% if cfg.get('min') is not none %}min="{{ cfg['min'] }}"{% endif %}
+               {% if cfg.get('max') is not none %}max="{{ cfg['max'] }}"{% endif %}
+               {% if f.required %}required{% endif %}>
+
+      {% elif f.type == 'date' %}
+        <input type="date" name="field_{{ f.id }}"
+               class="due-date-input"
+               value="{{ fv.value_date.isoformat() if fv and fv.value_date else '' }}"
+               {% if f.required %}required{% endif %}>
+
+      {% elif f.type == 'checkbox' %}
+        <label class="field-checkbox">
+          <input type="checkbox" name="field_{{ f.id }}" value="1"
+                 {% if fv and fv.value_bool %}checked{% endif %}>
+          <span>Enabled</span>
+        </label>
+
+      {% elif f.type == 'select' %}
+        <div class="pill-group">
+          <label class="pill">
+            <input type="radio" name="field_{{ f.id }}" value=""
+                   {% if not fv or not fv.value_text %}checked{% endif %}>
+            None
+          </label>
+          {% for opt in cfg.get('options', []) %}
+            <label class="pill">
+              <input type="radio" name="field_{{ f.id }}" value="{{ opt.value }}"
+                     {% if fv and fv.value_text == opt.value %}checked{% endif %}>
+              <span class="dot dot-{{ opt.color }}"></span> {{ opt.label }}
+            </label>
+          {% endfor %}
+        </div>
+
+      {% elif f.type == 'multi_select' %}
+        {% set raw_json = fv.value_json if fv else None %}
+        {% set selected = (raw_json | fromjson) if raw_json else [] %}
+        <div class="pill-group">
+          {% for opt in cfg.get('options', []) %}
+            <label class="pill">
+              <input type="checkbox" name="field_{{ f.id }}" value="{{ opt.value }}"
+                     {% if opt.value in selected %}checked{% endif %}>
+              <span class="dot dot-{{ opt.color }}"></span> {{ opt.label }}
+            </label>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endfor %}
