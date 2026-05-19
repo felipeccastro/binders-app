@@ -1,0 +1,55 @@
+{% extends '_layouts/shell.html' %}
+{% set nav_active = 'binder' %}
+{% block title %}Forms — {{ binder.name }}{% endblock %}
+
+{% block main %}
+<header class="page-header">
+  <div class="page-header-left">
+    <a class="page-header-back"
+       href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=binder.slug) }}">
+      ‹ {{ binder.name }}
+    </a>
+    <h1 class="page-title">Forms</h1>
+  </div>
+  <a class="btn-save-task"
+     href="{{ url_for('forms_admin.create', slug=workspace.slug, binder_slug=binder.slug) }}">
+    + New form
+  </a>
+</header>
+
+<div class="page-body">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="alert {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  {% if not forms %}
+    <div class="empty-state">
+      <h2>No forms yet</h2>
+      <p>Forms let people submit cards to <strong>{{ binder.name }}</strong> without an account.</p>
+    </div>
+  {% else %}
+    <ul class="form-list">
+      {% for f in forms %}
+        <li class="form-row">
+          <div class="form-row-main">
+            <a class="form-row-name"
+               href="{{ url_for('forms_admin.edit', slug=workspace.slug, binder_slug=binder.slug, form_id=f.id) }}">
+              {{ f.name }}
+            </a>
+            <a class="form-row-url"
+               href="{{ url_for('forms_public.show', ws_slug=workspace.slug, form_slug=f.slug, _external=True) }}"
+               target="_blank">
+              /f/{{ workspace.slug }}/{{ f.slug }}
+            </a>
+          </div>
+          <form method="post" class="form-row-archive"
+                action="{{ url_for('forms_admin.archive', slug=workspace.slug, binder_slug=binder.slug, form_id=f.id) }}"
+                onsubmit="return confirm('Archive {{ f.name }}?')">
+            <button type="submit">Archive</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endblock %}

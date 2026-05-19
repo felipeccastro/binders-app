@@ -14,6 +14,7 @@ from routes import (
     binder,
     card,
     comments,
+    forms,
     imports,
     members,
     notifications,
@@ -90,6 +91,8 @@ def create_app() -> Flask:
     app.register_blueprint(attachments.bp)
     app.register_blueprint(notifications.bp)
     app.register_blueprint(search.bp)
+    app.register_blueprint(forms.public_bp)
+    app.register_blueprint(forms.admin_bp)
 
     @app.route("/")
     def home() -> Any:

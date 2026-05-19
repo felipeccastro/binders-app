@@ -1,0 +1,135 @@
+{% extends '_layouts/shell.html' %}
+{% set nav_active = 'binder' %}
+{% block title %}{% if form %}{{ form.name }}{% else %}New form{% endif %} — {{ binder.name }}{% endblock %}
+
+{% block main %}
+{% set selected_kinds = selected | map(attribute='kind') | list %}
+{% set include_title = 'title' in selected_kinds %}
+{% set desc_entry = (selected | selectattr('kind','equalto','description') | list | first) %}
+{% set selected_field_entries = selected | selectattr('kind','equalto','field') | list %}
+{% set selected_field_map = {} %}
+{% for e in selected_field_entries %}{% set _ = selected_field_map.update({e.field_id: e}) %}{% endfor %}
+
+<header class="page-header">
+  <div class="page-header-left">
+    <a class="page-header-back"
+       href="{{ url_for('forms_admin.index', slug=workspace.slug, binder_slug=binder.slug) }}">‹ Forms</a>
+    <h1 class="page-title">
+      {% if form %}Edit form{% else %}New form{% endif %}
+    </h1>
+  </div>
+</header>
+
+<div class="page-body">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="alert {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  <form method="post" class="form-edit"
+        action="{% if form %}{{ url_for('forms_admin.edit', slug=workspace.slug, binder_slug=binder.slug, form_id=form.id) }}{% else %}{{ url_for('forms_admin.create', slug=workspace.slug, binder_slug=binder.slug) }}{% endif %}">
+
+    <div class="form-edit-grid">
+      <section class="form-edit-col">
+        <h2 class="section-title">Basics</h2>
+
+        <div class="field">
+          <label>Name</label>
+          <input type="text" name="name" required
+                 value="{{ form.name if form else '' }}">
+        </div>
+
+        {% if form %}
+          <div class="field">
+            <label>Public URL</label>
+            <input type="text" readonly value="{{ url_for('forms_public.show', ws_slug=workspace.slug, form_slug=form.slug, _external=True) }}">
+          </div>
+        {% endif %}
+
+        <div class="field">
+          <label>Intro text (Markdown)</label>
+          <textarea name="intro_md" rows="3">{{ form.intro_md if form else '' }}</textarea>
+        </div>
+
+        <div class="field">
+          <label>Success text (Markdown)</label>
+          <textarea name="success_md" rows="3">{{ form.success_md if form else "Thanks — we've recorded your submission." }}</textarea>
+        </div>
+
+        <div class="field">
+          <label>Default status</label>
+          <select name="default_status_id">
+            <option value="">— first open status —</option>
+            {% for s in statuses %}
+              <option value="{{ s.id }}"
+                      {% if form and form.default_status_id == s.id %}selected{% endif %}>
+                {{ s.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Default assignee</label>
+          <select name="default_assignee_id">
+            <option value="">— unassigned —</option>
+            {% for u in members %}
+              <option value="{{ u.id }}"
+                      {% if form and form.default_assignee_id == u.id %}selected{% endif %}>
+                {{ u.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+      </section>
+
+      <section class="form-edit-col">
+        <h2 class="section-title">Fields</h2>
+        <p class="section-sub">Pick what the submitter sees.</p>
+
+        <label class="form-pick-row">
+          <input type="checkbox" name="include_title" value="1"
+                 {% if include_title or not form %}checked{% endif %}>
+          <span class="form-pick-name">Title</span>
+          <span class="form-pick-meta">always required</span>
+        </label>
+
+        <label class="form-pick-row">
+          <input type="checkbox" name="include_description" value="1"
+                 {% if desc_entry or not form %}checked{% endif %}>
+          <span class="form-pick-name">Description</span>
+          <label class="form-pick-req">
+            <input type="checkbox" name="desc_required" value="1"
+                   {% if desc_entry and desc_entry.required %}checked{% endif %}>
+            required
+          </label>
+        </label>
+
+        {% for f in fields %}
+          {% set entry = selected_field_map.get(f.id) %}
+          <label class="form-pick-row">
+            <input type="checkbox" name="include_field" value="{{ f.id }}"
+                   {% if entry %}checked{% endif %}>
+            <span class="form-pick-name">{{ f.name }}</span>
+            <span class="form-pick-meta">{{ f.type }}</span>
+            <label class="form-pick-req">
+              <input type="checkbox" name="field_{{ f.id }}_required" value="1"
+                     {% if entry and entry.required_override %}checked{% endif %}>
+              required
+            </label>
+          </label>
+        {% endfor %}
+
+        {% if not fields %}
+          <p class="muted">No custom fields on this binder. Add some in binder settings.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="form-edit-actions">
+      <button type="submit" class="btn-save-task">
+        {% if form %}Save changes{% else %}Create form{% endif %}
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -292,6 +292,30 @@ class View(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Public forms
+# ---------------------------------------------------------------------------
+
+
+class Form(BaseModel):
+    id = AutoField()
+    binder = ForeignKeyField(Binder, backref="forms", on_delete="CASCADE")
+    slug = CharField()
+    name = CharField()
+    intro_md = TextField(default="")
+    success_md = TextField(default="Thanks — we've recorded your submission.")
+    fields_json = TextField(default="[]")
+    default_status = ForeignKeyField(Status, null=True, on_delete="SET NULL")
+    default_assignee = ForeignKeyField(User, null=True, on_delete="SET NULL")
+    created_by = ForeignKeyField(User, backref="created_forms", null=True)
+    archived_at = DateTimeField(null=True)
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = ((("binder", "slug"), True),)
+
+
+# ---------------------------------------------------------------------------
 # Invite
 # ---------------------------------------------------------------------------
 
@@ -540,6 +564,7 @@ def init_db() -> None:
                 Notification,
                 Dashboard,
                 View,
+                Form,
                 Invite,
             ],
             safe=True,

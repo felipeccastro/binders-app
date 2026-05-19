@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}{{ form.name }} — {{ workspace.name }}{% endblock %}
+{% block body %}
+<div class="auth-wrap">
+  <div class="auth-card public-form-card">
+
+    <div class="auth-brand">
+      <div class="logo-mark">{{ workspace.name[0] | upper }}</div>
+      <span class="auth-brand-name">{{ workspace.name }}</span>
+    </div>
+
+    <h1 class="auth-heading">{{ form.name }}</h1>
+
+    {% if submitted %}
+      <div class="form-success">{{ render_md(form.success_md) | safe }}</div>
+    {% else %}
+      {% if form.intro_md %}
+        <div class="form-intro">{{ render_md(form.intro_md) | safe }}</div>
+      {% endif %}
+
+      {% for err in errors %}
+        <div class="alert error">{{ err }}</div>
+      {% endfor %}
+
+      <form method="post" action="{{ url_for('forms_public.submit', ws_slug=workspace.slug, form_slug=form.slug) }}"
+            class="public-form" autocomplete="off">
+        {# Honeypot — bots fill anything they see; legit users never touch it #}
+        <div class="hp" aria-hidden="true">
+          <label for="website">Website</label>
+          <input type="text" id="website" name="website" tabindex="-1">
+        </div>
+
+        {% for entry in entries %}
+          {% if entry.kind == 'title' %}
+            <div class="field">
+              <label for="title">Title {% if entry.required %}<span class="field-req">*</span>{% endif %}</label>
+              <input type="text" id="title" name="title" required>
+            </div>
+
+          {% elif entry.kind == 'description' %}
+            <div class="field">
+              <label for="description">Description {% if entry.required %}<span class="field-req">*</span>{% endif %}</label>
+              <textarea id="description" name="description" rows="4"
+                        {% if entry.required %}required{% endif %}></textarea>
+            </div>
+
+          {% elif entry.kind == 'field' %}
+            {% set f = entry.field %}
+            {% set cfg = (f.config_json | fromjson) if f.config_json else {} %}
+            <div class="field">
+              <label for="field_{{ f.id }}">
+                {{ f.name }}{% if entry.required %} <span class="field-req">*</span>{% endif %}
+              </label>
+              {% if f.type == 'text' %}
+                <input type="text" id="field_{{ f.id }}" name="field_{{ f.id }}"
+                       {% if entry.required %}required{% endif %}>
+              {% elif f.type == 'textarea' %}
+                <textarea id="field_{{ f.id }}" name="field_{{ f.id }}" rows="3"
+                          {% if entry.required %}required{% endif %}></textarea>
+              {% elif f.type == 'number' %}
+                <input type="number" id="field_{{ f.id }}" name="field_{{ f.id }}" step="any"
+                       {% if cfg.get('min') is not none %}min="{{ cfg['min'] }}"{% endif %}
+                       {% if cfg.get('max') is not none %}max="{{ cfg['max'] }}"{% endif %}
+                       {% if entry.required %}required{% endif %}>
+              {% elif f.type == 'date' %}
+                <input type="date" id="field_{{ f.id }}" name="field_{{ f.id }}"
+                       {% if entry.required %}required{% endif %}>
+              {% elif f.type == 'checkbox' %}
+                <label class="field-checkbox">
+                  <input type="checkbox" id="field_{{ f.id }}" name="field_{{ f.id }}" value="1">
+                  Yes
+                </label>
+              {% elif f.type == 'select' %}
+                <select id="field_{{ f.id }}" name="field_{{ f.id }}"
+                        {% if entry.required %}required{% endif %}>
+                  <option value="">— pick one —</option>
+                  {% for opt in cfg.get('options', []) %}
+                    <option value="{{ opt.value }}">{{ opt.label }}</option>
+                  {% endfor %}
+                </select>
+              {% elif f.type == 'multi_select' %}
+                <div class="pill-group">
+                  {% for opt in cfg.get('options', []) %}
+                    <label class="pill">
+                      <input type="checkbox" name="field_{{ f.id }}" value="{{ opt.value }}">
+                      <span class="dot dot-{{ opt.color }}"></span> {{ opt.label }}
+                    </label>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+
+        <button type="submit" style="width:100%">Submit</button>
+      </form>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

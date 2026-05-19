@@ -2457,3 +2457,157 @@ dialog::backdrop {
   padding: 0.05rem 0.35rem;
   border-radius: 4px;
 }
+
+/* ── Public form page ────────────────────────────────────── */
+
+.public-form-card { max-width: 520px; }
+.public-form input[type="text"],
+.public-form input[type="number"],
+.public-form input[type="date"],
+.public-form textarea,
+.public-form select {
+  width: 100%;
+  background: var(--page-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 0.5rem 0.7rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+.public-form textarea { resize: vertical; min-height: 5rem; }
+.public-form input:focus, .public-form textarea:focus, .public-form select:focus {
+  outline: none;
+  border-color: var(--indigo);
+}
+.public-form button[type="submit"] {
+  background: var(--indigo);
+  color: #fff;
+  border: none;
+  padding: 0.6rem 1rem;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  margin-top: 0.5rem;
+}
+
+.form-intro, .form-success {
+  font-size: 0.875rem;
+  color: var(--muted-hi);
+  line-height: 1.5;
+  margin: 0 0 1.25rem;
+}
+.form-success { color: var(--emerald); }
+
+/* Honeypot: visually + accessibility hidden, but submittable */
+.hp {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ── Forms admin (binder-scoped) ─────────────────────────── */
+
+.form-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 760px;
+}
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.875rem;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+}
+.form-row-main { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.form-row-name { font-size: 0.9rem; font-weight: 600; color: var(--text); text-decoration: none; }
+.form-row-name:hover { color: var(--indigo); }
+.form-row-url {
+  font-family: monospace;
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.form-row-url:hover { color: var(--indigo); }
+.form-row-archive button {
+  background: transparent;
+  border: 1px solid var(--border-soft);
+  color: var(--muted);
+  padding: 0.3rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.form-row-archive button:hover { color: var(--red); border-color: var(--red); }
+
+.form-edit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  align-items: start;
+  max-width: 960px;
+}
+@media (max-width: 720px) {
+  .form-edit-grid { grid-template-columns: 1fr; }
+}
+.form-edit-col {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+}
+.form-edit-col input[type="text"],
+.form-edit-col textarea,
+.form-edit-col select {
+  width: 100%;
+  background: var(--page-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+.form-edit-col textarea { resize: vertical; min-height: 4.5rem; }
+.form-edit-col input:focus, .form-edit-col textarea:focus, .form-edit-col select:focus {
+  outline: none;
+  border-color: var(--indigo);
+}
+
+.form-pick-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px dashed var(--border-soft);
+}
+.form-pick-row:last-child { border-bottom: none; }
+.form-pick-name { font-size: 0.8125rem; font-weight: 500; color: var(--text); }
+.form-pick-meta { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
+.form-pick-req {
+  font-size: 0.7rem;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.form-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+  max-width: 960px;
+}
