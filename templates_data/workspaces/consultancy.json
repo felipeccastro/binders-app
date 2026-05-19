@@ -1,0 +1,294 @@
+{
+  "slug": "consultancy",
+  "name": "Consultancy",
+  "description": "Clients, engagements, finance, and knowledge base for a consulting practice.",
+  "binders": [
+    {
+      "name": "Clients",
+      "slug": "clients",
+      "icon": "users",
+      "statuses": [
+        {
+          "name": "Prospect",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Active",
+          "color": "green",
+          "category": "in_progress"
+        },
+        {
+          "name": "Follow-up",
+          "color": "orange",
+          "category": "in_progress"
+        },
+        {
+          "name": "Completed",
+          "color": "green",
+          "category": "done"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Company",
+          "key": "company",
+          "type": "text"
+        },
+        {
+          "name": "Contact name",
+          "key": "contact_name",
+          "type": "text"
+        },
+        {
+          "name": "Contract value",
+          "key": "contract_value",
+          "type": "number"
+        },
+        {
+          "name": "Renewal date",
+          "key": "renewal_date",
+          "type": "date"
+        },
+        {
+          "name": "Owner",
+          "key": "owner",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Engagements",
+      "slug": "engagements",
+      "icon": "git-pull-request",
+      "statuses": [
+        {
+          "name": "Planned",
+          "color": "blue",
+          "category": "open"
+        },
+        {
+          "name": "Active",
+          "color": "green",
+          "category": "in_progress"
+        },
+        {
+          "name": "Waiting",
+          "color": "orange",
+          "category": "in_progress"
+        },
+        {
+          "name": "Delivered",
+          "color": "green",
+          "category": "done"
+        },
+        {
+          "name": "Closed",
+          "color": "gray",
+          "category": "archived"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Client",
+          "key": "client",
+          "type": "relation",
+          "related_binder_slug": "clients"
+        },
+        {
+          "name": "Assignee",
+          "key": "assignee",
+          "type": "text"
+        },
+        {
+          "name": "Deadline",
+          "key": "deadline",
+          "type": "date"
+        },
+        {
+          "name": "Scope",
+          "key": "scope",
+          "type": "textarea"
+        },
+        {
+          "name": "Budget",
+          "key": "budget",
+          "type": "number"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Finance",
+      "slug": "finance",
+      "icon": "dollar-sign",
+      "statuses": [
+        {
+          "name": "Draft",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Sent",
+          "color": "blue",
+          "category": "in_progress"
+        },
+        {
+          "name": "Paid",
+          "color": "green",
+          "category": "done"
+        },
+        {
+          "name": "Overdue",
+          "color": "red",
+          "category": "in_progress"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Client",
+          "key": "client",
+          "type": "relation",
+          "related_binder_slug": "clients"
+        },
+        {
+          "name": "Amount",
+          "key": "amount",
+          "type": "number"
+        },
+        {
+          "name": "Due date",
+          "key": "due_date",
+          "type": "date"
+        },
+        {
+          "name": "Invoice type",
+          "key": "invoice_type",
+          "type": "select",
+          "options": [
+            {
+              "value": "service",
+              "label": "Service",
+              "color": "blue"
+            },
+            {
+              "value": "subscription",
+              "label": "Subscription",
+              "color": "purple"
+            },
+            {
+              "value": "project",
+              "label": "Project",
+              "color": "green"
+            },
+            {
+              "value": "other",
+              "label": "Other",
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "name": "Recurrence",
+          "key": "recurrence",
+          "type": "select",
+          "options": [
+            {
+              "value": "one_off",
+              "label": "One-off",
+              "color": "gray"
+            },
+            {
+              "value": "daily",
+              "label": "Daily",
+              "color": "blue"
+            },
+            {
+              "value": "weekly",
+              "label": "Weekly",
+              "color": "purple"
+            },
+            {
+              "value": "monthly",
+              "label": "Monthly",
+              "color": "green"
+            },
+            {
+              "value": "quarterly",
+              "label": "Quarterly",
+              "color": "orange"
+            },
+            {
+              "value": "yearly",
+              "label": "Yearly",
+              "color": "pink"
+            }
+          ]
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Knowledge",
+      "slug": "knowledge",
+      "icon": "book-open",
+      "statuses": [
+        {
+          "name": "Draft",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Approved",
+          "color": "green",
+          "category": "done"
+        },
+        {
+          "name": "Deprecated",
+          "color": "gray",
+          "category": "archived"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Category",
+          "key": "category",
+          "type": "text"
+        },
+        {
+          "name": "Owner",
+          "key": "owner",
+          "type": "text"
+        },
+        {
+          "name": "Updated at",
+          "key": "updated_at",
+          "type": "date"
+        },
+        {
+          "name": "Tags",
+          "key": "tags",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    }
+  ]
+}

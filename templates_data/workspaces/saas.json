@@ -1,0 +1,578 @@
+{
+  "slug": "saas",
+  "name": "SaaS",
+  "description": "Clients, sales, support, finance, product, ops for a software business.",
+  "binders": [
+    {
+      "name": "Clients",
+      "slug": "clients",
+      "icon": "users",
+      "statuses": [
+        {
+          "name": "Lead",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Qualified",
+          "color": "blue",
+          "category": "open"
+        },
+        {
+          "name": "Active",
+          "color": "green",
+          "category": "in_progress"
+        },
+        {
+          "name": "At Risk",
+          "color": "red",
+          "category": "in_progress"
+        },
+        {
+          "name": "Churned",
+          "color": "gray",
+          "category": "archived"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Company",
+          "key": "company",
+          "type": "text"
+        },
+        {
+          "name": "Contact name",
+          "key": "contact_name",
+          "type": "text"
+        },
+        {
+          "name": "Email",
+          "key": "email",
+          "type": "text"
+        },
+        {
+          "name": "Phone",
+          "key": "phone",
+          "type": "text"
+        },
+        {
+          "name": "Plan",
+          "key": "plan",
+          "type": "select",
+          "options": [
+            {
+              "value": "free",
+              "label": "Free",
+              "color": "gray"
+            },
+            {
+              "value": "basic",
+              "label": "Basic",
+              "color": "blue"
+            },
+            {
+              "value": "pro",
+              "label": "Pro",
+              "color": "purple"
+            },
+            {
+              "value": "enterprise",
+              "label": "Enterprise",
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "name": "MRR",
+          "key": "mrr",
+          "type": "number"
+        },
+        {
+          "name": "Renewal date",
+          "key": "renewal_date",
+          "type": "date"
+        },
+        {
+          "name": "Owner",
+          "key": "owner",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Sales",
+      "slug": "sales",
+      "icon": "trending-up",
+      "statuses": [
+        {
+          "name": "New",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Contacted",
+          "color": "purple",
+          "category": "open"
+        },
+        {
+          "name": "Proposal",
+          "color": "purple",
+          "category": "in_progress"
+        },
+        {
+          "name": "Negotiation",
+          "color": "orange",
+          "category": "in_progress"
+        },
+        {
+          "name": "Won",
+          "color": "green",
+          "category": "done"
+        },
+        {
+          "name": "Lost",
+          "color": "gray",
+          "category": "archived"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Company",
+          "key": "company",
+          "type": "text"
+        },
+        {
+          "name": "Contact name",
+          "key": "contact_name",
+          "type": "text"
+        },
+        {
+          "name": "Value",
+          "key": "value",
+          "type": "number"
+        },
+        {
+          "name": "Expected close date",
+          "key": "expected_close_date",
+          "type": "date"
+        },
+        {
+          "name": "Source",
+          "key": "source",
+          "type": "select",
+          "options": [
+            {
+              "value": "inbound",
+              "label": "Inbound",
+              "color": "blue"
+            },
+            {
+              "value": "outbound",
+              "label": "Outbound",
+              "color": "purple"
+            },
+            {
+              "value": "referral",
+              "label": "Referral",
+              "color": "green"
+            },
+            {
+              "value": "event",
+              "label": "Event",
+              "color": "orange"
+            },
+            {
+              "value": "partner",
+              "label": "Partner",
+              "color": "pink"
+            }
+          ]
+        },
+        {
+          "name": "Owner",
+          "key": "owner",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Support",
+      "slug": "support",
+      "icon": "headphones",
+      "statuses": [
+        {
+          "name": "New",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Triaged",
+          "color": "blue",
+          "category": "in_progress"
+        },
+        {
+          "name": "Waiting",
+          "color": "orange",
+          "category": "in_progress"
+        },
+        {
+          "name": "Resolved",
+          "color": "green",
+          "category": "done"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Severity",
+          "key": "severity",
+          "type": "select",
+          "options": [
+            {
+              "value": "low",
+              "label": "Low",
+              "color": "gray"
+            },
+            {
+              "value": "medium",
+              "label": "Medium",
+              "color": "blue"
+            },
+            {
+              "value": "high",
+              "label": "High",
+              "color": "orange"
+            },
+            {
+              "value": "critical",
+              "label": "Critical",
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "name": "Client",
+          "key": "client",
+          "type": "relation",
+          "related_binder_slug": "clients"
+        },
+        {
+          "name": "Assignee",
+          "key": "assignee",
+          "type": "text"
+        },
+        {
+          "name": "Due date",
+          "key": "due_date",
+          "type": "date"
+        },
+        {
+          "name": "Category",
+          "key": "category",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Finance",
+      "slug": "finance",
+      "icon": "dollar-sign",
+      "statuses": [
+        {
+          "name": "Draft",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Pending",
+          "color": "blue",
+          "category": "open"
+        },
+        {
+          "name": "Paid",
+          "color": "green",
+          "category": "done"
+        },
+        {
+          "name": "Overdue",
+          "color": "red",
+          "category": "in_progress"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Client",
+          "key": "client",
+          "type": "relation",
+          "related_binder_slug": "clients"
+        },
+        {
+          "name": "Amount",
+          "key": "amount",
+          "type": "number"
+        },
+        {
+          "name": "Due date",
+          "key": "due_date",
+          "type": "date"
+        },
+        {
+          "name": "Paid date",
+          "key": "paid_date",
+          "type": "date"
+        },
+        {
+          "name": "Category",
+          "key": "category",
+          "type": "text"
+        },
+        {
+          "name": "Recurrence",
+          "key": "recurrence",
+          "type": "select",
+          "options": [
+            {
+              "value": "one_off",
+              "label": "One-off",
+              "color": "gray"
+            },
+            {
+              "value": "daily",
+              "label": "Daily",
+              "color": "blue"
+            },
+            {
+              "value": "weekly",
+              "label": "Weekly",
+              "color": "purple"
+            },
+            {
+              "value": "monthly",
+              "label": "Monthly",
+              "color": "green"
+            },
+            {
+              "value": "quarterly",
+              "label": "Quarterly",
+              "color": "orange"
+            },
+            {
+              "value": "yearly",
+              "label": "Yearly",
+              "color": "pink"
+            }
+          ]
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Product",
+      "slug": "product",
+      "icon": "package",
+      "statuses": [
+        {
+          "name": "Idea",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Planned",
+          "color": "blue",
+          "category": "open"
+        },
+        {
+          "name": "In Progress",
+          "color": "orange",
+          "category": "in_progress"
+        },
+        {
+          "name": "Review",
+          "color": "purple",
+          "category": "in_progress"
+        },
+        {
+          "name": "Shipped",
+          "color": "green",
+          "category": "done"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Priority",
+          "key": "priority",
+          "type": "select",
+          "options": [
+            {
+              "value": "low",
+              "label": "Low",
+              "color": "gray"
+            },
+            {
+              "value": "medium",
+              "label": "Medium",
+              "color": "blue"
+            },
+            {
+              "value": "high",
+              "label": "High",
+              "color": "orange"
+            },
+            {
+              "value": "critical",
+              "label": "Critical",
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "name": "Requester",
+          "key": "requester",
+          "type": "relation",
+          "related_binder_slug": "clients"
+        },
+        {
+          "name": "Assignee",
+          "key": "assignee",
+          "type": "text"
+        },
+        {
+          "name": "Release",
+          "key": "release",
+          "type": "text"
+        },
+        {
+          "name": "Effort",
+          "key": "effort",
+          "type": "select",
+          "options": [
+            {
+              "value": "xs",
+              "label": "XS",
+              "color": "gray"
+            },
+            {
+              "value": "s",
+              "label": "S",
+              "color": "blue"
+            },
+            {
+              "value": "m",
+              "label": "M",
+              "color": "purple"
+            },
+            {
+              "value": "l",
+              "label": "L",
+              "color": "orange"
+            },
+            {
+              "value": "xl",
+              "label": "XL",
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Operations",
+      "slug": "operations",
+      "icon": "settings",
+      "statuses": [
+        {
+          "name": "Todo",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Active",
+          "color": "green",
+          "category": "in_progress"
+        },
+        {
+          "name": "Blocked",
+          "color": "red",
+          "category": "in_progress"
+        },
+        {
+          "name": "Done",
+          "color": "green",
+          "category": "done"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Assignee",
+          "key": "assignee",
+          "type": "text"
+        },
+        {
+          "name": "Due date",
+          "key": "due_date",
+          "type": "date"
+        },
+        {
+          "name": "Priority",
+          "key": "priority",
+          "type": "select",
+          "options": [
+            {
+              "value": "low",
+              "label": "Low",
+              "color": "gray"
+            },
+            {
+              "value": "medium",
+              "label": "Medium",
+              "color": "blue"
+            },
+            {
+              "value": "high",
+              "label": "High",
+              "color": "orange"
+            },
+            {
+              "value": "critical",
+              "label": "Critical",
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "name": "Category",
+          "key": "category",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    }
+  ]
+}

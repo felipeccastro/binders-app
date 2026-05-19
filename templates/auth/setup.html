@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% block title %}Set up Binders{% endblock %}
 {% block body %}
-<div class="auth-wrap">
-  <div class="auth-card">
+<div class="auth-wrap auth-wide">
+  <div class="auth-card auth-card-wide">
 
     <div class="auth-brand">
       <div class="logo-mark">B</div>
@@ -10,33 +10,61 @@
     </div>
 
     <h1 class="auth-heading">Create your workspace</h1>
-    <p class="auth-sub">Set up the first account to get started.</p>
+    <p class="auth-sub">Set up the first account and pick a starting template.</p>
 
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <div class="alert {{ category }}">{{ message }}</div>
     {% endfor %}
 
     <form method="post" action="{{ url_for('auth.setup') }}">
-      <div class="field">
-        <label for="org">Organization name</label>
-        <input type="text" id="org" name="org" placeholder="Acme Inc."
-               required autocomplete="organization">
+      <div class="setup-cols">
+        <div class="setup-col">
+          <div class="field">
+            <label for="org">Workspace name</label>
+            <input type="text" id="org" name="org" placeholder="Acme Inc."
+                   required autocomplete="organization">
+          </div>
+          <div class="field">
+            <label for="name">Your name</label>
+            <input type="text" id="name" name="name" placeholder="Jane Doe"
+                   required autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" placeholder="you@example.com"
+                   required autocomplete="email">
+          </div>
+          <div class="field" style="margin-bottom: 1.25rem">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" placeholder="••••••••"
+                   required autocomplete="new-password">
+          </div>
+        </div>
+
+        <div class="setup-col">
+          <label class="setup-label">Starting template</label>
+          <div class="template-grid">
+            {% for t in templates %}
+              <label class="template-card">
+                <input type="radio" name="template" value="{{ t.slug }}"
+                       {% if loop.first %}checked{% endif %}>
+                <div class="template-card-body">
+                  <div class="template-card-name">{{ t.name }}</div>
+                  <div class="template-card-desc">{{ t.description }}</div>
+                  {% if t.binders %}
+                    <div class="template-card-binders">
+                      {% for b in t.binders %}
+                        <span class="template-binder-chip">{{ b.name }}</span>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+                </div>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
       </div>
-      <div class="field">
-        <label for="name">Your name</label>
-        <input type="text" id="name" name="name" placeholder="Jane Doe"
-               required autocomplete="name">
-      </div>
-      <div class="field">
-        <label for="email">Email</label>
-        <input type="email" id="email" name="email" placeholder="you@example.com"
-               required autocomplete="email">
-      </div>
-      <div class="field" style="margin-bottom: 1.25rem">
-        <label for="password">Password</label>
-        <input type="password" id="password" name="password" placeholder="••••••••"
-               required autocomplete="new-password">
-      </div>
+
       <button type="submit" style="width: 100%">Create workspace</button>
     </form>
 

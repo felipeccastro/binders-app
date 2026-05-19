@@ -1,0 +1,297 @@
+{
+  "slug": "clinic",
+  "name": "Clinic",
+  "description": "Patients, appointments, billing, and support for a healthcare practice.",
+  "binders": [
+    {
+      "name": "Patients",
+      "slug": "patients",
+      "icon": "user-plus",
+      "statuses": [
+        {
+          "name": "New",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Active",
+          "color": "green",
+          "category": "in_progress"
+        },
+        {
+          "name": "Follow-up",
+          "color": "orange",
+          "category": "in_progress"
+        },
+        {
+          "name": "Inactive",
+          "color": "gray",
+          "category": "archived"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Full name",
+          "key": "full_name",
+          "type": "text"
+        },
+        {
+          "name": "Phone",
+          "key": "phone",
+          "type": "text"
+        },
+        {
+          "name": "Email",
+          "key": "email",
+          "type": "text"
+        },
+        {
+          "name": "Next appointment",
+          "key": "next_appointment",
+          "type": "date"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Appointments",
+      "slug": "appointments",
+      "icon": "calendar",
+      "statuses": [
+        {
+          "name": "Scheduled",
+          "color": "blue",
+          "category": "open"
+        },
+        {
+          "name": "Confirmed",
+          "color": "blue",
+          "category": "in_progress"
+        },
+        {
+          "name": "Completed",
+          "color": "green",
+          "category": "done"
+        },
+        {
+          "name": "Cancelled",
+          "color": "gray",
+          "category": "archived"
+        },
+        {
+          "name": "No Show",
+          "color": "red",
+          "category": "archived"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Patient",
+          "key": "patient",
+          "type": "relation",
+          "related_binder_slug": "patients"
+        },
+        {
+          "name": "Date",
+          "key": "appointment_date",
+          "type": "date"
+        },
+        {
+          "name": "Duration",
+          "key": "duration",
+          "type": "number"
+        },
+        {
+          "name": "Appointment type",
+          "key": "appointment_type",
+          "type": "select",
+          "options": [
+            {
+              "value": "in_person",
+              "label": "In-person",
+              "color": "blue"
+            },
+            {
+              "value": "telehealth",
+              "label": "Telehealth",
+              "color": "purple"
+            },
+            {
+              "value": "phone",
+              "label": "Phone",
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Billing",
+      "slug": "billing",
+      "icon": "credit-card",
+      "statuses": [
+        {
+          "name": "Pending",
+          "color": "blue",
+          "category": "open"
+        },
+        {
+          "name": "Paid",
+          "color": "green",
+          "category": "done"
+        },
+        {
+          "name": "Overdue",
+          "color": "red",
+          "category": "in_progress"
+        },
+        {
+          "name": "Cancelled",
+          "color": "gray",
+          "category": "archived"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Patient",
+          "key": "patient",
+          "type": "relation",
+          "related_binder_slug": "patients"
+        },
+        {
+          "name": "Amount",
+          "key": "amount",
+          "type": "number"
+        },
+        {
+          "name": "Due date",
+          "key": "due_date",
+          "type": "date"
+        },
+        {
+          "name": "Payment method",
+          "key": "payment_method",
+          "type": "select",
+          "options": [
+            {
+              "value": "card",
+              "label": "Card",
+              "color": "blue"
+            },
+            {
+              "value": "transfer",
+              "label": "Transfer",
+              "color": "purple"
+            },
+            {
+              "value": "cash",
+              "label": "Cash",
+              "color": "green"
+            },
+            {
+              "value": "pix",
+              "label": "Pix",
+              "color": "orange"
+            },
+            {
+              "value": "check",
+              "label": "Check",
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "name": "Paid date",
+          "key": "paid_date",
+          "type": "date"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Support",
+      "slug": "support",
+      "icon": "headphones",
+      "statuses": [
+        {
+          "name": "New",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Waiting",
+          "color": "orange",
+          "category": "in_progress"
+        },
+        {
+          "name": "Resolved",
+          "color": "green",
+          "category": "done"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Patient",
+          "key": "patient",
+          "type": "relation",
+          "related_binder_slug": "patients"
+        },
+        {
+          "name": "Category",
+          "key": "category",
+          "type": "text"
+        },
+        {
+          "name": "Assignee",
+          "key": "assignee",
+          "type": "text"
+        },
+        {
+          "name": "Priority",
+          "key": "priority",
+          "type": "select",
+          "options": [
+            {
+              "value": "low",
+              "label": "Low",
+              "color": "gray"
+            },
+            {
+              "value": "medium",
+              "label": "Medium",
+              "color": "blue"
+            },
+            {
+              "value": "high",
+              "label": "High",
+              "color": "orange"
+            },
+            {
+              "value": "critical",
+              "label": "Critical",
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    }
+  ]
+}

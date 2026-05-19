@@ -21,10 +21,12 @@ from models import (
     Workspace,
     WorkspaceMember,
     seed_default_statuses,
+    seed_default_views,
     unique_binder_slug,
     unique_workspace_slug,
 )
 from services.auth import public, user_workspaces
+from services.templates import apply_template, get_template, list_templates
 
 
 bp = Blueprint("auth", __name__)
@@ -83,10 +85,13 @@ def setup() -> Any:
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         org = request.form.get("org", "").strip()
+        template_slug = request.form.get("template", "blank")
 
         if not all([name, email, password, org]):
             flash("All fields are required.", "error")
-            return render_template("auth/setup.html")
+            return render_template(
+                "auth/setup.html", templates=list_templates()
+            )
 
         try:
             user = User.create(
@@ -96,7 +101,9 @@ def setup() -> Any:
             )
         except IntegrityError:
             flash("That email is already registered.", "error")
-            return render_template("auth/setup.html")
+            return render_template(
+                "auth/setup.html", templates=list_templates()
+            )
 
         workspace = Workspace.create(
             slug=unique_workspace_slug(org),
@@ -105,21 +112,75 @@ def setup() -> Any:
         )
         WorkspaceMember.create(workspace=workspace, user=user, role="owner")
 
-        # Seed a starter binder so the user has somewhere to land.
-        binder = Binder.create(
-            workspace=workspace,
-            slug=unique_binder_slug(workspace, "Tasks"),
-            name="Tasks",
-            icon="check-square",
-            position=0,
-            created_by=user,
-        )
-        seed_default_statuses(binder)
+        applied = False
+        if template_slug and template_slug != "blank":
+            binders_created, _ = apply_template(workspace, template_slug, user)
+            applied = binders_created > 0
+
+        if not applied:
+            # Fallback for blank or invalid template: seed a starter binder.
+            binder = Binder.create(
+                workspace=workspace,
+                slug=unique_binder_slug(workspace, "Tasks"),
+                name="Tasks",
+                icon="check-square",
+                position=0,
+                created_by=user,
+            )
+            seed_default_statuses(binder)
+            seed_default_views(binder)
 
         session["user_id"] = user.id
         return redirect(url_for("workspace.show", slug=workspace.slug))
 
-    return render_template("auth/setup.html")
+    return render_template("auth/setup.html", templates=list_templates())
+
+
+@bp.route("/workspaces/new", methods=["GET", "POST"])
+def new_workspace() -> Any:
+    """Create an additional workspace for the current user."""
+    from services.auth import current_user
+
+    user = current_user()
+    if user is None:
+        return redirect(url_for("auth.login"))
+
+    if request.method == "POST":
+        org = request.form.get("org", "").strip()
+        template_slug = request.form.get("template", "blank")
+        if not org:
+            flash("Workspace name is required.", "error")
+            return render_template(
+                "auth/new_workspace.html", templates=list_templates()
+            )
+
+        workspace = Workspace.create(
+            slug=unique_workspace_slug(org),
+            name=org,
+            owner=user,
+        )
+        WorkspaceMember.create(workspace=workspace, user=user, role="owner")
+
+        applied = False
+        if template_slug and template_slug != "blank":
+            binders_created, _ = apply_template(workspace, template_slug, user)
+            applied = binders_created > 0
+
+        if not applied:
+            binder = Binder.create(
+                workspace=workspace,
+                slug=unique_binder_slug(workspace, "Tasks"),
+                name="Tasks",
+                icon="check-square",
+                position=0,
+                created_by=user,
+            )
+            seed_default_statuses(binder)
+            seed_default_views(binder)
+
+        return redirect(url_for("workspace.show", slug=workspace.slug))
+
+    return render_template("auth/new_workspace.html", templates=list_templates())
 
 
 @bp.route("/invite/<token>", methods=["GET", "POST"])

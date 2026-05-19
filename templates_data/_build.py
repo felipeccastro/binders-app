@@ -1,0 +1,382 @@
+"""One-shot generator for workspace template JSON files.
+
+Source of truth is TEMPLATES.md; the Python definitions below mirror it
+verbatim, then this script expands snake_case keys into UI-ready field
+defs (name + type + config) using the inference rules at the bottom.
+
+Run once:
+    python templates_data/_build.py
+"""
+
+import json
+import os
+import re
+from pathlib import Path
+
+OUT = Path(__file__).parent / "workspaces"
+
+
+# ---------------------------------------------------------------------------
+# Status colour + category lookup
+# ---------------------------------------------------------------------------
+
+STATUS_DEFAULTS: dict[str, tuple[str, str]] = {
+    "Lead":          ("gray",   "open"),
+    "Qualified":     ("blue",   "open"),
+    "Prospect":      ("gray",   "open"),
+    "Applicant":     ("blue",   "open"),
+    "New":           ("gray",   "open"),
+    "Idea":          ("gray",   "open"),
+    "Planned":       ("blue",   "open"),
+    "Draft":         ("gray",   "open"),
+    "Pending":       ("blue",   "open"),
+    "Todo":          ("gray",   "open"),
+    "Scheduled":     ("blue",   "open"),
+    "Contacted":     ("purple", "open"),
+    "Triaged":       ("blue",   "in_progress"),
+    "Proposal":      ("purple", "in_progress"),
+    "Negotiation":   ("orange", "in_progress"),
+    "Active":        ("green",  "in_progress"),
+    "Retainer":      ("green",  "in_progress"),
+    "Ongoing":       ("orange", "in_progress"),
+    "In Progress":   ("orange", "in_progress"),
+    "Review":        ("purple", "in_progress"),
+    "Sent":          ("blue",   "in_progress"),
+    "Confirmed":     ("blue",   "in_progress"),
+    "Waiting":       ("orange", "in_progress"),
+    "Follow-up":     ("orange", "in_progress"),
+    "At Risk":       ("red",    "in_progress"),
+    "Blocked":       ("red",    "in_progress"),
+    "Overdue":       ("red",    "in_progress"),
+    "Paused":        ("orange", "in_progress"),
+    "Vacation":      ("purple", "in_progress"),
+    "Won":           ("green",  "done"),
+    "Paid":          ("green",  "done"),
+    "Resolved":      ("green",  "done"),
+    "Done":          ("green",  "done"),
+    "Completed":     ("green",  "done"),
+    "Delivered":     ("green",  "done"),
+    "Shipped":       ("green",  "done"),
+    "Published":     ("green",  "done"),
+    "Approved":      ("green",  "done"),
+    "Graduated":     ("green",  "done"),
+    "Lost":          ("gray",   "archived"),
+    "Churned":       ("gray",   "archived"),
+    "Closed":        ("gray",   "archived"),
+    "Cancelled":     ("gray",   "archived"),
+    "No Show":       ("red",    "archived"),
+    "Inactive":      ("gray",   "archived"),
+    "Archived":      ("gray",   "archived"),
+    "Deprecated":    ("gray",   "archived"),
+}
+
+
+# ---------------------------------------------------------------------------
+# Field type inference + select option presets
+# ---------------------------------------------------------------------------
+
+SELECT_PRESETS: dict[str, list[tuple[str, str]]] = {
+    "priority": [("Low", "gray"), ("Medium", "blue"), ("High", "orange"), ("Critical", "red")],
+    "severity": [("Low", "gray"), ("Medium", "blue"), ("High", "orange"), ("Critical", "red")],
+    "plan":     [("Free", "gray"), ("Basic", "blue"), ("Pro", "purple"), ("Enterprise", "green")],
+    "source":   [("Inbound", "blue"), ("Outbound", "purple"), ("Referral", "green"), ("Event", "orange"), ("Partner", "pink")],
+    "channel":  [("Blog", "blue"), ("Email", "purple"), ("Twitter", "blue"), ("LinkedIn", "blue"), ("Instagram", "pink"), ("YouTube", "red"), ("Other", "gray")],
+    "payment_method":   [("Card", "blue"), ("Transfer", "purple"), ("Cash", "green"), ("Pix", "orange"), ("Check", "gray")],
+    "appointment_type": [("In-person", "blue"), ("Telehealth", "purple"), ("Phone", "gray")],
+    "invoice_type":     [("Service", "blue"), ("Subscription", "purple"), ("Project", "green"), ("Other", "gray")],
+    "recurrence":       [("One-off", "gray"), ("Daily", "blue"), ("Weekly", "purple"), ("Monthly", "green"), ("Quarterly", "orange"), ("Yearly", "pink")],
+    "effort":           [("XS", "gray"), ("S", "blue"), ("M", "purple"), ("L", "orange"), ("XL", "red")],
+}
+
+DATE_KEYS = {
+    "due_date", "paid_date", "renewal_date", "enrollment_date", "hire_date",
+    "next_appointment", "expected_close_date", "publish_date", "contract_start",
+    "deadline", "updated_at",
+}
+
+NUMBER_KEYS = {
+    "amount", "value", "mrr", "monthly_value", "contract_value", "budget",
+    "capacity", "effort_hours", "duration",
+}
+
+TEXTAREA_KEYS = {"notes", "scope"}
+
+# Relations: prefix → target binder slug. If the workspace has the target
+# binder, the field becomes a relation; otherwise it falls back to text.
+RELATION_TARGETS: dict[str, str] = {
+    "client":       "clients",
+    "patient":      "patients",
+    "student":      "students",
+    "teacher":      "teachers",
+    "class":        "classes",
+    "practitioner": "teachers",   # mapping: clinic uses teachers/staff binder if added
+    "requester":    "clients",
+}
+
+LABELS_OVERRIDE: dict[str, str] = {
+    "mrr": "MRR",
+}
+
+
+def humanize(key: str) -> str:
+    if key in LABELS_OVERRIDE:
+        return LABELS_OVERRIDE[key]
+    pretty = re.sub(r"_relation$", "", key).replace("_", " ").strip()
+    return pretty[:1].upper() + pretty[1:]
+
+
+def field_from_key(key: str, binder_slugs: set[str]) -> dict:
+    """Map a TEMPLATES.md field key to a full FieldDef-shaped dict."""
+    if key.endswith("_relation"):
+        prefix = key[: -len("_relation")]
+        target = RELATION_TARGETS.get(prefix)
+        if target and target in binder_slugs:
+            return {
+                "name": humanize(prefix),
+                "key": prefix,
+                "type": "relation",
+                "related_binder_slug": target,
+            }
+        # No target binder available: skip the field entirely.
+        return {}
+
+    if key in DATE_KEYS:
+        return {"name": humanize(key), "key": key, "type": "date"}
+    if key in NUMBER_KEYS:
+        return {"name": humanize(key), "key": key, "type": "number"}
+    if key in TEXTAREA_KEYS:
+        return {"name": humanize(key), "key": key, "type": "textarea"}
+    if key in SELECT_PRESETS:
+        return {
+            "name": humanize(key),
+            "key": key,
+            "type": "select",
+            "options": [
+                {"value": re.sub(r"\W+", "_", label.lower()).strip("_"),
+                 "label": label, "color": color}
+                for label, color in SELECT_PRESETS[key]
+            ],
+        }
+    if key == "datetime":
+        return {"name": "Date", "key": "appointment_date", "type": "date"}
+
+    return {"name": humanize(key), "key": key, "type": "text"}
+
+
+def build_status(name: str) -> dict:
+    color, category = STATUS_DEFAULTS.get(name, ("gray", "open"))
+    return {"name": name, "color": color, "category": category}
+
+
+def build_workspace(slug: str, name: str, description: str, binders_spec: list[dict]) -> dict:
+    binder_slugs = {b["slug"] for b in binders_spec}
+    binders: list[dict] = []
+    for spec in binders_spec:
+        statuses = [build_status(s) for s in spec["statuses"]]
+        fields = []
+        for key in spec["fields"]:
+            f = field_from_key(key, binder_slugs)
+            if f:
+                fields.append(f)
+        binders.append({
+            "name": spec["name"],
+            "slug": spec["slug"],
+            "icon": spec.get("icon", "folder"),
+            "statuses": statuses,
+            "fields": fields,
+        })
+    return {
+        "slug": slug,
+        "name": name,
+        "description": description,
+        "binders": binders,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Workspace definitions (mirror of TEMPLATES.md)
+# ---------------------------------------------------------------------------
+
+SAAS = build_workspace(
+    "saas", "SaaS",
+    "Clients, sales, support, finance, product, ops for a software business.",
+    [
+        {"name": "Clients", "slug": "clients", "icon": "users", "statuses": [
+            "Lead", "Qualified", "Active", "At Risk", "Churned",
+        ], "fields": [
+            "company", "contact_name", "email", "phone", "plan", "mrr",
+            "renewal_date", "owner", "notes",
+        ]},
+        {"name": "Sales", "slug": "sales", "icon": "trending-up", "statuses": [
+            "New", "Contacted", "Proposal", "Negotiation", "Won", "Lost",
+        ], "fields": [
+            "company", "contact_name", "value", "expected_close_date",
+            "source", "owner", "notes",
+        ]},
+        {"name": "Support", "slug": "support", "icon": "headphones", "statuses": [
+            "New", "Triaged", "Waiting", "Resolved",
+        ], "fields": [
+            "severity", "client_relation", "assignee", "due_date",
+            "category", "notes",
+        ]},
+        {"name": "Finance", "slug": "finance", "icon": "dollar-sign", "statuses": [
+            "Draft", "Pending", "Paid", "Overdue",
+        ], "fields": [
+            "client_relation", "amount", "due_date", "paid_date",
+            "category", "recurrence", "notes",
+        ]},
+        {"name": "Product", "slug": "product", "icon": "package", "statuses": [
+            "Idea", "Planned", "In Progress", "Review", "Shipped",
+        ], "fields": [
+            "priority", "requester_relation", "assignee", "release",
+            "effort", "notes",
+        ]},
+        {"name": "Operations", "slug": "operations", "icon": "settings", "statuses": [
+            "Todo", "Active", "Blocked", "Done",
+        ], "fields": [
+            "assignee", "due_date", "priority", "category", "notes",
+        ]},
+    ],
+)
+
+AGENCY = build_workspace(
+    "agency", "Agency",
+    "Clients, projects, finance, content for a creative or marketing agency.",
+    [
+        {"name": "Clients", "slug": "clients", "icon": "users", "statuses": [
+            "Lead", "Active", "Waiting", "Retainer", "Closed",
+        ], "fields": [
+            "contact_name", "company", "monthly_value", "contract_start",
+            "renewal_date", "owner", "notes",
+        ]},
+        {"name": "Projects", "slug": "projects", "icon": "briefcase", "statuses": [
+            "Planned", "Active", "Review", "Delivered", "Archived",
+        ], "fields": [
+            "client_relation", "deadline", "assignee", "budget",
+            "category", "notes",
+        ]},
+        {"name": "Finance", "slug": "finance", "icon": "dollar-sign", "statuses": [
+            "Draft", "Sent", "Paid", "Overdue",
+        ], "fields": [
+            "client_relation", "amount", "due_date", "invoice_type",
+            "paid_date", "notes",
+        ]},
+        {"name": "Content", "slug": "content", "icon": "edit-3", "statuses": [
+            "Idea", "Draft", "Review", "Scheduled", "Published",
+        ], "fields": [
+            "client_relation", "channel", "publish_date", "assignee",
+            "campaign", "notes",
+        ]},
+    ],
+)
+
+CLINIC = build_workspace(
+    "clinic", "Clinic",
+    "Patients, appointments, billing, and support for a healthcare practice.",
+    [
+        {"name": "Patients", "slug": "patients", "icon": "user-plus", "statuses": [
+            "New", "Active", "Follow-up", "Inactive",
+        ], "fields": [
+            "full_name", "phone", "email", "next_appointment", "notes",
+        ]},
+        {"name": "Appointments", "slug": "appointments", "icon": "calendar", "statuses": [
+            "Scheduled", "Confirmed", "Completed", "Cancelled", "No Show",
+        ], "fields": [
+            "patient_relation", "datetime", "duration", "appointment_type",
+            "notes",
+        ]},
+        {"name": "Billing", "slug": "billing", "icon": "credit-card", "statuses": [
+            "Pending", "Paid", "Overdue", "Cancelled",
+        ], "fields": [
+            "patient_relation", "amount", "due_date", "payment_method",
+            "paid_date", "notes",
+        ]},
+        {"name": "Support", "slug": "support", "icon": "headphones", "statuses": [
+            "New", "Waiting", "Resolved",
+        ], "fields": [
+            "patient_relation", "category", "assignee", "priority", "notes",
+        ]},
+    ],
+)
+
+SCHOOL = build_workspace(
+    "school", "School",
+    "Students, teachers, classes, and billing for an educational institution.",
+    [
+        {"name": "Students", "slug": "students", "icon": "graduation-cap", "statuses": [
+            "Applicant", "Active", "Paused", "Graduated", "Inactive",
+        ], "fields": [
+            "full_name", "guardian_name", "email", "class_relation",
+            "enrollment_date", "notes",
+        ]},
+        {"name": "Teachers", "slug": "teachers", "icon": "user", "statuses": [
+            "Active", "Vacation", "Inactive",
+        ], "fields": [
+            "full_name", "email", "phone", "subject", "hire_date", "notes",
+        ]},
+        {"name": "Classes", "slug": "classes", "icon": "book", "statuses": [
+            "Planned", "Ongoing", "Completed", "Cancelled",
+        ], "fields": [
+            "teacher_relation", "schedule", "room", "capacity",
+            "category", "notes",
+        ]},
+        {"name": "Billing", "slug": "billing", "icon": "credit-card", "statuses": [
+            "Pending", "Paid", "Overdue",
+        ], "fields": [
+            "student_relation", "amount", "due_date", "paid_date",
+            "recurrence", "notes",
+        ]},
+    ],
+)
+
+CONSULTANCY = build_workspace(
+    "consultancy", "Consultancy",
+    "Clients, engagements, finance, and knowledge base for a consulting practice.",
+    [
+        {"name": "Clients", "slug": "clients", "icon": "users", "statuses": [
+            "Prospect", "Active", "Follow-up", "Completed",
+        ], "fields": [
+            "company", "contact_name", "contract_value", "renewal_date",
+            "owner", "notes",
+        ]},
+        {"name": "Engagements", "slug": "engagements", "icon": "git-pull-request", "statuses": [
+            "Planned", "Active", "Waiting", "Delivered", "Closed",
+        ], "fields": [
+            "client_relation", "assignee", "deadline", "scope",
+            "budget", "notes",
+        ]},
+        {"name": "Finance", "slug": "finance", "icon": "dollar-sign", "statuses": [
+            "Draft", "Sent", "Paid", "Overdue",
+        ], "fields": [
+            "client_relation", "amount", "due_date", "invoice_type",
+            "recurrence", "notes",
+        ]},
+        {"name": "Knowledge", "slug": "knowledge", "icon": "book-open", "statuses": [
+            "Draft", "Approved", "Deprecated",
+        ], "fields": [
+            "category", "owner", "updated_at", "tags", "notes",
+        ]},
+    ],
+)
+
+BLANK = {
+    "slug": "blank",
+    "name": "Blank",
+    "description": "Empty workspace — start from scratch.",
+    "binders": [],
+}
+
+
+# ---------------------------------------------------------------------------
+# Write all files
+# ---------------------------------------------------------------------------
+
+ALL = [SAAS, AGENCY, CLINIC, SCHOOL, CONSULTANCY, BLANK]
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    for ws in ALL:
+        path = OUT / f"{ws['slug']}.json"
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(ws, f, indent=2, ensure_ascii=False)
+        print(f"wrote {path.relative_to(Path(__file__).parent.parent)}")

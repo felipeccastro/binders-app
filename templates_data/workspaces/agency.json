@@ -1,0 +1,325 @@
+{
+  "slug": "agency",
+  "name": "Agency",
+  "description": "Clients, projects, finance, content for a creative or marketing agency.",
+  "binders": [
+    {
+      "name": "Clients",
+      "slug": "clients",
+      "icon": "users",
+      "statuses": [
+        {
+          "name": "Lead",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Active",
+          "color": "green",
+          "category": "in_progress"
+        },
+        {
+          "name": "Waiting",
+          "color": "orange",
+          "category": "in_progress"
+        },
+        {
+          "name": "Retainer",
+          "color": "green",
+          "category": "in_progress"
+        },
+        {
+          "name": "Closed",
+          "color": "gray",
+          "category": "archived"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Contact name",
+          "key": "contact_name",
+          "type": "text"
+        },
+        {
+          "name": "Company",
+          "key": "company",
+          "type": "text"
+        },
+        {
+          "name": "Monthly value",
+          "key": "monthly_value",
+          "type": "number"
+        },
+        {
+          "name": "Contract start",
+          "key": "contract_start",
+          "type": "date"
+        },
+        {
+          "name": "Renewal date",
+          "key": "renewal_date",
+          "type": "date"
+        },
+        {
+          "name": "Owner",
+          "key": "owner",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Projects",
+      "slug": "projects",
+      "icon": "briefcase",
+      "statuses": [
+        {
+          "name": "Planned",
+          "color": "blue",
+          "category": "open"
+        },
+        {
+          "name": "Active",
+          "color": "green",
+          "category": "in_progress"
+        },
+        {
+          "name": "Review",
+          "color": "purple",
+          "category": "in_progress"
+        },
+        {
+          "name": "Delivered",
+          "color": "green",
+          "category": "done"
+        },
+        {
+          "name": "Archived",
+          "color": "gray",
+          "category": "archived"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Client",
+          "key": "client",
+          "type": "relation",
+          "related_binder_slug": "clients"
+        },
+        {
+          "name": "Deadline",
+          "key": "deadline",
+          "type": "date"
+        },
+        {
+          "name": "Assignee",
+          "key": "assignee",
+          "type": "text"
+        },
+        {
+          "name": "Budget",
+          "key": "budget",
+          "type": "number"
+        },
+        {
+          "name": "Category",
+          "key": "category",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Finance",
+      "slug": "finance",
+      "icon": "dollar-sign",
+      "statuses": [
+        {
+          "name": "Draft",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Sent",
+          "color": "blue",
+          "category": "in_progress"
+        },
+        {
+          "name": "Paid",
+          "color": "green",
+          "category": "done"
+        },
+        {
+          "name": "Overdue",
+          "color": "red",
+          "category": "in_progress"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Client",
+          "key": "client",
+          "type": "relation",
+          "related_binder_slug": "clients"
+        },
+        {
+          "name": "Amount",
+          "key": "amount",
+          "type": "number"
+        },
+        {
+          "name": "Due date",
+          "key": "due_date",
+          "type": "date"
+        },
+        {
+          "name": "Invoice type",
+          "key": "invoice_type",
+          "type": "select",
+          "options": [
+            {
+              "value": "service",
+              "label": "Service",
+              "color": "blue"
+            },
+            {
+              "value": "subscription",
+              "label": "Subscription",
+              "color": "purple"
+            },
+            {
+              "value": "project",
+              "label": "Project",
+              "color": "green"
+            },
+            {
+              "value": "other",
+              "label": "Other",
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "name": "Paid date",
+          "key": "paid_date",
+          "type": "date"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "name": "Content",
+      "slug": "content",
+      "icon": "edit-3",
+      "statuses": [
+        {
+          "name": "Idea",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Draft",
+          "color": "gray",
+          "category": "open"
+        },
+        {
+          "name": "Review",
+          "color": "purple",
+          "category": "in_progress"
+        },
+        {
+          "name": "Scheduled",
+          "color": "blue",
+          "category": "open"
+        },
+        {
+          "name": "Published",
+          "color": "green",
+          "category": "done"
+        }
+      ],
+      "fields": [
+        {
+          "name": "Client",
+          "key": "client",
+          "type": "relation",
+          "related_binder_slug": "clients"
+        },
+        {
+          "name": "Channel",
+          "key": "channel",
+          "type": "select",
+          "options": [
+            {
+              "value": "blog",
+              "label": "Blog",
+              "color": "blue"
+            },
+            {
+              "value": "email",
+              "label": "Email",
+              "color": "purple"
+            },
+            {
+              "value": "twitter",
+              "label": "Twitter",
+              "color": "blue"
+            },
+            {
+              "value": "linkedin",
+              "label": "LinkedIn",
+              "color": "blue"
+            },
+            {
+              "value": "instagram",
+              "label": "Instagram",
+              "color": "pink"
+            },
+            {
+              "value": "youtube",
+              "label": "YouTube",
+              "color": "red"
+            },
+            {
+              "value": "other",
+              "label": "Other",
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "name": "Publish date",
+          "key": "publish_date",
+          "type": "date"
+        },
+        {
+          "name": "Assignee",
+          "key": "assignee",
+          "type": "text"
+        },
+        {
+          "name": "Campaign",
+          "key": "campaign",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "key": "notes",
+          "type": "textarea"
+        }
+      ]
+    }
+  ]
+}
