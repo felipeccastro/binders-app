@@ -12,6 +12,7 @@ from services.activity import record as record_activity
 from services.fields import apply_form
 from services.markdown import render_md
 from services.relations import add_link, remove_link, related_binder_id
+from services.search import delete_card as desearch_card, index_card
 
 
 bp = Blueprint("card", __name__, url_prefix="/w/<slug>/b/<binder_slug>/cards")
@@ -137,6 +138,7 @@ def create() -> Any:
         notify(assignee, "assignment", card, actor=user)
     for err in apply_form(card, request.form):
         flash(err, "error")
+    index_card(card)
     return redirect(_board_url())
 
 
@@ -202,6 +204,7 @@ def update(card_id: int) -> Any:
 
     for err in apply_form(card, request.form):
         flash(err, "error")
+    index_card(card)
     return redirect(_board_url())
 
 
@@ -239,6 +242,7 @@ def delete(card_id: int) -> Any:
         card = Card.get((Card.id == card_id) & (Card.binder == g.binder))
     except DoesNotExist:
         return redirect(_board_url())
+    desearch_card(card.id)
     card.delete_instance()
     return redirect(_board_url())
 

@@ -1,0 +1,34 @@
+{% if not q and not binder_matches %}
+  <li class="palette-empty muted">Start typing to search.</li>
+{% endif %}
+
+{% if binder_matches %}
+  <li class="palette-section">Binders</li>
+  {% for b in binder_matches %}
+    <li>
+      <a class="palette-row"
+         href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=b.slug) }}">
+        <span class="palette-kind">📒</span>
+        <span class="palette-label">{{ b.name }}</span>
+      </a>
+    </li>
+  {% endfor %}
+{% endif %}
+
+{% if results %}
+  <li class="palette-section">Cards</li>
+  {% for r in results %}
+    <li>
+      <a class="palette-row"
+         href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=r.binder.slug) }}?card={{ r.card.id }}">
+        <span class="palette-kind">›</span>
+        <span class="palette-label">{{ r.card.title }}</span>
+        <span class="palette-meta">{{ r.binder.name }}</span>
+      </a>
+    </li>
+  {% endfor %}
+{% endif %}
+
+{% if q and not results and not binder_matches %}
+  <li class="palette-empty muted">Nothing matched “{{ q }}”.</li>
+{% endif %}

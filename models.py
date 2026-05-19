@@ -548,6 +548,36 @@ def init_db() -> None:
             with db.atomic():
                 _migrate_v0_to_binders()
         _backfill_default_views()
+        _ensure_search_index()
+        _backfill_search_index_if_empty()
+
+
+def _ensure_search_index() -> None:
+    """Create the FTS5 virtual table for the workspace-scoped search."""
+    db.execute_sql(
+        """
+        CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
+            title,
+            description,
+            comments,
+            workspace_id UNINDEXED,
+            binder_id    UNINDEXED,
+            card_id      UNINDEXED,
+            tokenize='porter unicode61'
+        )
+        """
+    )
+
+
+def _backfill_search_index_if_empty() -> None:
+    cur = db.execute_sql("SELECT count(*) FROM search_index")
+    (n,) = cur.fetchone()
+    if n > 0:
+        return
+    from services.search import index_card  # avoid circular at import time
+
+    for card in Card.select().where(Card.archived_at.is_null(True)):
+        index_card(card)
 
 
 def _backfill_default_views() -> None:

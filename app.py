@@ -17,6 +17,7 @@ from routes import (
     imports,
     members,
     notifications,
+    search,
     workspace,
 )
 from services.notifications import unread_count
@@ -88,6 +89,7 @@ def create_app() -> Flask:
     app.register_blueprint(comments.bp)
     app.register_blueprint(attachments.bp)
     app.register_blueprint(notifications.bp)
+    app.register_blueprint(search.bp)
 
     @app.route("/")
     def home() -> Any:

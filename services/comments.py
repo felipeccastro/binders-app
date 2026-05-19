@@ -16,6 +16,7 @@ from typing import Any
 from models import Card, Comment, User, WorkspaceMember
 from services.activity import record as record_activity
 from services.notifications import notify
+from services.search import index_card
 
 
 _MENTION_RE = re.compile(r"@(?:\"([^\"]+)\"|([A-Za-z0-9._-]+))")
@@ -115,8 +116,11 @@ def create_comment(card: Card, author: User, body: str) -> Comment | None:
     if card.assignee_id and card.assignee_id != author.id and card.assignee_id not in mentioned_ids:
         notify(card.assignee, "comment", card, actor=author,
                payload={"comment_id": comment.id})
+    index_card(card)
     return comment
 
 
 def delete_comment(comment: Comment) -> None:
+    card = comment.card
     comment.delete_instance()
+    index_card(card)

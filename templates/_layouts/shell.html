@@ -115,6 +115,17 @@
             Import
           </a>
         {% endif %}
+        <a href="{{ url_for('search.show', slug=workspace.slug) }}"
+           class="nav-link {% if nav_active == 'search' %}active{% endif %}"
+           data-palette-open>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          Search
+          <span class="nav-kbd">⌘K</span>
+        </a>
         <a href="{{ url_for('notifications.show', slug=workspace.slug) }}"
            class="nav-link {% if nav_active == 'notifications' %}active{% endif %}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
@@ -166,6 +177,77 @@
     {% block main %}{% endblock %}
   </main>
 </div>
+
+{% if workspace %}
+<dialog id="cmd-palette" class="cmd-palette">
+  <input type="search" id="cmd-palette-input"
+         placeholder="Search cards, jump to a binder…"
+         autocomplete="off"
+         data-palette-endpoint="{{ url_for('search.palette', slug=workspace.slug) }}">
+  <ul id="cmd-palette-results"></ul>
+  <div class="cmd-palette-foot">
+    <a href="{{ url_for('search.show', slug=workspace.slug) }}" id="cmd-palette-full">
+      View full search →
+    </a>
+  </div>
+</dialog>
+<script>
+  (() => {
+    const dialog = document.getElementById('cmd-palette');
+    if (!dialog) return;
+    const input = document.getElementById('cmd-palette-input');
+    const list = document.getElementById('cmd-palette-results');
+    const fullLink = document.getElementById('cmd-palette-full');
+    const endpoint = input.dataset.paletteEndpoint;
+    let debounce;
+
+    function open() {
+      if (dialog.open) return;
+      dialog.showModal();
+      input.value = '';
+      fetchResults('');
+      input.focus();
+    }
+    function close() { if (dialog.open) dialog.close(); }
+
+    function fetchResults(q) {
+      const url = endpoint + '?q=' + encodeURIComponent(q);
+      fetch(url, { headers: { 'X-Palette': '1' } })
+        .then(r => r.text())
+        .then(html => { list.innerHTML = html; });
+      fullLink.href = fullLink.href.split('?')[0] + (q ? '?q=' + encodeURIComponent(q) : '');
+    }
+
+    input.addEventListener('input', () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(() => fetchResults(input.value), 120);
+    });
+
+    // Keyboard: ⌘K / Ctrl-K opens; Esc closes (default for <dialog>).
+    document.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        open();
+      }
+    });
+
+    // Search link in sidebar opens the palette on regular click (not modified).
+    document.querySelectorAll('[data-palette-open]').forEach(el => {
+      el.addEventListener('click', e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        open();
+      });
+    });
+
+    // Click any rendered row → close so the navigation succeeds.
+    list.addEventListener('click', e => {
+      const a = e.target.closest('a');
+      if (a) close();
+    });
+  })();
+</script>
+{% endif %}
 
 {% block dialogs %}{% endblock %}
 {% block page_scripts %}{% endblock %}

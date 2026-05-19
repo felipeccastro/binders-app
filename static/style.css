@@ -2271,3 +2271,189 @@ dialog::backdrop {
 }
 .notif-headline:hover { color: var(--indigo); }
 .notif-time { color: var(--muted); font-size: 0.7rem; flex-shrink: 0; }
+
+/* ── Search page ─────────────────────────────────────────── */
+
+.search-form {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 720px;
+}
+.search-form input[type="search"] {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+.search-form input[type="search"]:focus {
+  outline: none;
+  border-color: var(--indigo);
+}
+.search-form select {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  color: var(--text);
+  font-size: 0.875rem;
+}
+.search-form button {
+  background: var(--indigo);
+  border: none;
+  color: #fff;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.search-results {
+  list-style: none;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 760px;
+}
+.search-result {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 0.625rem 0.875rem;
+}
+.search-result-link {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  color: var(--text);
+  text-decoration: none;
+}
+.search-result-link:hover .search-result-title { color: var(--indigo); }
+.search-result-title { font-size: 0.875rem; font-weight: 600; }
+.search-result-binder {
+  margin-left: auto;
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.search-result-snippet {
+  margin: 0.35rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--muted-hi);
+  line-height: 1.4;
+}
+.search-result-snippet mark {
+  background: rgba(129, 140, 248, 0.25);
+  color: var(--text);
+  padding: 0 0.15rem;
+  border-radius: 2px;
+}
+
+/* ── Command palette ─────────────────────────────────────── */
+
+.cmd-palette {
+  width: min(620px, 92vw);
+  border-radius: 12px;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-top: 8vh;
+}
+.cmd-palette::backdrop { background: rgba(0,0,0,0.55); }
+
+#cmd-palette-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-soft);
+  padding: 0.875rem 1rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  outline: none;
+}
+
+#cmd-palette-results {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.palette-section {
+  padding: 0.4rem 1rem 0.25rem;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.palette-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.45rem 1rem;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+.palette-row:hover, .palette-row:focus {
+  background: var(--elevated);
+}
+.palette-kind {
+  width: 1.25rem;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--muted);
+}
+.palette-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-meta {
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.palette-empty {
+  padding: 1rem;
+  text-align: center;
+  font-size: 0.8125rem;
+}
+
+.cmd-palette-foot {
+  border-top: 1px solid var(--border-soft);
+  padding: 0.5rem 1rem;
+  text-align: right;
+}
+.cmd-palette-foot a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.75rem;
+}
+.cmd-palette-foot a:hover { color: var(--text); }
+
+/* ── Sidebar keyboard hint pill ──────────────────────────── */
+
+.nav-kbd {
+  margin-left: auto;
+  font-size: 0.65rem;
+  font-family: monospace;
+  color: var(--muted);
+  background: var(--page-bg);
+  border: 1px solid var(--border-soft);
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+}
