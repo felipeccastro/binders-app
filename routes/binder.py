@@ -6,7 +6,7 @@ from typing import Any
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from peewee import DoesNotExist
 
-from models import Binder, Card, FieldDef, FieldValue, Status, User
+from models import Binder, Card, FieldDef, FieldValue, Status, User, View, WorkspaceMember
 from services.auth import current_user, load_workspace, requires
 from services.fields import (
     VALID_TYPES,
@@ -18,6 +18,16 @@ from services.fields import (
     unique_field_key,
 )
 from services.markdown import render_md
+from services.views import (
+    VALID_KINDS,
+    VALID_SORT_BY,
+    apply_view,
+    get_default_view,
+    list_views,
+    merge_query_overrides,
+    parse_config,
+    write_config,
+)
 
 
 bp = Blueprint("binder", __name__, url_prefix="/w/<slug>/b/<binder_slug>")
@@ -71,9 +81,25 @@ def _workspace_users():
     )
 
 
+def _resolve_view(view_id: str | None, user) -> View | None:
+    if view_id:
+        try:
+            v = View.get((View.id == int(view_id)) & (View.binder == g.binder))
+        except (ValueError, DoesNotExist):
+            return None
+        if not v.is_shared and v.owner_user_id != (user.id if user else None):
+            return None
+        return v
+    return get_default_view(g.binder, user)
+
+
 @bp.route("/", methods=["GET"])
-def board() -> Any:
+def show() -> Any:
     user = current_user()
+    view = _resolve_view(request.args.get("view"), user)
+    if view is None:
+        abort(404)
+
     statuses = list(
         Status.select()
         .where(Status.binder == g.binder)
@@ -82,31 +108,55 @@ def board() -> Any:
     cards = list(
         Card.select()
         .where((Card.binder == g.binder) & (Card.archived_at.is_null(True)))
-        .order_by(Card.position, Card.id)
     )
-    cards_by_status: dict[int | None, list[Card]] = {s.id: [] for s in statuses}
-    cards_by_status[None] = []  # cards with NULL status
-    for c in cards:
-        cards_by_status.setdefault(
-            c.status_id if c.status_id else None, []
-        ).append(c)
     fields = list_fields(g.binder)
+    fields_by_id = {f.id: f for f in fields}
     values_by_card = get_values_for_cards(cards)
     field_configs = {f.id: config_for(f) for f in fields}
+    users = _workspace_users()
+    users_by_id = {u.id: u for u in users}
+
+    cfg = merge_query_overrides(parse_config(view), request.args)
+    sorted_cards, grouped = apply_view(
+        cards,
+        cfg,
+        statuses=statuses,
+        users_by_id=users_by_id,
+        fields_by_id=fields_by_id,
+        values_by_card=values_by_card,
+        current_user_id=user.id if user else None,
+    )
+
+    cards_by_status: dict[int | None, list[Card]] = {s.id: [] for s in statuses}
+    cards_by_status[None] = []
+    for c in sorted_cards:
+        cards_by_status.setdefault(c.status_id, []).append(c)
+
+    views = list_views(g.binder, user)
+    template = f"binder/view_{view.kind}.html"
+
     return render_template(
-        "binder/board.html",
+        template,
         user=user,
         workspace=g.workspace,
         binder=g.binder,
+        view=view,
+        views=views,
+        view_cfg=cfg,
         statuses=statuses,
+        cards=sorted_cards,
+        grouped=grouped,
         cards_by_status=cards_by_status,
-        users=_workspace_users(),
+        users=users,
         role=g.workspace_role,
         render_md=render_md,
         fields=fields,
         values_by_card=values_by_card,
         field_configs=field_configs,
+        valid_sort_by=VALID_SORT_BY,
     )
+
+
 
 
 @bp.route("/settings", methods=["GET"])
@@ -367,3 +417,123 @@ def reorder_fields() -> Any:
             (FieldDef.id == fid) & (FieldDef.binder == g.binder)
         ).execute()
     return "", 204
+
+
+# ---------------------------------------------------------------------------
+# View CRUD
+# ---------------------------------------------------------------------------
+
+
+@bp.route("/views/new", methods=["POST"])
+@requires("admin")
+def create_view() -> Any:
+    name = request.form.get("name", "").strip()
+    kind = request.form.get("kind", "board")
+    if not name:
+        flash("View name is required.", "error")
+        return redirect(url_for("binder.show"))
+    if kind not in VALID_KINDS:
+        flash("Unknown view kind.", "error")
+        return redirect(url_for("binder.show"))
+
+    last = (
+        View.select()
+        .where(View.binder == g.binder)
+        .order_by(View.position.desc())
+        .first()
+    )
+    position = (last.position + 1) if last else 0
+    default_cfg = {"group_by": "status"} if kind != "table" else {}
+    view = View.create(
+        binder=g.binder,
+        name=name,
+        kind=kind,
+        is_shared=True,
+        position=position,
+        config_json=json.dumps(default_cfg),
+    )
+    return redirect(url_for("binder.show", view=view.id))
+
+
+@bp.route("/views/<int:view_id>", methods=["POST"])
+@requires("admin")
+def update_view(view_id: int) -> Any:
+    try:
+        view = View.get((View.id == view_id) & (View.binder == g.binder))
+    except DoesNotExist:
+        abort(404)
+
+    name = request.form.get("name", "").strip()
+    if name:
+        view.name = name
+
+    cfg = parse_config(view)
+
+    group_by = request.form.get("group_by")
+    if group_by:
+        cfg["group_by"] = group_by
+
+    sort_by = request.form.get("sort_by", "").strip()
+    sort_dir = request.form.get("sort_dir", "asc")
+    if sort_by:
+        if sort_by in VALID_SORT_BY:
+            cfg["sort"] = {
+                "by": sort_by,
+                "dir": "desc" if sort_dir == "desc" else "asc",
+            }
+    else:
+        cfg.pop("sort", None)
+
+    filters: dict[str, Any] = {}
+    status_ids = [int(x) for x in request.form.getlist("filter_status") if x.isdigit()]
+    if status_ids:
+        filters["status_ids"] = status_ids
+    raw_assignees = request.form.getlist("filter_assignee")
+    assignees: list[Any] = []
+    for x in raw_assignees:
+        if x == "me":
+            assignees.append("me")
+        elif x.isdigit():
+            assignees.append(int(x))
+    if assignees:
+        filters["assignee_ids"] = assignees
+    due = request.form.get("filter_due", "").strip()
+    if due:
+        filters["due"] = due
+    field_filters: dict[str, list[str]] = {}
+    for key in request.form.keys():
+        if not key.startswith("filter_field_"):
+            continue
+        fid = key.removeprefix("filter_field_")
+        vals = [v for v in request.form.getlist(key) if v]
+        if vals:
+            field_filters[fid] = vals
+    if field_filters:
+        filters["fields"] = field_filters
+    cfg["filters"] = filters
+
+    if view.kind == "table":
+        visible = [int(x) for x in request.form.getlist("visible_field") if x.isdigit()]
+        if visible:
+            cfg["visible_fields"] = visible
+        else:
+            cfg.pop("visible_fields", None)
+
+    view.config_json = json.dumps(cfg)
+    view.save()
+    return redirect(url_for("binder.show", view=view.id))
+
+
+@bp.route("/views/<int:view_id>/delete", methods=["POST"])
+@requires("admin")
+def delete_view(view_id: int) -> Any:
+    try:
+        view = View.get((View.id == view_id) & (View.binder == g.binder))
+    except DoesNotExist:
+        abort(404)
+    remaining = View.select().where(View.binder == g.binder).count()
+    if remaining <= 1:
+        flash("Can't delete the only view — create another first.", "error")
+        return redirect(url_for("binder.show", view=view.id))
+    view.delete_instance()
+    return redirect(url_for("binder.show"))

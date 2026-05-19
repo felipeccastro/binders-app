@@ -1,0 +1,49 @@
+{# Filter chips bar: one-click toggles that layer on top of the saved view config.
+   Reads current state from view_cfg (which includes URL overrides). #}
+
+{% set cur_filters = view_cfg.get('filters', {}) %}
+{% set cur_status = cur_filters.get('status_ids') or [] %}
+{% set cur_assignee = cur_filters.get('assignee_ids') or [] %}
+{% set cur_due = cur_filters.get('due') %}
+
+{% macro link_with(params) %}
+  {%- set base = url_for('binder.show', slug=workspace.slug, binder_slug=binder.slug, view=view.id) -%}
+  {{- base -}}
+  {%- set bits = [] -%}
+  {%- for k, vs in params.items() -%}
+    {%- for v in vs -%}
+      {%- set _ = bits.append(k ~ '=' ~ v) -%}
+    {%- endfor -%}
+  {%- endfor -%}
+  {%- if bits -%}{{ '&' if '?' in base else '?' }}{{ bits | join('&') }}{%- endif -%}
+{% endmacro %}
+
+<div class="filter-chips">
+  <a class="filter-chip {% if not cur_status and not cur_assignee and not cur_due %}active{% endif %}"
+     href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=binder.slug, view=view.id) }}">
+    All
+  </a>
+
+  {% if 'me' in cur_assignee or (current_user and current_user.id in cur_assignee) %}
+    <a class="filter-chip active" href="{{ link_with({'due': cur_due | list if cur_due else []}) }}">
+      Assigned to me ✕
+    </a>
+  {% else %}
+    <a class="filter-chip" href="{{ link_with({'assignee': ['me'], 'due': cur_due | list if cur_due else []}) }}">
+      Assigned to me
+    </a>
+  {% endif %}
+
+  {% set due_options = [('overdue','Overdue'), ('today','Due today'), ('week','Due this week')] %}
+  {% for val, label in due_options %}
+    {% if cur_due == val %}
+      <a class="filter-chip active" href="{{ link_with({'assignee': cur_assignee | list}) }}">
+        {{ label }} ✕
+      </a>
+    {% else %}
+      <a class="filter-chip" href="{{ link_with({'due': [val], 'assignee': cur_assignee | list}) }}">
+        {{ label }}
+      </a>
+    {% endif %}
+  {% endfor %}
+</div>

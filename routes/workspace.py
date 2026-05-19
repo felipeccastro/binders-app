@@ -5,7 +5,14 @@ from typing import Any
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from peewee import DoesNotExist
 
-from models import Binder, Card, Status, seed_default_statuses, unique_binder_slug
+from models import (
+    Binder,
+    Card,
+    Status,
+    seed_default_statuses,
+    seed_default_views,
+    unique_binder_slug,
+)
 from services.auth import current_user, load_workspace, requires
 
 
@@ -96,7 +103,8 @@ def create_binder() -> Any:
         created_by=user,
     )
     seed_default_statuses(binder)
-    return redirect(url_for("binder.board", binder_slug=binder.slug))
+    seed_default_views(binder)
+    return redirect(url_for("binder.show", binder_slug=binder.slug))
 
 
 @bp.route("/binders/<int:binder_id>/rename", methods=["POST"])

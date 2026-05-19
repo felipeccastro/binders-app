@@ -1,4 +1,4 @@
-<article class="task-card" data-card-id="{{ card.id }}">
+<article class="task-card" data-card-id="{{ card.id }}" data-card-open>
   <div class="task-title">{{ card.title }}</div>
   {% if card.description_md %}
     <div class="task-desc">{{ render_md(card.description_md) | safe | striptags }}</div>

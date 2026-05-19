@@ -44,7 +44,7 @@ def _add_slugs(endpoint: str, values: dict[str, Any]) -> None:
 
 
 def _board_url() -> str:
-    return url_for("binder.board")
+    return url_for("binder.show")
 
 
 def _parse_int(raw: str | None) -> int | None:

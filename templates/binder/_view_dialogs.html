@@ -1,0 +1,157 @@
+{# Create-view dialog #}
+{% if role in ('owner', 'admin') %}
+<dialog id="new-view">
+  <div class="dialog-head">
+    <span class="dialog-title">New view</span>
+    <button class="dialog-close" commandfor="new-view" command="close">✕</button>
+  </div>
+  <form method="post"
+        action="{{ url_for('binder.create_view', slug=workspace.slug, binder_slug=binder.slug) }}">
+    <div class="dialog-body">
+      <div class="field">
+        <label for="nv-name">Name</label>
+        <input type="text" id="nv-name" name="name" required placeholder="e.g. Sprint board">
+      </div>
+      <div class="field">
+        <label for="nv-kind">Kind</label>
+        <select id="nv-kind" name="kind">
+          <option value="board">Board</option>
+          <option value="table">Table</option>
+          <option value="list">List</option>
+        </select>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="secondary" commandfor="new-view" command="close">Cancel</button>
+      <button type="submit">Create</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+
+{# Configure-view dialog #}
+<dialog id="view-config" class="task-dialog">
+  <div class="dialog-head">
+    <div class="dialog-head-left">
+      <span class="dialog-title">Configure “{{ view.name }}”</span>
+    </div>
+    <button class="dialog-close" commandfor="view-config" command="close">✕</button>
+  </div>
+  <form method="post"
+        action="{{ url_for('binder.update_view', slug=workspace.slug, binder_slug=binder.slug, view_id=view.id) }}">
+    <div class="task-dialog-body">
+      {% set saved = view_cfg %}
+      {% set saved_filters = saved.get('filters', {}) %}
+      {% set saved_sort = saved.get('sort', {}) %}
+      {% set saved_status = saved_filters.get('status_ids') or [] %}
+      {% set saved_assignee = saved_filters.get('assignee_ids') or [] %}
+
+      <div class="field">
+        <label for="vc-name">Name</label>
+        <input type="text" id="vc-name" name="name" value="{{ view.name }}" required>
+      </div>
+
+      <div class="task-meta-row">
+        <span class="task-meta-label">Group by</span>
+        <select name="group_by">
+          {% set gb = saved.get('group_by', 'none') %}
+          <option value="none"    {% if gb == 'none' %}selected{% endif %}>None</option>
+          <option value="status"  {% if gb == 'status' %}selected{% endif %}>Status</option>
+          <option value="assignee"{% if gb == 'assignee' %}selected{% endif %}>Assignee</option>
+          {% for f in fields if f.type in ('select', 'multi_select') %}
+            <option value="field:{{ f.id }}"
+                    {% if gb == 'field:' ~ f.id %}selected{% endif %}>{{ f.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="task-meta-row">
+        <span class="task-meta-label">Sort by</span>
+        <select name="sort_by">
+          <option value="">— default —</option>
+          {% for v in valid_sort_by %}
+            <option value="{{ v }}" {% if saved_sort.get('by') == v %}selected{% endif %}>{{ v }}</option>
+          {% endfor %}
+        </select>
+        <select name="sort_dir">
+          <option value="asc"  {% if saved_sort.get('dir', 'asc') == 'asc' %}selected{% endif %}>Asc</option>
+          <option value="desc" {% if saved_sort.get('dir') == 'desc' %}selected{% endif %}>Desc</option>
+        </select>
+      </div>
+
+      <div class="task-meta-row">
+        <span class="task-meta-label">Status filter</span>
+        <div class="pill-group">
+          {% for s in statuses %}
+            <label class="pill">
+              <input type="checkbox" name="filter_status" value="{{ s.id }}"
+                     {% if s.id in saved_status %}checked{% endif %}>
+              <span class="dot dot-{{ s.color }}"></span> {{ s.name }}
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="task-meta-row">
+        <span class="task-meta-label">Assignee filter</span>
+        <div class="pill-group">
+          <label class="pill">
+            <input type="checkbox" name="filter_assignee" value="me"
+                   {% if 'me' in saved_assignee %}checked{% endif %}>
+            Me
+          </label>
+          {% for u in users %}
+            <label class="pill">
+              <input type="checkbox" name="filter_assignee" value="{{ u.id }}"
+                     {% if u.id in saved_assignee %}checked{% endif %}>
+              {{ u.name }}
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="task-meta-row">
+        <span class="task-meta-label">Due date</span>
+        <select name="filter_due">
+          {% set due = saved_filters.get('due') %}
+          <option value=""        {% if not due %}selected{% endif %}>Any</option>
+          <option value="overdue" {% if due == 'overdue' %}selected{% endif %}>Overdue</option>
+          <option value="today"   {% if due == 'today' %}selected{% endif %}>Today</option>
+          <option value="week"    {% if due == 'week' %}selected{% endif %}>This week</option>
+          <option value="none"    {% if due == 'none' %}selected{% endif %}>No due date</option>
+          <option value="any"     {% if due == 'any' %}selected{% endif %}>Has due date</option>
+        </select>
+      </div>
+
+      {% if view.kind == 'table' and fields %}
+        <div class="task-meta-row">
+          <span class="task-meta-label">Visible fields</span>
+          {% set visible = saved.get('visible_fields') or fields | map(attribute='id') | list %}
+          <div class="pill-group">
+            {% for f in fields %}
+              <label class="pill">
+                <input type="checkbox" name="visible_field" value="{{ f.id }}"
+                       {% if f.id in visible %}checked{% endif %}>
+                {{ f.name }}
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+    <div class="task-dialog-foot">
+      {% if role in ('owner', 'admin') and views | length > 1 %}
+        <button type="submit" formaction="{{ url_for('binder.delete_view', slug=workspace.slug, binder_slug=binder.slug, view_id=view.id) }}"
+                formmethod="post"
+                onclick="return confirm('Delete view {{ view.name }}?')"
+                class="btn-delete-task">Delete view</button>
+      {% else %}
+        <span></span>
+      {% endif %}
+      <div class="task-dialog-foot-right">
+        <button type="button" class="btn-cancel-task" commandfor="view-config" command="close">Cancel</button>
+        <button type="submit" class="btn-save-task">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>

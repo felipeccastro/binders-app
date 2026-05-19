@@ -167,6 +167,27 @@ class FieldValue(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Views
+# ---------------------------------------------------------------------------
+
+
+class View(BaseModel):
+    id = AutoField()
+    binder = ForeignKeyField(Binder, backref="views", on_delete="CASCADE")
+    name = CharField()
+    kind = CharField()  # board | table | list
+    owner_user = ForeignKeyField(User, backref="owned_views", null=True)
+    is_shared = BooleanField(default=True)
+    position = IntegerField(default=0)
+    config_json = TextField(default="{}")
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = ((("binder", "position"), False),)
+
+
+# ---------------------------------------------------------------------------
 # Invite
 # ---------------------------------------------------------------------------
 
@@ -246,6 +267,35 @@ def seed_default_statuses(binder: Binder) -> list[Status]:
 
 
 # ---------------------------------------------------------------------------
+# Default views
+# ---------------------------------------------------------------------------
+
+DEFAULT_VIEWS: list[tuple[str, str, dict]] = [
+    ("Board", "board", {"group_by": "status"}),
+    ("Table", "table", {"sort": {"by": "position", "dir": "asc"}}),
+    ("List", "list", {"group_by": "status"}),
+]
+
+
+def seed_default_views(binder: Binder) -> list["View"]:
+    import json as _json
+
+    rows: list[View] = []
+    for pos, (name, kind, cfg) in enumerate(DEFAULT_VIEWS):
+        rows.append(
+            View.create(
+                binder=binder,
+                name=name,
+                kind=kind,
+                is_shared=True,
+                position=pos,
+                config_json=_json.dumps(cfg),
+            )
+        )
+    return rows
+
+
+# ---------------------------------------------------------------------------
 # DB lifecycle + migration
 # ---------------------------------------------------------------------------
 
@@ -313,6 +363,7 @@ def _migrate_v0_to_binders() -> None:
         created_by=owner,
     )
     statuses = seed_default_statuses(binder)
+    seed_default_views(binder)
     legacy_status_to_new = {
         "todo": statuses[0],
         "doing": statuses[1],
@@ -378,6 +429,7 @@ def init_db() -> None:
                 Card,
                 FieldDef,
                 FieldValue,
+                View,
                 Invite,
             ],
             safe=True,
@@ -385,3 +437,16 @@ def init_db() -> None:
         if needs_migration:
             with db.atomic():
                 _migrate_v0_to_binders()
+        _backfill_default_views()
+
+
+def _backfill_default_views() -> None:
+    """Ensure every binder has at least one View row.
+
+    Phase 3 ships View; binders created before this commit have none. Seed
+    the defaults for them so the picker has something to show.
+    """
+    for binder in Binder.select():
+        if View.select().where(View.binder == binder).exists():
+            continue
+        seed_default_views(binder)

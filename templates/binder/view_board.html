@@ -1,0 +1,94 @@
+{% extends 'binder/_view_shell.html' %}
+
+{% block view_body %}
+<div class="kanban">
+  {% for group in grouped %}
+    <section class="column" data-status-id="{{ group.key }}">
+      <div class="column-head">
+        <span class="column-name">
+          {% if group.color %}<span class="dot dot-{{ group.color }}"></span>{% endif %}
+          {{ group.label }}
+        </span>
+        <span class="column-count">{{ group.cards | length }}</span>
+      </div>
+      <div class="task-list" data-status-id="{{ group.key }}">
+        {% for card in group.cards %}
+          {% include 'card/_card.html' %}
+        {% endfor %}
+      </div>
+      {% if group.get('status') %}
+        <div class="col-add">
+          <button class="col-add-trigger" type="button">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Add card
+          </button>
+          <form class="col-add-form" method="post"
+                action="{{ url_for('card.create', slug=workspace.slug, binder_slug=binder.slug) }}">
+            <input type="hidden" name="status_id" value="{{ group.status.id }}">
+            <textarea name="title" rows="2" placeholder="Card title…" required></textarea>
+            <div class="col-add-actions">
+              <button type="submit">Add</button>
+              <button type="button" class="secondary col-add-cancel">Cancel</button>
+            </div>
+          </form>
+        </div>
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block view_scripts %}
+<script>
+  // Drag/drop between status columns (board view only).
+  document.querySelectorAll('.task-list').forEach(list => {
+    Sortable.create(list, {
+      group: 'cards',
+      animation: 150,
+      forceFallback: true,
+      ghostClass: 'task-ghost',
+      onEnd(evt) {
+        const cardId = evt.item.dataset.cardId;
+        const newStatusId = evt.to.dataset.statusId;
+        const orderedIds = [...evt.to.querySelectorAll('.task-card')]
+          .map(el => el.dataset.cardId);
+        const fd = new FormData();
+        fd.append('status_id', newStatusId);
+        orderedIds.forEach(id => fd.append('ordered_ids', id));
+        fetch(`/w/{{ workspace.slug }}/b/{{ binder.slug }}/cards/${cardId}/move`,
+              { method: 'POST', body: fd });
+        [evt.from, evt.to].forEach(list => {
+          const col = list.closest('[data-status-id]');
+          col.querySelector('.column-count').textContent = list.children.length;
+        });
+        const dialog = document.getElementById('edit-card-' + cardId);
+        if (dialog) {
+          const radio = dialog.querySelector(`input[name="status_id"][value="${newStatusId}"]`);
+          if (radio) radio.checked = true;
+        }
+      }
+    });
+  });
+
+  // Column quick-add.
+  document.querySelectorAll('.col-add').forEach(add => {
+    const trigger = add.querySelector('.col-add-trigger');
+    const form = add.querySelector('.col-add-form');
+    const cancel = add.querySelector('.col-add-cancel');
+    trigger.addEventListener('click', () => {
+      trigger.style.display = 'none';
+      form.classList.add('open');
+      form.querySelector('textarea').focus();
+    });
+    cancel.addEventListener('click', () => {
+      form.classList.remove('open');
+      form.querySelector('textarea').value = '';
+      trigger.style.display = '';
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends 'binder/_view_shell.html' %}
+
+{% block view_body %}
+{% set saved = view_cfg %}
+{% set sort_cfg = saved.get('sort', {}) %}
+{% set sort_by = sort_cfg.get('by') %}
+{% set sort_dir = sort_cfg.get('dir', 'asc') %}
+{% set visible_field_ids = saved.get('visible_fields') %}
+{% if visible_field_ids is none %}
+  {% set visible_fields = fields %}
+{% else %}
+  {% set visible_fields = fields | selectattr('id', 'in', visible_field_ids) | list %}
+{% endif %}
+
+{% macro sort_link(col, label) %}
+  {%- set next_dir = 'desc' if (sort_by == col and sort_dir == 'asc') else 'asc' -%}
+  {%- set base = url_for('binder.show', slug=workspace.slug, binder_slug=binder.slug, view=view.id) -%}
+  <a class="th-sort {% if sort_by == col %}active{% endif %}"
+     href="{{ base }}?sort={{ col }}:{{ next_dir }}">
+    {{ label }}
+    {% if sort_by == col %}
+      <span class="th-sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>
+    {% endif %}
+  </a>
+{% endmacro %}
+
+<div class="table-wrap">
+  <table class="card-table">
+    <thead>
+      <tr>
+        <th class="th-title">{{ sort_link('title', 'Title') }}</th>
+        <th>Status</th>
+        <th>Assignee</th>
+        <th>{{ sort_link('due_date', 'Due') }}</th>
+        {% for f in visible_fields %}
+          <th>{{ f.name }}</th>
+        {% endfor %}
+        <th>{{ sort_link('updated_at', 'Updated') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if not cards %}
+        <tr><td colspan="{{ 5 + visible_fields | length }}" class="td-empty">No cards match this view.</td></tr>
+      {% endif %}
+      {% for card in cards %}
+        <tr data-card-id="{{ card.id }}" data-card-open>
+          <td class="td-title">{{ card.title }}</td>
+          <td>
+            {% if card.status_id %}
+              <span class="status-chip">
+                <span class="dot dot-{{ card.status.color }}"></span> {{ card.status.name }}
+              </span>
+            {% endif %}
+          </td>
+          <td>
+            {% if card.assignee_id %}
+              {% set parts = card.assignee.name.split() %}
+              <span class="assignee-cell">
+                <span class="avatar sm">{{ parts[0][0]|upper }}{% if parts|length > 1 %}{{ parts[1][0]|upper }}{% endif %}</span>
+                {{ card.assignee.name }}
+              </span>
+            {% else %}
+              <span class="muted">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if card.due_date %}{{ card.due_date.strftime('%b %d, %Y') }}{% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          {% for f in visible_fields %}
+            {% set fv = values_by_card.get(card.id, {}).get(f.id) %}
+            <td>{{ field_cell(f, fv) }}</td>
+          {% endfor %}
+          <td><span class="muted">{{ card.updated_at.strftime('%b %d') }}</span></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% macro field_cell(f, fv) %}
+  {%- if fv is none -%}
+    <span class="muted">—</span>
+  {%- elif f.type in ('text', 'textarea') -%}
+    {{ fv.value_text or '' }}
+  {%- elif f.type == 'number' -%}
+    {{ fv.value_num if fv.value_num is not none else '' }}
+  {%- elif f.type == 'date' -%}
+    {{ fv.value_date.strftime('%b %d, %Y') if fv.value_date else '' }}
+  {%- elif f.type == 'checkbox' -%}
+    {%- if fv.value_bool %}✓{% else %}<span class="muted">—</span>{% endif -%}
+  {%- elif f.type == 'select' -%}
+    {%- set opts = field_configs[f.id].get('options', []) -%}
+    {%- set opt = (opts | selectattr('value', 'equalto', fv.value_text) | list | first) -%}
+    {%- if opt -%}
+      <span class="select-chip"><span class="dot dot-{{ opt.color }}"></span> {{ opt.label }}</span>
+    {%- endif -%}
+  {%- elif f.type == 'multi_select' -%}
+    {%- set selected = (fv.value_json | fromjson) if fv.value_json else [] -%}
+    {%- set opts = field_configs[f.id].get('options', []) -%}
+    {%- for opt in opts if opt.value in selected -%}
+      <span class="select-chip"><span class="dot dot-{{ opt.color }}"></span> {{ opt.label }}</span>
+    {%- endfor -%}
+  {%- endif -%}
+{% endmacro %}

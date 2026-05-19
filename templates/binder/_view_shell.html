@@ -1,0 +1,111 @@
+{% extends '_layouts/shell.html' %}
+{% set nav_active = 'binder' %}
+{% block title %}{{ binder.name }} — {{ workspace.name }}{% endblock %}
+
+{% block main %}
+<header class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-title">{{ binder.name }}</h1>
+    {% if role in ('owner', 'admin') %}
+      <a href="{{ url_for('binder.settings', slug=workspace.slug, binder_slug=binder.slug) }}"
+         class="page-header-link" title="Binder settings">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </a>
+    {% endif %}
+  </div>
+  <button class="btn-save-task" commandfor="new-card" command="show-modal">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+         stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+      <line x1="12" y1="5" x2="12" y2="19"/>
+      <line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+    New card
+  </button>
+</header>
+
+<div class="view-toolbar">
+  <nav class="view-tabs">
+    {% for v in views %}
+      <a class="view-tab {% if v.id == view.id %}active{% endif %}"
+         href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=binder.slug, view=v.id) }}">
+        <span class="view-tab-icon">
+          {% if v.kind == 'board' %}▦
+          {% elif v.kind == 'table' %}▤
+          {% else %}☰{% endif %}
+        </span>
+        {{ v.name }}
+      </a>
+    {% endfor %}
+    {% if role in ('owner', 'admin') %}
+      <button class="view-tab view-add" commandfor="new-view" command="show-modal" type="button"
+              title="Add view">+</button>
+    {% endif %}
+  </nav>
+  <div class="view-toolbar-right">
+    <button class="view-config-btn" commandfor="view-config" command="show-modal" type="button">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/>
+      </svg>
+      Configure
+    </button>
+  </div>
+</div>
+
+{% include 'binder/_filter_chips.html' %}
+
+<div class="page-body">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="alert {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  {% if not statuses %}
+    <div class="empty-state">
+      <h2>No statuses yet</h2>
+      <p>Add at least one status to start using this binder.</p>
+      {% if role in ('owner', 'admin') %}
+        <a class="btn-save-task"
+           href="{{ url_for('binder.settings', slug=workspace.slug, binder_slug=binder.slug) }}">
+          Open settings
+        </a>
+      {% endif %}
+    </div>
+  {% else %}
+    {% block view_body %}{% endblock %}
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block dialogs %}
+{% include 'binder/_new_card_dialog.html' %}
+
+{# Edit card dialogs — one per card visible in the current view #}
+{% for card in cards %}
+  {% include 'card/_modal.html' %}
+{% endfor %}
+
+{# Config + new-view dialogs #}
+{% include 'binder/_view_dialogs.html' %}
+{% endblock %}
+
+{% block page_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1/Sortable.min.js"></script>
+<script>
+  // Click a card preview → open its edit dialog (drag-vs-click guard).
+  document.querySelectorAll('[data-card-open]').forEach(el => {
+    let startX = 0, startY = 0;
+    el.addEventListener('mousedown', e => { startX = e.clientX; startY = e.clientY; });
+    el.addEventListener('mouseup', e => {
+      if (Math.abs(e.clientX - startX) < 5 && Math.abs(e.clientY - startY) < 5) {
+        const d = document.getElementById('edit-card-' + el.dataset.cardId);
+        if (d) d.showModal();
+      }
+    });
+  });
+</script>
+{% block view_scripts %}{% endblock %}
+{% endblock %}

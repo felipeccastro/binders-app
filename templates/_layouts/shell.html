@@ -79,7 +79,7 @@
       <div class="nav-section">
         <div class="nav-label">Binders</div>
         {% for b in binders %}
-          <a href="{{ url_for('binder.board', slug=workspace.slug, binder_slug=b.slug) }}"
+          <a href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=b.slug) }}"
              class="nav-link nav-binder {% if nav_active == 'binder' and binder is defined and binder and binder.id == b.id %}active{% endif %}">
             <span class="binder-icon">📒</span>
             <span class="binder-name">{{ b.name }}</span>

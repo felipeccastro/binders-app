@@ -37,7 +37,7 @@
       {% for b in binders %}
         <div class="binder-card" data-binder-id="{{ b.id }}">
           <a class="binder-card-link"
-             href="{{ url_for('binder.board', slug=workspace.slug, binder_slug=b.slug) }}">
+             href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=b.slug) }}">
             <div class="binder-card-icon">📒</div>
             <div class="binder-card-body">
               <div class="binder-card-name">{{ b.name }}</div>

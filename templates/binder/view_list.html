@@ -1,0 +1,49 @@
+{% extends 'binder/_view_shell.html' %}
+
+{% block view_body %}
+{% if grouped %}
+  {% for group in grouped %}
+    <section class="list-group">
+      <header class="list-group-head">
+        {% if group.color %}<span class="dot dot-{{ group.color }}"></span>{% endif %}
+        <span class="list-group-label">{{ group.label }}</span>
+        <span class="list-group-count">{{ group.cards | length }}</span>
+      </header>
+      <ul class="list-rows">
+        {% for card in group.cards %}
+          {{ list_row(card) }}
+        {% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+{% else %}
+  <ul class="list-rows">
+    {% if not cards %}
+      <li class="list-empty">No cards match this view.</li>
+    {% endif %}
+    {% for card in cards %}
+      {{ list_row(card) }}
+    {% endfor %}
+  </ul>
+{% endif %}
+{% endblock %}
+
+{% macro list_row(card) %}
+  <li class="list-row" data-card-id="{{ card.id }}" data-card-open>
+    <div class="list-row-main">
+      {% if card.status_id %}
+        <span class="dot dot-{{ card.status.color }}" title="{{ card.status.name }}"></span>
+      {% endif %}
+      <span class="list-row-title">{{ card.title }}</span>
+    </div>
+    <div class="list-row-meta">
+      {% if card.due_date %}
+        <span class="due-chip">{{ card.due_date.strftime('%b %d') }}</span>
+      {% endif %}
+      {% if card.assignee_id %}
+        {% set parts = card.assignee.name.split() %}
+        <span class="avatar sm" title="{{ card.assignee.name }}">{{ parts[0][0]|upper }}{% if parts|length > 1 %}{{ parts[1][0]|upper }}{% endif %}</span>
+      {% endif %}
+    </div>
+  </li>
+{% endmacro %}
