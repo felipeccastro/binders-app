@@ -78,7 +78,7 @@ def create_app() -> Flask:
         spaces = user_workspaces(user) if user else []
         if not spaces:
             return redirect(url_for("auth.setup"))
-        return redirect(url_for("workspace.show", slug=spaces[0].slug))
+        return redirect(url_for("workspace.dashboard", slug=spaces[0].slug))
 
     return app
 

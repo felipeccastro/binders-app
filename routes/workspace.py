@@ -14,6 +14,11 @@ from models import (
     unique_binder_slug,
 )
 from services.auth import current_user, load_workspace, requires
+from services.dashboard import (
+    get_or_create_dashboard,
+    parse_layout,
+    render_widgets,
+)
 
 
 bp = Blueprint("workspace", __name__, url_prefix="/w/<slug>")
@@ -48,6 +53,23 @@ def _open_binders():
         Binder.select()
         .where((Binder.workspace == g.workspace) & (Binder.archived_at.is_null(True)))
         .order_by(Binder.position, Binder.id)
+    )
+
+
+@bp.route("/dashboard", methods=["GET"])
+def dashboard() -> Any:
+    from flask import g
+
+    user = current_user()
+    dashboard_row = get_or_create_dashboard(g.workspace, user)
+    layout = parse_layout(dashboard_row)
+    widgets = render_widgets(layout, g.workspace, user)
+    return render_template(
+        "workspace/dashboard.html",
+        user=user,
+        workspace=g.workspace,
+        role=g.workspace_role,
+        widgets=widgets,
     )
 
 

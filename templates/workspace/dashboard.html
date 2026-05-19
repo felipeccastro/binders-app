@@ -1,0 +1,97 @@
+{% extends '_layouts/shell.html' %}
+{% set nav_active = 'dashboard' %}
+{% block title %}Dashboard — {{ workspace.name }}{% endblock %}
+
+{% set widget_labels = {
+  'overdue':        'Overdue',
+  'assigned_me':    'Assigned to me',
+  'upcoming_due':   'Due soon',
+  'status_summary': 'Status by binder',
+} %}
+
+{% macro card_row(item) %}
+  <li class="dash-card-row">
+    <a class="dash-card-link"
+       href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=item.binder_slug) }}?card={{ item.id }}">
+      {% if item.status_color %}<span class="dot dot-{{ item.status_color }}"></span>{% endif %}
+      <span class="dash-card-title">{{ item.title }}</span>
+      <span class="dash-card-meta">
+        <span class="dash-card-binder">{{ item.binder_name }}</span>
+        {% if item.due_date %}<span class="due-chip">{{ item.due_date.strftime('%b %d') }}</span>{% endif %}
+      </span>
+    </a>
+  </li>
+{% endmacro %}
+
+{% block main %}
+<header class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-title">Dashboard</h1>
+    <span class="page-header-meta">{{ workspace.name }}</span>
+  </div>
+</header>
+
+<div class="page-body">
+  <div class="dash-grid">
+    {% for w in widgets %}
+      <section class="dash-widget dash-widget-{{ w.kind }}">
+        <header class="dash-widget-head">
+          <h2 class="dash-widget-title">{{ widget_labels.get(w.kind, w.kind) }}</h2>
+          {% if w.total is defined %}
+            <span class="dash-widget-total">{{ w.total }}</span>
+          {% endif %}
+          {% if w.days is defined %}
+            <span class="dash-widget-sub">next {{ w.days }} days</span>
+          {% endif %}
+        </header>
+
+        {% if w.kind in ('overdue', 'assigned_me', 'upcoming_due') %}
+          {% if w.cards %}
+            <ul class="dash-card-list">
+              {% for item in w.cards %}{{ card_row(item) }}{% endfor %}
+            </ul>
+          {% else %}
+            <p class="dash-empty muted">
+              {% if w.kind == 'overdue' %}Nothing overdue.
+              {% elif w.kind == 'assigned_me' %}No cards assigned to you yet.
+              {% else %}Nothing due in the next 7 days.{% endif %}
+            </p>
+          {% endif %}
+
+        {% elif w.kind == 'status_summary' %}
+          {% if w.breakdown %}
+            <ul class="dash-breakdown">
+              {% for entry in w.breakdown %}
+                <li class="dash-breakdown-row">
+                  <a class="dash-breakdown-name"
+                     href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=entry.binder_slug) }}">
+                    {{ entry.binder_name }}
+                  </a>
+                  <div class="dash-bar">
+                    {% for cat, label, color in [
+                        ('open', 'open', 'gray'),
+                        ('in_progress', 'in progress', 'orange'),
+                        ('done', 'done', 'green'),
+                        ('archived', 'archived', 'gray'),
+                      ] %}
+                      {% set count = entry.counts.get(cat, 0) %}
+                      {% if count %}
+                        <span class="dash-bar-seg dot-{{ color }}"
+                              style="flex:{{ count }}"
+                              title="{{ count }} {{ label }}"></span>
+                      {% endif %}
+                    {% endfor %}
+                  </div>
+                  <span class="dash-breakdown-total">{{ entry.total }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="dash-empty muted">No cards in any binder yet.</p>
+          {% endif %}
+        {% endif %}
+      </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -37,7 +37,7 @@ def _default_landing(user: User) -> str:
     spaces = user_workspaces(user)
     if not spaces:
         return url_for("auth.setup")
-    return url_for("workspace.show", slug=spaces[0].slug)
+    return url_for("workspace.dashboard", slug=spaces[0].slug)
 
 
 @bp.route("/login", methods=["GET", "POST"])

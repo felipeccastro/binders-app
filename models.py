@@ -183,6 +183,24 @@ class CardLink(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Dashboard
+# ---------------------------------------------------------------------------
+
+
+class Dashboard(BaseModel):
+    id = AutoField()
+    workspace = ForeignKeyField(Workspace, backref="dashboards", on_delete="CASCADE")
+    owner_user = ForeignKeyField(User, backref="dashboards", on_delete="CASCADE")
+    widgets_json = TextField(default="{}")
+    created_at = DateTimeField(default=datetime.datetime.now)
+    updated_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = ((("workspace", "owner_user"), True),)
+
+
+# ---------------------------------------------------------------------------
 # Views
 # ---------------------------------------------------------------------------
 
@@ -446,6 +464,7 @@ def init_db() -> None:
                 FieldDef,
                 FieldValue,
                 CardLink,
+                Dashboard,
                 View,
                 Invite,
             ],
