@@ -8,6 +8,7 @@ from peewee import DoesNotExist
 
 from models import Binder, Card, FieldDef, Status, User, WorkspaceMember
 from services.auth import current_user, load_workspace
+from services.activity import record as record_activity
 from services.fields import apply_form
 from services.markdown import render_md
 from services.relations import add_link, remove_link, related_binder_id
@@ -130,6 +131,10 @@ def create() -> Any:
         created_by=user,
         position=position,
     )
+    record_activity(card, user, "created")
+    if assignee is not None and assignee != user:
+        from services.notifications import notify
+        notify(assignee, "assignment", card, actor=user)
     for err in apply_form(card, request.form):
         flash(err, "error")
     return redirect(_board_url())
@@ -142,6 +147,16 @@ def update(card_id: int) -> Any:
     except DoesNotExist:
         abort(404)
 
+    user = current_user()
+
+    old_title = card.title
+    old_desc = card.description_md
+    old_status_id = card.status_id
+    old_status_name = card.status.name if card.status_id else None
+    old_assignee_id = card.assignee_id
+    old_assignee_name = card.assignee.name if card.assignee_id else None
+    old_due = card.due_date
+
     title = request.form.get("title", "").strip()
     if title:
         card.title = title
@@ -151,7 +166,6 @@ def update(card_id: int) -> Any:
     if status:
         card.status = status
 
-    # Empty assignee_id explicitly clears it; absent field leaves it alone.
     if "assignee_id" in request.form:
         card.assignee = _resolve_assignee(request.form.get("assignee_id"))
 
@@ -160,6 +174,32 @@ def update(card_id: int) -> Any:
 
     card.updated_at = datetime.datetime.now()
     card.save()
+
+    if title and title != old_title:
+        record_activity(card, user, "title_changed", {"from": old_title, "to": title})
+    if card.description_md != (old_desc or ""):
+        record_activity(card, user, "desc_changed")
+    if card.status_id != old_status_id:
+        record_activity(card, user, "status_changed", {
+            "from_id": old_status_id, "from_name": old_status_name,
+            "to_id": card.status_id,
+            "to_name": card.status.name if card.status_id else None,
+        })
+    if card.assignee_id != old_assignee_id:
+        record_activity(card, user, "assigned", {
+            "from_id": old_assignee_id, "from_name": old_assignee_name,
+            "to_id": card.assignee_id,
+            "to_name": card.assignee.name if card.assignee_id else None,
+        })
+        if card.assignee_id and card.assignee_id != (user.id if user else None):
+            from services.notifications import notify
+            notify(card.assignee, "assignment", card, actor=user)
+    if card.due_date != old_due:
+        record_activity(card, user, "due_changed", {
+            "from": old_due.isoformat() if old_due else None,
+            "to": card.due_date.isoformat() if card.due_date else None,
+        })
+
     for err in apply_form(card, request.form):
         flash(err, "error")
     return redirect(_board_url())
@@ -255,8 +295,16 @@ def link(card_id: int) -> Any:
     if target is None:
         flash("Couldn't link — target card not found.", "error")
         return redirect(_board_url() + f"?card={card.id}")
-    if add_link(card, target, field) is None:
+    link_row = add_link(card, target, field)
+    if link_row is None:
         flash("Couldn't create that link.", "error")
+    else:
+        record_activity(card, current_user(), "linked", {
+            "target_card_id": target.id,
+            "target_title": target.title,
+            "field_id": field.id,
+            "field_name": field.name,
+        })
     return redirect(_board_url() + f"?card={card.id}")
 
 
@@ -274,5 +322,11 @@ def unlink(card_id: int) -> Any:
         target = Card.get_by_id(target_id)
     except DoesNotExist:
         return redirect(_board_url() + f"?card={card.id}")
-    remove_link(card, target, field)
+    if remove_link(card, target, field):
+        record_activity(card, current_user(), "unlinked", {
+            "target_card_id": target.id,
+            "target_title": target.title,
+            "field_id": field.id,
+            "field_name": field.name,
+        })
     return redirect(_board_url() + f"?card={card.id}")

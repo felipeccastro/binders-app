@@ -2009,3 +2009,265 @@ dialog::backdrop {
     gap: 0.25rem;
   }
 }
+
+/* ── Card modal: attachments / comments / activity ───────── */
+
+.task-section-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.task-attachments,
+.task-comments,
+.task-activity {
+  padding: 0.875rem 1.75rem;
+  border-top: 1px solid var(--border-soft);
+}
+
+.att-list {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.att-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.55rem;
+  background: var(--page-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  font-size: 0.8125rem;
+}
+.att-link {
+  flex: 1;
+  color: var(--text);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.att-link:hover { color: var(--indigo); }
+.att-meta { color: var(--muted); font-size: 0.7rem; }
+.att-delete button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+.att-delete button:hover { color: var(--red); border-color: var(--red); }
+
+.att-upload {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.att-upload input[type="file"] {
+  flex: 1;
+  background: var(--page-bg);
+  border: 1px dashed var(--border-soft);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  color: var(--muted-hi);
+  font-size: 0.75rem;
+}
+.att-upload button {
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.3rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.comment-list {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.comment-row {
+  background: var(--page-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+}
+.comment-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.comment-author {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.comment-time {
+  font-size: 0.7rem;
+  color: var(--muted);
+  margin-left: auto;
+}
+.comment-delete button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+}
+.comment-delete button:hover { color: var(--red); border-color: var(--red); }
+.comment-body {
+  font-size: 0.875rem;
+  color: var(--muted-hi);
+  line-height: 1.45;
+  word-break: break-word;
+}
+.comment-body p { margin: 0 0 0.4rem; }
+.comment-body p:last-child { margin-bottom: 0; }
+.mention {
+  background: rgba(129, 140, 248, 0.15);
+  color: var(--indigo);
+  padding: 0.05rem 0.25rem;
+  border-radius: 3px;
+  font-weight: 500;
+}
+.comment-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.comment-compose textarea {
+  width: 100%;
+  background: var(--page-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 0.45rem 0.6rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  min-height: 3.25rem;
+  resize: vertical;
+}
+.comment-compose textarea:focus {
+  outline: none;
+  border-color: var(--indigo);
+}
+.comment-compose button {
+  align-self: flex-end;
+  background: var(--indigo);
+  border: none;
+  color: #fff;
+  padding: 0.35rem 1rem;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.activity-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  font-size: 0.75rem;
+  color: var(--muted-hi);
+}
+.activity-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border);
+  flex-shrink: 0;
+}
+.activity-body { flex: 1; }
+.activity-time { color: var(--muted); font-size: 0.7rem; }
+
+/* ── Nav pill (unread count) ─────────────────────────────── */
+
+.nav-pill {
+  margin-left: auto;
+  font-size: 0.65rem;
+  font-weight: 600;
+  background: var(--indigo-bg);
+  color: #fff;
+  padding: 0.1rem 0.4rem;
+  border-radius: 9999px;
+  min-width: 1rem;
+  text-align: center;
+}
+
+/* ── Notifications page ──────────────────────────────────── */
+
+.notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 720px;
+}
+.notif-row {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+}
+.notif-row.unread { border-color: var(--border); background: var(--elevated); }
+.notif-row-form {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.55rem 0.75rem;
+}
+.notif-kind {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  background: var(--page-bg);
+  border: 1px solid var(--border-soft);
+  color: var(--muted-hi);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.notif-kind-mention { color: var(--indigo); border-color: var(--indigo); }
+.notif-kind-overdue { color: var(--red);    border-color: var(--red); }
+.notif-headline {
+  flex: 1;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.notif-headline:hover { color: var(--indigo); }
+.notif-time { color: var(--muted); font-size: 0.7rem; flex-shrink: 0; }

@@ -6,8 +6,22 @@ from typing import Any
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from peewee import DoesNotExist
 
-from models import Binder, Card, FieldDef, FieldValue, Status, User, View, WorkspaceMember
+from models import (
+    Activity,
+    Attachment,
+    Binder,
+    Card,
+    Comment,
+    FieldDef,
+    FieldValue,
+    Status,
+    User,
+    View,
+    WorkspaceMember,
+)
+from services.activity import humanize as humanize_activity
 from services.auth import current_user, load_workspace, requires
+from services.comments import render_mentions
 from services.fields import (
     VALID_TYPES,
     build_config,
@@ -153,6 +167,37 @@ def show() -> Any:
                 entry["field"], c
             )
 
+    # Comments, activity, attachments per visible card (for the modal).
+    card_ids = [c.id for c in sorted_cards]
+    card_comments: dict[int, list[Comment]] = {cid: [] for cid in card_ids}
+    if card_ids:
+        for c in (
+            Comment.select()
+            .where(Comment.card.in_(card_ids))
+            .order_by(Comment.created_at)
+        ):
+            card_comments.setdefault(c.card_id, []).append(c)
+    card_activity: dict[int, list[Activity]] = {cid: [] for cid in card_ids}
+    if card_ids:
+        for a in (
+            Activity.select()
+            .where(Activity.card.in_(card_ids))
+            .order_by(Activity.created_at.desc(), Activity.id.desc())
+            .limit(200)
+        ):
+            card_activity.setdefault(a.card_id, []).append(a)
+    card_attachments: dict[int, list[Attachment]] = {cid: [] for cid in card_ids}
+    if card_ids:
+        for a in (
+            Attachment.select()
+            .where(Attachment.card.in_(card_ids))
+            .order_by(Attachment.created_at)
+        ):
+            card_attachments.setdefault(a.card_id, []).append(a)
+
+    def render_comment(body: str) -> str:
+        return render_mentions(render_md(body or ""))
+
     # For the view-config modal: pickable target cards per relation field.
     from services.relations import related_binder as _related_binder
 
@@ -201,6 +246,11 @@ def show() -> Any:
         relations_by_card=relations_by_card,
         link_candidates=link_candidates,
         relation_filter_options=relation_filter_options,
+        card_comments=card_comments,
+        card_activity=card_activity,
+        card_attachments=card_attachments,
+        humanize_activity=humanize_activity,
+        render_comment=render_comment,
     )
 
 

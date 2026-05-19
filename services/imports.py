@@ -35,6 +35,9 @@ from models import (
     seed_default_views,
     unique_binder_slug,
 )
+import secrets
+
+from services.activity import record as record_activity
 from services.fields import unique_field_key
 
 
@@ -451,6 +454,7 @@ def commit(
     statuses_created = 0
     fields_created = 0
     cards_created = 0
+    batch_id = "imp_" + secrets.token_hex(6)
 
     with db.atomic():
         # Resolve or create the target binder.
@@ -631,6 +635,7 @@ def commit(
             )
             next_pos += 1
             cards_created += 1
+            record_activity(card, user, "imported", batch_id=batch_id)
 
             # Field values for both new + existing custom field columns.
             for idx, fdef in new_field_cols + existing_field_cols:

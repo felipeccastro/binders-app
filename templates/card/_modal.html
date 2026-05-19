@@ -67,6 +67,84 @@
     </div>
   </form>
 
+  {% set comments_list = card_comments.get(card.id, []) %}
+  {% set activity_list = card_activity.get(card.id, []) %}
+  {% set attachments_list = card_attachments.get(card.id, []) %}
+
+  {% if attachments_list or True %}
+    <div class="task-attachments">
+      <h3 class="task-section-title">Attachments</h3>
+      {% if attachments_list %}
+        <ul class="att-list">
+          {% for a in attachments_list %}
+            <li class="att-row">
+              <a class="att-link" href="{{ url_for('static', filename=a.stored_path) }}" target="_blank">
+                {{ a.filename }}
+              </a>
+              <span class="att-meta">{{ (a.size / 1024) | round(1) }} KB</span>
+              <form method="post" class="att-delete"
+                    action="{{ url_for('attachments.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id, attachment_id=a.id) }}"
+                    onsubmit="return confirm('Delete {{ a.filename }}?')">
+                <button type="submit" title="Delete">✕</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      <form method="post" enctype="multipart/form-data"
+            class="att-upload"
+            action="{{ url_for('attachments.upload', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}">
+        <input type="file" name="file" required>
+        <button type="submit">Upload</button>
+      </form>
+    </div>
+  {% endif %}
+
+  <div class="task-comments">
+    <h3 class="task-section-title">Comments</h3>
+    {% if comments_list %}
+      <ul class="comment-list">
+        {% for c in comments_list %}
+          <li class="comment-row">
+            <div class="comment-head">
+              <span class="avatar sm">{{ c.author.name[0] | upper }}</span>
+              <span class="comment-author">{{ c.author.name }}</span>
+              <span class="comment-time">{{ c.created_at.strftime('%b %d, %H:%M') }}</span>
+              {% if user and (c.author_id == user.id or role in ('owner','admin')) %}
+                <form method="post" class="comment-delete"
+                      action="{{ url_for('comments.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id, comment_id=c.id) }}"
+                      onsubmit="return confirm('Delete this comment?')">
+                  <button type="submit" title="Delete">✕</button>
+                </form>
+              {% endif %}
+            </div>
+            <div class="comment-body">{{ render_comment(c.body_md) | safe }}</div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    <form method="post" class="comment-compose"
+          action="{{ url_for('comments.new', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}">
+      <textarea name="body" rows="2" placeholder="Add a comment… use @name to mention someone" required></textarea>
+      <button type="submit">Comment</button>
+    </form>
+  </div>
+
+  {% if activity_list %}
+    <div class="task-activity">
+      <h3 class="task-section-title">Activity</h3>
+      <ol class="activity-list">
+        {% for a in activity_list %}
+          <li class="activity-row">
+            <span class="activity-dot"></span>
+            <span class="activity-body">{{ humanize_activity(a) }}</span>
+            <span class="activity-time">{{ a.created_at.strftime('%b %d, %H:%M') }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+    </div>
+  {% endif %}
+
   {% set relations = relations_by_card.get(card.id, {'forward': [], 'inverse': []}) %}
   {% if relations.forward or relations.inverse %}
     <div class="task-related">

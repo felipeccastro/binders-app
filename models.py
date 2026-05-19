@@ -183,6 +183,76 @@ class CardLink(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Activity / Comments / Attachments / Notifications
+# ---------------------------------------------------------------------------
+
+
+class Activity(BaseModel):
+    id = AutoField()
+    card = ForeignKeyField(Card, backref="activity", on_delete="CASCADE")
+    actor = ForeignKeyField(User, backref="activity", null=True, on_delete="SET NULL")
+    kind = CharField()  # created|field_changed|status_changed|assigned|commented|attached|linked|unlinked|archived|imported
+    payload_json = TextField(default="{}")
+    batch_id = CharField(null=True)
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = (
+            (("card", "created_at"), False),
+            (("batch_id",), False),
+        )
+
+
+class Comment(BaseModel):
+    id = AutoField()
+    card = ForeignKeyField(Card, backref="comments", on_delete="CASCADE")
+    author = ForeignKeyField(User, backref="comments", on_delete="CASCADE")
+    body_md = TextField()
+    mentions_json = TextField(default="[]")
+    created_at = DateTimeField(default=datetime.datetime.now)
+    edited_at = DateTimeField(null=True)
+
+    class Meta:
+        database = db
+        indexes = ((("card", "created_at"), False),)
+
+
+class Attachment(BaseModel):
+    id = AutoField()
+    card = ForeignKeyField(Card, backref="attachments", on_delete="CASCADE")
+    filename = CharField()
+    stored_path = CharField()
+    mime = CharField(default="application/octet-stream")
+    size = IntegerField(default=0)
+    uploaded_by = ForeignKeyField(User, backref="uploads", null=True, on_delete="SET NULL")
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = ((("card",), False),)
+
+
+class Notification(BaseModel):
+    id = AutoField()
+    user = ForeignKeyField(User, backref="notifications", on_delete="CASCADE")
+    workspace = ForeignKeyField(Workspace, backref="notifications", on_delete="CASCADE")
+    kind = CharField()  # mention|assignment|comment|overdue|due_soon|linked
+    card = ForeignKeyField(Card, backref="notifications", null=True, on_delete="CASCADE")
+    actor = ForeignKeyField(User, backref="emitted_notifications", null=True, on_delete="SET NULL")
+    payload_json = TextField(default="{}")
+    read_at = DateTimeField(null=True)
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = (
+            (("user", "read_at"), False),
+            (("user", "created_at"), False),
+        )
+
+
+# ---------------------------------------------------------------------------
 # Dashboard
 # ---------------------------------------------------------------------------
 
@@ -464,6 +534,10 @@ def init_db() -> None:
                 FieldDef,
                 FieldValue,
                 CardLink,
+                Activity,
+                Comment,
+                Attachment,
+                Notification,
                 Dashboard,
                 View,
                 Invite,

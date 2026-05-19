@@ -1,0 +1,39 @@
+{% extends '_layouts/shell.html' %}
+{% set nav_active = 'notifications' %}
+{% block title %}Notifications — {{ workspace.name }}{% endblock %}
+
+{% block main %}
+<header class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-title">Notifications</h1>
+  </div>
+  {% if unread_count %}
+    <form method="post" action="{{ url_for('notifications.read_all', slug=workspace.slug) }}">
+      <button class="btn-cancel-task" type="submit">Mark all read</button>
+    </form>
+  {% endif %}
+</header>
+
+<div class="page-body">
+  {% if not notifications %}
+    <div class="empty-state">
+      <h2>No notifications yet</h2>
+      <p>You'll see mentions, assignments, and due-date alerts here.</p>
+    </div>
+  {% else %}
+    <ul class="notif-list">
+      {% for n in notifications %}
+        <li class="notif-row {% if not n.read_at %}unread{% endif %}">
+          <form method="post"
+                action="{{ url_for('notifications.read', slug=workspace.slug, notification_id=n.id) }}"
+                class="notif-row-form">
+            <span class="notif-kind notif-kind-{{ n.kind }}">{{ n.kind.replace('_', ' ') }}</span>
+            <button type="submit" class="notif-headline">{{ headline(n) }}</button>
+            <span class="notif-time">{{ n.created_at.strftime('%b %d, %H:%M') }}</span>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endblock %}

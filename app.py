@@ -8,7 +8,19 @@ from flask import Flask, g, redirect, url_for
 from peewee import DoesNotExist
 
 from models import db, init_db
-from routes import auth, binder, card, imports, members, workspace
+from routes import (
+    attachments,
+    auth,
+    binder,
+    card,
+    comments,
+    imports,
+    members,
+    notifications,
+    workspace,
+)
+from services.notifications import unread_count
+from services.scheduler import start_scheduler
 from services.auth import current_user, require_login_before_request, user_workspaces
 
 
@@ -56,6 +68,7 @@ def create_app() -> Flask:
                 )
                 .order_by(Binder.position, Binder.id)
             )
+        n_unread = unread_count(user, ws) if (user and ws) else 0
         return {
             "current_user": user,
             "user_workspaces": spaces,
@@ -63,6 +76,7 @@ def create_app() -> Flask:
             "binders": ws_binders,
             "role": getattr(g, "workspace_role", None),
             "user": user,
+            "unread_count": n_unread,
         }
 
     app.register_blueprint(auth.bp)
@@ -71,6 +85,9 @@ def create_app() -> Flask:
     app.register_blueprint(card.bp)
     app.register_blueprint(members.bp)
     app.register_blueprint(imports.bp)
+    app.register_blueprint(comments.bp)
+    app.register_blueprint(attachments.bp)
+    app.register_blueprint(notifications.bp)
 
     @app.route("/")
     def home() -> Any:
@@ -88,4 +105,7 @@ app = create_app()
 
 if __name__ == "__main__":
     init_db()
+    # Only start apscheduler once (the Flask reloader spawns a child).
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true" or not app.debug:
+        start_scheduler()
     app.run(host="0.0.0.0", port=5000, debug=True)
