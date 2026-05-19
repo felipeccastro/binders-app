@@ -121,6 +121,11 @@ def show() -> Any:
     users_by_id = {u.id: u for u in users}
 
     cfg = merge_query_overrides(parse_config(view), request.args)
+    # Board + List default to grouping by status if config doesn't say
+    # otherwise. Board is by definition column-per-status; List is dense
+    # but the spec defaults it grouped too. Table stays flat unless asked.
+    if view.kind in ("board", "list") and not cfg.get("group_by"):
+        cfg["group_by"] = "status"
     sorted_cards, grouped = apply_view(
         cards,
         cfg,
