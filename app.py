@@ -8,7 +8,7 @@ from flask import Flask, g, redirect, url_for
 from peewee import DoesNotExist
 
 from models import db, init_db
-from routes import auth, binder, card, members, workspace
+from routes import auth, binder, card, imports, members, workspace
 from services.auth import current_user, require_login_before_request, user_workspaces
 
 
@@ -70,6 +70,7 @@ def create_app() -> Flask:
     app.register_blueprint(binder.bp)
     app.register_blueprint(card.bp)
     app.register_blueprint(members.bp)
+    app.register_blueprint(imports.bp)
 
     @app.route("/")
     def home() -> Any:

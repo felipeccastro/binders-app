@@ -1,0 +1,94 @@
+{% extends '_layouts/shell.html' %}
+{% set nav_active = 'import' %}
+{% block title %}Map columns — {{ workspace.name }}{% endblock %}
+
+{% block main %}
+<header class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-title">Map columns</h1>
+    <span class="page-header-meta">{{ sheet_name }} — {{ total_rows }} row(s)</span>
+  </div>
+</header>
+
+<div class="page-body">
+  <form method="post" action="{{ url_for('imports.preview', slug=workspace.slug, token=token) }}">
+    {% if not target_binder %}
+      <div class="import-card import-card-tight">
+        <label class="field">
+          <span>New binder name</span>
+          <input type="text" name="new_binder_name" value="{{ new_binder_name or sheet_name }}" required>
+        </label>
+      </div>
+    {% else %}
+      <div class="import-card import-card-tight">
+        <p class="section-sub">
+          Importing into existing binder: <strong>{{ target_binder.name }}</strong>
+        </p>
+      </div>
+    {% endif %}
+
+    <div class="map-grid">
+      {% for col in columns %}
+        {% set slot = mapping.get(loop.index0, 'new') %}
+        <div class="map-col">
+          <div class="map-col-head">
+            <span class="map-col-header">{{ col.header or '(unnamed)' }}</span>
+            <select name="type_{{ loop.index0 }}" class="map-type">
+              {% for t in ['text','textarea','number','date','select','multi_select','checkbox'] %}
+                <option value="{{ t }}" {% if col.type == t %}selected{% endif %}>{{ t }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <select name="map_{{ loop.index0 }}" class="map-target">
+            <option value="skip"     {% if slot == 'skip' %}selected{% endif %}>— Skip —</option>
+            <option value="title"    {% if slot == 'title' %}selected{% endif %}>Title</option>
+            <option value="status"   {% if slot == 'status' %}selected{% endif %}>Status</option>
+            <option value="assignee" {% if slot == 'assignee' %}selected{% endif %}>Assignee</option>
+            <option value="due_date" {% if slot == 'due_date' %}selected{% endif %}>Due date</option>
+            <option value="new"      {% if slot == 'new' %}selected{% endif %}>+ New field</option>
+            {% for f in existing_fields %}
+              <option value="field:{{ f.id }}"
+                      {% if slot == 'field:' ~ f.id %}selected{% endif %}>
+                Field: {{ f.name }} ({{ f.type }})
+              </option>
+            {% endfor %}
+          </select>
+          {% if col.options %}
+            <div class="map-col-options">
+              {% for o in col.options[:6] %}
+                <span class="select-chip"><span class="dot dot-gray"></span> {{ o }}</span>
+              {% endfor %}
+              {% if col.options | length > 6 %}<span class="muted">+{{ col.options|length - 6 }} more</span>{% endif %}
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="import-card import-card-tight">
+      <h2 class="section-title" style="margin-top:0">Preview (first 20 rows)</h2>
+      <div class="table-wrap">
+        <table class="card-table">
+          <thead>
+            <tr>
+              {% for h in headers %}<th>{{ h or '(unnamed)' }}</th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in preview_rows %}
+              <tr>
+                {% for cell in row %}<td>{{ cell }}</td>{% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="import-actions">
+      <a href="{{ url_for('imports.start', slug=workspace.slug) }}" class="btn-cancel-task">Start over</a>
+      <button type="submit" class="btn-save-task">Continue → Preview</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

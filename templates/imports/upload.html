@@ -1,0 +1,72 @@
+{% extends '_layouts/shell.html' %}
+{% set nav_active = 'import' %}
+{% block title %}Import — {{ workspace.name }}{% endblock %}
+
+{% block main %}
+<header class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-title">Import from spreadsheet</h1>
+  </div>
+</header>
+
+<div class="page-body">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="alert {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  <div class="import-card">
+    <p class="section-sub">
+      Upload a CSV or XLSX file. The first sheet becomes a binder; columns
+      become fields. You'll review the mapping before anything gets created.
+    </p>
+
+    <form method="post" enctype="multipart/form-data"
+          action="{{ url_for('imports.upload', slug=workspace.slug) }}"
+          class="import-form">
+      <div class="field">
+        <label for="file">File</label>
+        <input type="file" id="file" name="file"
+               accept=".csv,.tsv,.txt,.xlsx,.xlsm" required>
+        <span class="field-hint">CSV (comma or semicolon) or XLSX, up to 10MB.</span>
+      </div>
+
+      <div class="field">
+        <label>Target binder</label>
+        <label class="radio-row">
+          <input type="radio" name="target_binder" value="new" checked
+                 data-toggle="new-binder-name">
+          Create a new binder
+        </label>
+        <div class="field nested" id="new-binder-name">
+          <input type="text" name="new_binder_name"
+                 placeholder="Binder name (defaults to the sheet name)">
+        </div>
+        {% for b in binders %}
+          <label class="radio-row">
+            <input type="radio" name="target_binder" value="{{ b.id }}">
+            Add into <strong>{{ b.name }}</strong>
+          </label>
+        {% endfor %}
+      </div>
+
+      <div class="import-actions">
+        <button type="submit" class="btn-save-task">Upload</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+  // Disable the "new binder name" input when an existing binder is picked.
+  const radios = document.querySelectorAll('input[name="target_binder"]');
+  const newGroup = document.getElementById('new-binder-name');
+  function sync() {
+    const checked = document.querySelector('input[name="target_binder"]:checked');
+    newGroup.style.display = (checked && checked.value === 'new') ? '' : 'none';
+  }
+  radios.forEach(r => r.addEventListener('change', sync));
+  sync();
+</script>
+{% endblock %}
