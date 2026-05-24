@@ -8,7 +8,7 @@
     <h1 class="page-title">{{ binder.name }}</h1>
     {% if role in ('owner', 'admin') %}
       <a href="{{ url_for('forms_admin.index', slug=workspace.slug, binder_slug=binder.slug) }}"
-         class="page-header-link" title="Forms">
+         class="page-header-link" data-tip="Forms" data-tip-pos="below" aria-label="Forms">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="4" width="18" height="16" rx="2"/>
@@ -17,8 +17,29 @@
           <line x1="7" y1="17" x2="13" y2="17"/>
         </svg>
       </a>
+      <button type="button" class="page-header-link"
+              data-tip="Import" data-tip-pos="below" aria-label="Import"
+              commandfor="import-into-binder" command="show-modal">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+      </button>
+      <a class="page-header-link"
+         href="{{ url_for('exports.csv_export', slug=workspace.slug, binder_slug=binder.slug) }}"
+         data-tip="Export CSV" data-tip-pos="below" aria-label="Export CSV"
+         download>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+      </a>
       <a href="{{ url_for('binder.settings', slug=workspace.slug, binder_slug=binder.slug) }}"
-         class="page-header-link" title="Binder settings">
+         class="page-header-link" data-tip="Binder settings" data-tip-pos="below" aria-label="Binder settings">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"/>
@@ -27,13 +48,14 @@
       </a>
     {% endif %}
   </div>
-  <button class="btn-save-task" commandfor="new-card" command="show-modal">
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+  <button class="btn-save-task btn-new-card" commandfor="new-card" command="show-modal"
+          aria-label="New card">
+    <svg class="btn-new-card-icon" viewBox="0 0 24 24" fill="none"
          stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
       <line x1="12" y1="5" x2="12" y2="19"/>
       <line x1="5" y1="12" x2="19" y2="12"/>
     </svg>
-    New card
+    <span class="btn-new-card-label">New card</span>
   </button>
 </header>
 
@@ -55,18 +77,18 @@
               title="Add view">+</button>
     {% endif %}
   </nav>
+
   <div class="view-toolbar-right">
-    <button class="view-config-btn" commandfor="view-config" command="show-modal" type="button">
+    <button class="view-config-btn" commandfor="view-config" command="show-modal" type="button"
+            aria-label="Configure view">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/>
       </svg>
-      Configure
+      <span class="view-config-label">Configure</span>
     </button>
   </div>
 </div>
-
-{% include 'binder/_filter_chips.html' %}
 
 <div class="page-body">
   {% for category, message in get_flashed_messages(with_categories=true) %}
@@ -100,9 +122,14 @@
 
 {# Config + new-view dialogs #}
 {% include 'binder/_view_dialogs.html' %}
+
+{% if role in ('owner', 'admin') %}
+  {% include 'binder/_import_dialog.html' %}
+{% endif %}
 {% endblock %}
 
 {% block page_scripts %}
+<script type="application/json" id="mention-users">{{ users | map(attribute='name') | list | tojson }}</script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1/Sortable.min.js"></script>
 <script>
   // Click a card preview → open its edit dialog (drag-vs-click guard).
@@ -124,6 +151,107 @@
     if (!id) return;
     const d = document.getElementById('edit-card-' + id);
     if (d) d.showModal();
+  })();
+
+  // Auto-submit the attachment upload form as soon as a file is picked,
+  // so the user doesn't need a separate "Upload" button taking up space.
+  document.querySelectorAll('[data-att-input]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      if (inp.files && inp.files.length) {
+        (inp.form && (inp.form.requestSubmit ? inp.form.requestSubmit() : inp.form.submit()));
+      }
+    });
+  });
+
+  // @-mention autocomplete in comment compose textareas. Pulls workspace
+  // member names from the JSON payload above and offers a small dropdown
+  // when the caret is right after an `@` token.
+  (() => {
+    const payload = document.getElementById('mention-users');
+    if (!payload) return;
+    let names = [];
+    try { names = JSON.parse(payload.textContent) || []; } catch (e) { return; }
+    if (!names.length) return;
+
+    document.querySelectorAll('.comment-compose textarea').forEach(ta => {
+      const host = ta.closest('dialog') || document.body;
+      const menu = document.createElement('ul');
+      menu.className = 'mention-menu';
+      menu.hidden = true;
+      host.appendChild(menu);
+
+      let matches = [];
+      let activeIdx = 0;
+      let tokenStart = -1; // index of '@' in textarea.value
+
+      const close = () => { menu.hidden = true; matches = []; tokenStart = -1; };
+
+      const render = () => {
+        menu.innerHTML = '';
+        matches.forEach((name, i) => {
+          const li = document.createElement('li');
+          li.textContent = name;
+          if (i === activeIdx) li.classList.add('is-active');
+          li.addEventListener('mousedown', e => { e.preventDefault(); pick(i); });
+          menu.appendChild(li);
+        });
+        // Position near the textarea. Both are inside the same <dialog>, so
+        // use offset-based coordinates relative to that container.
+        const taRect = ta.getBoundingClientRect();
+        const hostRect = host.getBoundingClientRect();
+        menu.style.left = (taRect.left - hostRect.left) + 'px';
+        menu.style.top = (taRect.bottom - hostRect.top + 4) + 'px';
+        menu.style.minWidth = Math.min(taRect.width, 220) + 'px';
+        menu.hidden = false;
+      };
+
+      const pick = idx => {
+        const name = matches[idx];
+        if (!name) return close();
+        const queryEnd = ta.selectionStart;
+        const before = ta.value.substring(0, tokenStart);
+        const after = ta.value.substring(queryEnd);
+        const token = name.includes(' ') ? '"' + name + '"' : name.split(' ')[0];
+        const insert = '@' + token + ' ';
+        ta.value = before + insert + after;
+        const newPos = before.length + insert.length;
+        ta.setSelectionRange(newPos, newPos);
+        close();
+      };
+
+      ta.addEventListener('input', () => {
+        const pos = ta.selectionStart;
+        const upToCaret = ta.value.substring(0, pos);
+        const m = upToCaret.match(/(?:^|\s)@([A-Za-z0-9._-]*)$/);
+        if (!m) return close();
+        tokenStart = upToCaret.length - m[1].length - 1;
+        const q = m[1].toLowerCase();
+        matches = names.filter(n => n.toLowerCase().includes(q)).slice(0, 6);
+        if (!matches.length) return close();
+        activeIdx = 0;
+        render();
+      });
+
+      ta.addEventListener('keydown', e => {
+        if (menu.hidden || !matches.length) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          activeIdx = (activeIdx + 1) % matches.length;
+          render();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          activeIdx = (activeIdx - 1 + matches.length) % matches.length;
+          render();
+        } else if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          pick(activeIdx);
+        } else if (e.key === 'Escape') {
+          close();
+        }
+      });
+
+      ta.addEventListener('blur', () => setTimeout(close, 120));
+    });
   })();
 </script>
 {% block view_scripts %}{% endblock %}

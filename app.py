@@ -14,6 +14,7 @@ from routes import (
     binder,
     card,
     comments,
+    exports,
     forms,
     imports,
     members,
@@ -87,6 +88,7 @@ def create_app() -> Flask:
     app.register_blueprint(card.bp)
     app.register_blueprint(members.bp)
     app.register_blueprint(imports.bp)
+    app.register_blueprint(exports.bp)
     app.register_blueprint(comments.bp)
     app.register_blueprint(attachments.bp)
     app.register_blueprint(notifications.bp)

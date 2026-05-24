@@ -40,8 +40,12 @@ def notify(
         return None
     if user is None:
         return None
-    if actor is not None and actor.id == user.id:
-        return None  # never notify yourself of your own action
+    if actor is not None and actor.id == user.id and kind != "mention":
+        # Skip self-notifications for incidental actions (commenting on your
+        # own thread, assigning to yourself, etc.). Self-@-mentions are
+        # intentional — the author explicitly typed their own handle — so we
+        # let them through.
+        return None
     ws = workspace
     if ws is None and card is not None:
         ws = card.binder.workspace

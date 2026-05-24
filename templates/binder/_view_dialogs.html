@@ -115,17 +115,35 @@
         {% set chosen = (saved_rel.get(fid|string) or saved_rel.get(fid) or []) %}
         <div class="task-meta-row">
           <span class="task-meta-label">{{ opt.field.name }}</span>
-          <div class="pill-group">
-            {% for c in opt.cards %}
-              <label class="pill">
-                <input type="checkbox" name="filter_relation_{{ fid }}" value="{{ c.id }}"
-                       {% if c.id in chosen %}checked{% endif %}>
-                {{ c.title }}
-              </label>
-            {% endfor %}
-            {% if not opt.cards %}
-              <span class="muted">No {{ opt.binder.name }} cards yet.</span>
-            {% endif %}
+          <div class="field-control">
+            <div class="rel-filter-picker"
+                 data-rel-filter-picker="{{ fid }}"
+                 data-rel-filter-name="filter_relation_{{ fid }}">
+              <ul class="rel-chips" data-rel-filter-chips>
+                {% for c in opt.cards if c.id in chosen %}
+                  <li class="rel-chip" data-id="{{ c.id }}">
+                    <span>{{ c.title }}</span>
+                    <button type="button" class="rel-chip-x"
+                            data-rel-filter-remove="{{ c.id }}">✕</button>
+                  </li>
+                {% endfor %}
+                {% if opt.cards %}
+                  <li>
+                    <button type="button" class="rel-add-btn"
+                            commandfor="rel-filter-{{ fid }}" command="show-modal">
+                      + Filter by {{ opt.binder.name }}…
+                    </button>
+                  </li>
+                {% else %}
+                  <li><span class="muted">No {{ opt.binder.name }} cards yet.</span></li>
+                {% endif %}
+              </ul>
+              <div data-rel-filter-state>
+                {% for c in opt.cards if c.id in chosen %}
+                  <input type="hidden" name="filter_relation_{{ fid }}" value="{{ c.id }}">
+                {% endfor %}
+              </div>
+            </div>
           </div>
         </div>
       {% endfor %}
@@ -161,9 +179,15 @@
     </div>
     <div class="task-dialog-foot">
       {% if role in ('owner', 'admin') and views | length > 1 %}
-        <button type="submit" formaction="{{ url_for('binder.delete_view', slug=workspace.slug, binder_slug=binder.slug, view_id=view.id) }}"
-                formmethod="post"
-                onclick="return confirm('Delete view {{ view.name }}?')"
+        {# `form="..."` attaches this button to the hidden delete form *outside*
+           the configure form. That keeps it from being the default submit when
+           the user presses Enter inside the configure form (which would
+           otherwise delete the view instead of saving it). #}
+        <button type="submit"
+                form="view-config-delete-{{ view.id }}"
+                data-confirm="Delete view “{{ view.name }}”? This can't be undone."
+                data-confirm-title="Delete this view?"
+                data-confirm-ok="Delete view"
                 class="btn-delete-task">Delete view</button>
       {% else %}
         <span></span>
@@ -174,4 +198,43 @@
       </div>
     </div>
   </form>
+  {% if role in ('owner', 'admin') and views | length > 1 %}
+    <form id="view-config-delete-{{ view.id }}" method="post" style="display:none"
+          action="{{ url_for('binder.delete_view', slug=workspace.slug, binder_slug=binder.slug, view_id=view.id) }}"></form>
+  {% endif %}
 </dialog>
+
+{# Relation-filter picker dialogs (multi-select). Their checkboxes drive the
+   hidden inputs inside the Configure form via JS. #}
+{% for fid, opt in relation_filter_options.items() %}
+  {% if opt.cards %}
+    <dialog id="rel-filter-{{ fid }}" class="rel-pick-dialog"
+            data-rel-filter-dialog="{{ fid }}">
+      <div class="dialog-head">
+        <span class="dialog-title">Filter by {{ opt.field.name }}</span>
+        <button class="dialog-close" type="button"
+                commandfor="rel-filter-{{ fid }}" command="close">✕</button>
+      </div>
+      <input type="search" class="rel-pick-search"
+             placeholder="Search {{ opt.binder.name }}…" autocomplete="off">
+      <ul class="rel-pick-list">
+        {% set chosen = (saved_filters.get('relations', {}).get(fid|string)
+                          or saved_filters.get('relations', {}).get(fid) or []) %}
+        {% for c in opt.cards %}
+          <li>
+            <label class="rel-pick-row" data-title="{{ c.title | lower }}">
+              <input type="checkbox" value="{{ c.id }}"
+                     data-title-text="{{ c.title }}"
+                     {% if c.id in chosen %}checked{% endif %}>
+              <span>{{ c.title }}</span>
+            </label>
+          </li>
+        {% endfor %}
+      </ul>
+      <div class="rel-pick-foot">
+        <button type="button" commandfor="rel-filter-{{ fid }}" command="close"
+                class="btn-save-task">Done</button>
+      </div>
+    </dialog>
+  {% endif %}
+{% endfor %}

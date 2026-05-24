@@ -1,6 +1,7 @@
 {# Renders custom field inputs for a card (or a blank set if `card` is None).
    Inputs: fields, field_configs, card (optional), card_values (optional).
-   Each input name is `field_<id>`. multi_select uses checkboxes. #}
+   Relation fields render a chips + "+ Link" button that opens a search dialog;
+   the link/unlink forms live outside this partial (in card/_modal.html). #}
 
 {% for f in fields %}
   {% set cfg = field_configs[f.id] %}
@@ -67,6 +68,43 @@
             </label>
           {% endfor %}
         </div>
+
+      {% elif f.type == 'relation' %}
+        {% if not card %}
+          <p class="related-empty muted">Save the card first to add links.</p>
+        {% else %}
+          {% set forward = relations_by_card.get(card.id, {}).get('forward', []) %}
+          {% set _matches = forward | selectattr('field.id', 'equalto', f.id) | list %}
+          {% set rel_entry = _matches[0] if _matches else None %}
+          {% if rel_entry %}
+            {% set candidates = link_candidates.get((card.id, f.id), []) %}
+            <div class="rel-picker">
+              <ul class="rel-chips">
+                {% for linked in rel_entry.cards %}
+                  <li class="rel-chip">
+                    <a class="rel-chip-link"
+                       href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=rel_entry.binder.slug) }}?card={{ linked.id }}">
+                      {{ linked.title }}
+                    </a>
+                    <button form="rel-unlink-{{ card.id }}-{{ f.id }}"
+                            name="target_card_id" value="{{ linked.id }}"
+                            type="submit" class="rel-chip-x" title="Unlink">✕</button>
+                  </li>
+                {% endfor %}
+                {% if candidates %}
+                  <li>
+                    <button type="button" class="rel-add-btn"
+                            commandfor="rel-pick-{{ card.id }}-{{ f.id }}" command="show-modal">
+                      + Link a {{ rel_entry.binder.name }}…
+                    </button>
+                  </li>
+                {% elif not rel_entry.cards %}
+                  <li><span class="related-empty muted">No {{ rel_entry.binder.name }} cards available.</span></li>
+                {% endif %}
+              </ul>
+            </div>
+          {% endif %}
+        {% endif %}
       {% endif %}
     </div>
   </div>

@@ -1,0 +1,28 @@
+<dialog id="import-into-binder">
+  <div class="dialog-head">
+    <span class="dialog-title">Import into {{ binder.name }}</span>
+    <button class="dialog-close" type="button"
+            commandfor="import-into-binder" command="close">✕</button>
+  </div>
+  <form method="post" enctype="multipart/form-data"
+        action="{{ url_for('imports.upload', slug=workspace.slug) }}">
+    <input type="hidden" name="target_binder" value="{{ binder.id }}">
+    <div class="dialog-body">
+      <div class="field">
+        <label for="import-file">File</label>
+        <input type="file" id="import-file" name="file"
+               accept=".csv,.tsv,.txt,.xlsx,.xlsm" required>
+        <span class="field-hint">
+          CSV (comma or semicolon) or XLSX, up to 10MB. Rows become cards in
+          this binder; columns become fields. You'll preview the mapping
+          before anything is created.
+        </span>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="secondary"
+              commandfor="import-into-binder" command="close">Cancel</button>
+      <button type="submit" class="btn-save-task">Upload</button>
+    </div>
+  </form>
+</dialog>

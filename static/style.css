@@ -46,6 +46,49 @@ body {
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 100;
+  transition: transform 0.18s ease;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Desktop collapse toggle — pinned to the sidebar/main boundary. */
+.sidebar-collapse {
+  position: fixed;
+  top: calc(1rem + env(safe-area-inset-top));
+  left: calc(var(--sidebar-w) - 12px);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  color: var(--muted-hi);
+  cursor: pointer;
+  z-index: 101;
+  transition: left 0.18s ease, color 0.12s;
+}
+.sidebar-collapse:hover { color: var(--text); border-color: var(--border); }
+.sidebar-collapse svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  transition: transform 0.18s ease;
+}
+
+[data-sidebar-collapsed] .sidebar { transform: translateX(-100%); }
+[data-sidebar-collapsed] .main { margin-left: 0; }
+[data-sidebar-collapsed] .sidebar-collapse { left: 0.75rem; }
+[data-sidebar-collapsed] .sidebar-collapse svg { transform: rotate(180deg); }
+
+/* Make room for the toggle button so it doesn't overlap the page title. */
+[data-sidebar-collapsed] .page-header { padding-left: 3rem; }
+
+@media (max-width: 768px) {
+  /* On mobile the existing topbar toggle handles the sidebar. Hide the
+     desktop collapse chevron so it doesn't double up. */
+  .sidebar-collapse { display: none; }
 }
 
 .sidebar-logo {
@@ -174,6 +217,7 @@ main {
 
 .main {
   margin-left: var(--sidebar-w);
+  transition: margin-left 0.18s ease;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -185,7 +229,7 @@ main {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 1.5rem;
+  padding: calc(1rem + env(safe-area-inset-top)) 1.5rem 1rem;
   background: var(--surface);
   border-bottom: 1px solid var(--border-soft);
   position: sticky;
@@ -203,22 +247,40 @@ main {
 .page-body {
   padding: 1.5rem;
   flex: 1;
+  min-height: 0;
+}
+/* When the body hosts a kanban, become a flex column so the kanban can take
+   the remaining viewport height instead of sizing to the tallest lane. */
+.page-body:has(.kanban) {
+  display: flex;
+  flex-direction: column;
 }
 
 /* ── Kanban ───────────────────────────────────────────────── */
 
 .kanban {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
   gap: 0.875rem;
-  align-items: start;
+  align-items: stretch;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 0.5rem;
+  -webkit-overflow-scrolling: touch;
+  flex: 1;
+  min-height: 0;
 }
 
 .column {
+  flex: 0 0 280px;
   background: var(--surface);
   border: 1px solid var(--border-soft);
   border-radius: 10px;
   padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  align-self: stretch;
 }
 
 .column-head {
@@ -268,6 +330,9 @@ main {
   display: flex;
   flex-direction: column;
   gap: 0.4375rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* ── Task card ────────────────────────────────────────────── */
@@ -469,6 +534,15 @@ dialog::backdrop {
 
 .task-dialog {
   width: min(660px, 96vw);
+  max-height: 90vh;
+  padding: 0;
+}
+/* Only switch to flex layout when the dialog is actually open — otherwise we
+   override the browser's default `display: none` on closed <dialog>, which
+   leaks the modal contents into the page flow. */
+.task-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .task-id-badge {
@@ -481,10 +555,14 @@ dialog::backdrop {
   letter-spacing: 0.03em;
 }
 
+.task-dialog-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .task-dialog-body {
   padding: 1.5rem 1.75rem 1rem;
-  overflow-y: auto;
-  max-height: 65vh;
 }
 
 .task-title-input {
@@ -504,27 +582,33 @@ dialog::backdrop {
 
 .task-desc-input {
   width: 100%;
-  background: none;
-  border: none;
+  background: transparent;
+  border: 1px solid var(--border-soft);
   outline: none;
   font-size: 0.9375rem;
-  color: var(--muted-hi);
-  padding: 0;
-  min-height: 120px;
+  color: var(--text);
+  padding: 0.625rem 0.75rem;
+  min-height: 6rem;
   line-height: 1.6;
   margin-bottom: 1.25rem;
   border-radius: 6px;
-  transition: box-shadow 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s;
   word-break: break-word;
 }
+.task-desc-input:focus { border-color: var(--indigo); }
 
-/* Placeholder via pseudo-element */
+/* Placeholder via pseudo-element. Contenteditable elements are never truly
+   :empty when they contain `<br>` from carets, so also gate on an explicit
+   data-empty flag toggled by JS. */
 .task-desc-input:empty::before,
 .task-desc-input[data-empty]::before {
   content: attr(data-placeholder);
   color: var(--muted);
   pointer-events: none;
 }
+.task-desc-input p:first-child { margin-top: 0; }
+.task-desc-input p:last-child { margin-bottom: 0; }
+.task-desc-input a { color: var(--indigo); }
 
 /* Drag-over highlight */
 .task-desc-input.drag-over {
@@ -798,8 +882,8 @@ dialog::backdrop {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0 1rem;
-    height: 52px;
+    padding: env(safe-area-inset-top) 1rem 0;
+    height: calc(52px + env(safe-area-inset-top));
     background: var(--surface);
     border-bottom: 1px solid var(--border-soft);
     position: sticky;
@@ -850,8 +934,95 @@ dialog::backdrop {
 
   .app  { flex-direction: column; }
   .main { margin-left: 0; }
+  /* The mobile topbar already absorbs the iOS notch via safe-area-inset-top;
+     reset page-header so the title doesn't get pushed down twice. */
+  .page-header { padding-top: 1rem; }
 
-  .kanban  { grid-template-columns: 1fr; }
+  /* On mobile each kanban column becomes a swipeable page. Tighten the
+     page-body horizontal padding so the column has room to fit the screen,
+     then size the column to the resulting container width (1rem each side).
+     Scroll-snap is mobile-only — on desktop it would fight Sortable.js's
+     drag-between-columns and prevent dropping. */
+  .page-body { padding-left: 1rem; padding-right: 1rem; }
+  .kanban {
+    scroll-snap-type: x mandatory;
+  }
+  .kanban .column {
+    flex-basis: calc(100vw - 2rem);
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  /* View toolbar: keep the tab strip on one row (scroll horizontally if
+     needed) so the "+" affordance never wraps to a second line, and shrink
+     the Configure button to an icon-only chip. */
+  .view-toolbar { padding-left: 1rem; padding-right: 1rem; gap: 0.5rem; }
+  .view-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .view-tabs::-webkit-scrollbar { display: none; }
+  .view-tab, .view-add { flex-shrink: 0; }
+  .view-config-label { display: none; }
+  .view-config-btn { padding: 0.4rem 0.5rem; }
+
+  /* New-card button shrinks to an icon-only chip on mobile so the binder
+     title has room to breathe. */
+  .btn-new-card { padding: 0.45rem 0.55rem; }
+  .btn-new-card-label { display: none; }
+  .btn-new-card-icon { width: 22px; height: 22px; }
+
+  /* Bump up the other header icons (Forms, Import, Export, Settings) to
+     match — they sit on the same row and look tiny next to a 22px plus. */
+  .page-header-link { padding: 0.4rem 0.5rem; }
+  .page-header-link svg { width: 18px; height: 18px; }
+
+  /* Card modal goes full-screen on mobile. The dialog itself caps at the
+     viewport, the body scrolls inside it, and the footer stays pinned. */
+  .task-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 100vh;
+    height: 100vh;
+    margin: 0;
+    border-radius: 0;
+    border: none;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .task-dialog .task-dialog-body {
+    padding: 1rem 0.75rem;
+  }
+  .task-dialog .task-dialog-foot {
+    padding: 0.75rem;
+    gap: 0.5rem;
+  }
+  .task-dialog .task-attachments,
+  .task-dialog .task-comments,
+  .task-dialog .task-activity,
+  .task-dialog .task-related {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+  /* Prevent any wide inner content (long titles, embedded images, code
+     blocks) from forcing the dialog scroller to scroll sideways. */
+  .task-dialog .task-dialog-scroll { overflow-x: hidden; }
+  .task-dialog .task-dialog-scroll * { max-width: 100%; }
+  .task-dialog .task-desc-input { overflow-wrap: anywhere; }
+
+  /* iOS Safari auto-zooms (and refuses to zoom back) when focusing a form
+     control with computed font-size < 16px. Bumping mobile form fields to
+     16px disables the zoom-on-focus without taking away the user's ability
+     to pinch-zoom. !important is needed because many components define
+     their own (smaller) font-size with higher specificity. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+
   .two-col { grid-template-columns: 1fr; }
   .binder-grid { grid-template-columns: 1fr; }
   .status-form { flex-wrap: wrap; }
@@ -875,7 +1046,13 @@ dialog::backdrop {
   color: var(--text);
   border-bottom: none;
 }
-.workspace-switcher > summary::-webkit-details-marker { display: none; }
+/* Suppress oat.css's default chevron on this <summary>; we use a kebab icon. */
+.workspace-switcher > summary::after { content: none !important; }
+.ws-kebab {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.workspace-switcher[open] .ws-kebab { color: var(--text); }
 .workspace-switcher .ws-name { flex: 1; }
 .workspace-switcher .ws-caret {
   color: var(--muted);
@@ -1000,10 +1177,40 @@ dialog::backdrop {
   text-decoration: none;
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font: inherit;
 }
 .page-header-link:hover, .page-header-back:hover {
   background: var(--elevated);
   color: var(--text);
+}
+
+/* CSS tooltip: anchor below the trigger (used where browser `title` would
+   clip off-screen above the page). */
+[data-tip] { position: relative; }
+[data-tip][data-tip-pos="below"]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--elevated);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s 0.25s;
+  z-index: 200;
+}
+[data-tip][data-tip-pos="below"]:hover::after,
+[data-tip][data-tip-pos="below"]:focus-visible::after {
+  opacity: 1;
 }
 
 /* ── Due chip ────────────────────────────────────────────── */
@@ -1082,7 +1289,16 @@ dialog::backdrop {
 }
 .status-form input[type="text"] { flex: 1; min-width: 8rem; }
 .status-form select { min-width: 6rem; }
-.status-form button { background: var(--elevated); border: 1px solid var(--border); }
+.status-form button {
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.3rem 0.75rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+.status-form button:hover { background: var(--border); }
 .status-delete {
   background: transparent;
   border: 1px solid var(--border-soft);
@@ -1243,14 +1459,14 @@ dialog::backdrop {
 .field-add-trigger {
   list-style: none;
   cursor: pointer;
-  padding: 0.625rem 0 0.375rem;
+  padding: 0.75rem 1rem;
   font-size: 0.8125rem;
   color: var(--muted-hi);
 }
 .field-add-trigger::-webkit-details-marker { display: none; }
 .field-add-trigger:hover { color: var(--text); }
 .field-add[open] .field-add-trigger { color: var(--text); }
-.field-add-form { padding-left: 0; }
+.field-add-form { padding: 0 1rem 1rem; }
 
 /* ── Card modal: custom-field controls ───────────────────── */
 
@@ -1311,6 +1527,8 @@ dialog::backdrop {
   display: flex;
   gap: 0.25rem;
   flex-wrap: wrap;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 .view-tab {
   display: inline-flex;
@@ -1326,7 +1544,14 @@ dialog::backdrop {
   border-bottom: none;
   cursor: pointer;
 }
-.view-tab:hover { color: var(--text); background: var(--elevated); }
+/* Only apply the hover styling on devices that actually have a hover-capable
+   pointer (mouse / trackpad). On touch devices iOS Safari otherwise treats
+   the first tap as "hover" and only commits the navigation on the second
+   tap, which feels broken. */
+@media (hover: hover) {
+  .view-tab:hover { color: var(--text); background: var(--elevated); }
+}
+.view-tab { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .view-tab.active {
   color: var(--text);
   background: var(--page-bg);
@@ -1334,6 +1559,38 @@ dialog::backdrop {
   font-weight: 500;
 }
 .view-tab-icon { opacity: 0.65; font-size: 0.9rem; }
+
+
+/* ── Confirm dialog ──────────────────────────────────────── */
+
+.confirm-dialog {
+  width: min(420px, 92vw);
+  padding: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+}
+.confirm-dialog::backdrop { background: rgba(0,0,0,0.65); }
+.confirm-body {
+  padding: 1.5rem 1.5rem 1rem;
+}
+.confirm-title {
+  margin: 0 0 0.4rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.confirm-message {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted-hi);
+  line-height: 1.45;
+}
+.confirm-dialog .dialog-foot {
+  border-top: none;
+  padding-top: 0.5rem;
+}
 .view-add {
   color: var(--muted);
   font-weight: 600;
@@ -1354,35 +1611,6 @@ dialog::backdrop {
   cursor: pointer;
 }
 .view-config-btn:hover { color: var(--text); border-color: var(--border); }
-
-/* ── Filter chips ────────────────────────────────────────── */
-
-.filter-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0.625rem 1.5rem;
-  background: var(--page-bg);
-  border-bottom: 1px solid var(--border-soft);
-}
-.filter-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.2rem 0.65rem;
-  border-radius: 9999px;
-  border: 1px solid var(--border-soft);
-  color: var(--muted-hi);
-  font-size: 0.75rem;
-  text-decoration: none;
-  transition: border-color 0.1s, color 0.1s, background 0.1s;
-}
-.filter-chip:hover { border-color: var(--border); color: var(--text); }
-.filter-chip.active {
-  background: rgba(129, 140, 248, 0.12);
-  border-color: var(--indigo);
-  color: var(--text);
-}
 
 /* ── Table view ──────────────────────────────────────────── */
 
@@ -2145,6 +2373,33 @@ dialog::backdrop {
   border-radius: 3px;
   font-weight: 500;
 }
+
+.mention-menu {
+  position: absolute;
+  z-index: 1000;
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0;
+  min-width: 160px;
+  max-height: 200px;
+  overflow-y: auto;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+.mention-menu[hidden] { display: none; }
+.mention-menu li {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--text);
+  cursor: pointer;
+}
+.mention-menu li.is-active,
+.mention-menu li:hover {
+  background: rgba(129, 140, 248, 0.15);
+  color: var(--text);
+}
 .comment-compose {
   display: flex;
   flex-direction: column;
@@ -2272,90 +2527,6 @@ dialog::backdrop {
 .notif-headline:hover { color: var(--indigo); }
 .notif-time { color: var(--muted); font-size: 0.7rem; flex-shrink: 0; }
 
-/* ── Search page ─────────────────────────────────────────── */
-
-.search-form {
-  display: flex;
-  gap: 0.5rem;
-  max-width: 720px;
-}
-.search-form input[type="search"] {
-  flex: 1;
-  background: var(--surface);
-  border: 1px solid var(--border-soft);
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
-  color: var(--text);
-  font: inherit;
-  font-size: 0.875rem;
-}
-.search-form input[type="search"]:focus {
-  outline: none;
-  border-color: var(--indigo);
-}
-.search-form select {
-  background: var(--surface);
-  border: 1px solid var(--border-soft);
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
-  color: var(--text);
-  font-size: 0.875rem;
-}
-.search-form button {
-  background: var(--indigo);
-  border: none;
-  color: #fff;
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.search-results {
-  list-style: none;
-  margin: 1.25rem 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  max-width: 760px;
-}
-.search-result {
-  background: var(--surface);
-  border: 1px solid var(--border-soft);
-  border-radius: 8px;
-  padding: 0.625rem 0.875rem;
-}
-.search-result-link {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  color: var(--text);
-  text-decoration: none;
-}
-.search-result-link:hover .search-result-title { color: var(--indigo); }
-.search-result-title { font-size: 0.875rem; font-weight: 600; }
-.search-result-binder {
-  margin-left: auto;
-  font-size: 0.7rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.search-result-snippet {
-  margin: 0.35rem 0 0;
-  font-size: 0.8125rem;
-  color: var(--muted-hi);
-  line-height: 1.4;
-}
-.search-result-snippet mark {
-  background: rgba(129, 140, 248, 0.25);
-  color: var(--text);
-  padding: 0 0.15rem;
-  border-radius: 2px;
-}
-
 /* ── Command palette ─────────────────────────────────────── */
 
 .cmd-palette {
@@ -2432,18 +2603,6 @@ dialog::backdrop {
   text-align: center;
   font-size: 0.8125rem;
 }
-
-.cmd-palette-foot {
-  border-top: 1px solid var(--border-soft);
-  padding: 0.5rem 1rem;
-  text-align: right;
-}
-.cmd-palette-foot a {
-  color: var(--muted);
-  text-decoration: none;
-  font-size: 0.75rem;
-}
-.cmd-palette-foot a:hover { color: var(--text); }
 
 /* ── Sidebar keyboard hint pill ──────────────────────────── */
 
@@ -2611,3 +2770,148 @@ dialog::backdrop {
   margin-top: 1rem;
   max-width: 960px;
 }
+
+/* ── Relation picker: chips + searchable dialog ──────────── */
+
+.rel-picker {
+  width: 100%;
+}
+.rel-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.rel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.4rem 0.25rem 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+}
+.rel-chip-link {
+  color: var(--text);
+  text-decoration: none;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rel-chip-link:hover { color: var(--indigo); }
+.rel-chip-x {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 0.2rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+}
+.rel-chip-x:hover { color: var(--red); }
+.rel-add-btn {
+  background: transparent;
+  border: 1px dashed var(--border);
+  color: var(--muted-hi);
+  cursor: pointer;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+}
+.rel-add-btn:hover { color: var(--text); border-color: var(--muted); }
+
+.rel-pick-dialog {
+  width: min(520px, 92vw);
+  border-radius: 12px;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.rel-pick-dialog::backdrop { background: rgba(0,0,0,0.55); }
+.rel-pick-search {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-soft);
+  padding: 0.75rem 1rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  outline: none;
+}
+.rel-pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.rel-pick-list li.is-hidden { display: none; }
+.rel-pick-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  padding: 0.5rem 1rem;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.rel-pick-item:hover, .rel-pick-item:focus { background: var(--elevated); }
+
+.rel-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 1rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  color: var(--text);
+}
+.rel-pick-row:hover { background: var(--elevated); }
+.rel-pick-row input[type="checkbox"] { accent-color: var(--indigo); }
+
+.rel-pick-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.625rem 1rem;
+  border-top: 1px solid var(--border-soft);
+}
+
+/* ── Inline attachments inside the card body ─────────────── */
+
+.att-upload-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-top: 0.4rem;
+}
+.att-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.3rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.att-upload-btn:hover { background: var(--border); }
+.att-row button[form] {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+.att-row button[form]:hover { color: var(--red); border-color: var(--red); }

@@ -1,3 +1,8 @@
+{% set comments_list = card_comments.get(card.id, []) %}
+{% set activity_list = card_activity.get(card.id, []) %}
+{% set attachments_list = card_attachments.get(card.id, []) %}
+{% set relations = relations_by_card.get(card.id, {'forward': [], 'inverse': []}) %}
+
 <dialog id="edit-card-{{ card.id }}" class="task-dialog">
   <div class="dialog-head">
     <div class="dialog-head-left">
@@ -12,221 +17,231 @@
     </button>
   </div>
 
-  <form id="edit-card-form-{{ card.id }}" method="post"
-        action="{{ url_for('card.update', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}">
-    <div class="task-dialog-body">
-      <input class="task-title-input" type="text" name="title"
-             value="{{ card.title }}" required placeholder="Card title">
-      <textarea class="task-desc-textarea" name="description"
-                rows="5" placeholder="Add a description…">{{ card.description_md }}</textarea>
+  <div class="task-dialog-scroll">
+    <form id="edit-card-form-{{ card.id }}" method="post"
+          action="{{ url_for('card.update', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+          data-card-form>
+      <div class="task-dialog-body">
+        <input class="task-title-input" type="text" name="title"
+               value="{{ card.title }}" required placeholder="Card title">
+        <div class="task-desc-input" contenteditable="true"
+             data-placeholder="Add a description…"
+             data-desc-input>{{ render_md(card.description_md) | safe }}</div>
+        <input type="hidden" name="description" data-desc-hidden>
 
-      <div class="task-meta-row">
-        <span class="task-meta-label">Status</span>
-        <div class="pill-group">
-          {% for s in statuses %}
+        <div class="task-meta-row">
+          <span class="task-meta-label">Status</span>
+          <div class="pill-group">
+            {% for s in statuses %}
+              <label class="pill">
+                <input type="radio" name="status_id" value="{{ s.id }}"
+                       {% if card.status_id == s.id %}checked{% endif %}>
+                <span class="dot dot-{{ s.color }}"></span> {{ s.name }}
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="task-meta-row">
+          <span class="task-meta-label">Assignee</span>
+          <div class="pill-group">
             <label class="pill">
-              <input type="radio" name="status_id" value="{{ s.id }}"
-                     {% if card.status_id == s.id %}checked{% endif %}>
-              <span class="dot dot-{{ s.color }}"></span> {{ s.name }}
+              <input type="radio" name="assignee_id" value=""
+                     {% if not card.assignee_id %}checked{% endif %}>
+              None
             </label>
-          {% endfor %}
+            {% for u in users %}
+              <label class="pill">
+                <input type="radio" name="assignee_id" value="{{ u.id }}"
+                       {% if card.assignee_id == u.id %}checked{% endif %}>
+                {%- set parts = u.name.split() -%}
+                <span class="avatar sm">{{ parts[0][0]|upper }}{% if parts|length > 1 %}{{ parts[1][0]|upper }}{% endif %}</span>
+                {{ u.name }}
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="task-meta-row">
+          <span class="task-meta-label">Due date</span>
+          <input type="date" name="due_date"
+                 value="{{ card.due_date.isoformat() if card.due_date else '' }}"
+                 class="due-date-input">
+        </div>
+
+        {% if fields %}
+          {% set card_values = values_by_card.get(card.id, {}) %}
+          {% include 'card/_fields.html' %}
+        {% endif %}
+
+        <div class="task-meta-row field-meta-row">
+          <span class="task-meta-label">Attachments</span>
+          <div class="field-control">
+            {% if attachments_list %}
+              <ul class="att-list">
+                {% for a in attachments_list %}
+                  <li class="att-row">
+                    <a class="att-link" href="{{ url_for('static', filename=a.stored_path) }}" target="_blank">
+                      {{ a.filename }}
+                    </a>
+                    <span class="att-meta">{{ (a.size / 1024) | round(1) }} KB</span>
+                    <button form="att-delete-{{ a.id }}" type="submit" title="Delete">✕</button>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+            <div class="att-upload-row">
+              <label class="att-upload-btn" for="att-file-{{ card.id }}">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+                </svg>
+                Attach file
+              </label>
+              <input type="file" id="att-file-{{ card.id }}"
+                     form="att-upload-{{ card.id }}" name="file" required
+                     hidden data-att-input>
+            </div>
+          </div>
         </div>
       </div>
+    </form>
 
-      <div class="task-meta-row">
-        <span class="task-meta-label">Assignee</span>
-        <div class="pill-group">
-          <label class="pill">
-            <input type="radio" name="assignee_id" value=""
-                   {% if not card.assignee_id %}checked{% endif %}>
-            None
-          </label>
-          {% for u in users %}
-            <label class="pill">
-              <input type="radio" name="assignee_id" value="{{ u.id }}"
-                     {% if card.assignee_id == u.id %}checked{% endif %}>
-              {%- set parts = u.name.split() -%}
-              <span class="avatar sm">{{ parts[0][0]|upper }}{% if parts|length > 1 %}{{ parts[1][0]|upper }}{% endif %}</span>
-              {{ u.name }}
-            </label>
-          {% endfor %}
-        </div>
+    {# Inverse relations: other binders linking back to this card. #}
+    {% if relations.inverse %}
+      <div class="task-related">
+        {% for entry in relations.inverse %}
+          <div class="related-group inverse">
+            <div class="related-group-head">
+              <span class="related-group-label">{{ entry.binder.name }}</span>
+              <span class="related-group-meta">← via {{ entry.field.name }}</span>
+            </div>
+            {% if entry.cards %}
+              <ul class="related-cards">
+                {% for linked in entry.cards %}
+                  <li class="related-card">
+                    <a href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=entry.binder.slug) }}?card={{ linked.id }}"
+                       class="related-card-link">
+                      <span class="related-card-title">{{ linked.title }}</span>
+                    </a>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="related-empty muted">No incoming links from {{ entry.binder.name }} yet.</p>
+            {% endif %}
+          </div>
+        {% endfor %}
       </div>
+    {% endif %}
 
-      <div class="task-meta-row">
-        <span class="task-meta-label">Due date</span>
-        <input type="date" name="due_date"
-               value="{{ card.due_date.isoformat() if card.due_date else '' }}"
-               class="due-date-input">
-      </div>
-
-      {% if fields %}
-        {% set card_values = values_by_card.get(card.id, {}) %}
-        {% include 'card/_fields.html' %}
-      {% endif %}
-    </div>
-  </form>
-
-  {% set comments_list = card_comments.get(card.id, []) %}
-  {% set activity_list = card_activity.get(card.id, []) %}
-  {% set attachments_list = card_attachments.get(card.id, []) %}
-
-  {% if attachments_list or True %}
-    <div class="task-attachments">
-      <h3 class="task-section-title">Attachments</h3>
-      {% if attachments_list %}
-        <ul class="att-list">
-          {% for a in attachments_list %}
-            <li class="att-row">
-              <a class="att-link" href="{{ url_for('static', filename=a.stored_path) }}" target="_blank">
-                {{ a.filename }}
-              </a>
-              <span class="att-meta">{{ (a.size / 1024) | round(1) }} KB</span>
-              <form method="post" class="att-delete"
-                    action="{{ url_for('attachments.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id, attachment_id=a.id) }}"
-                    onsubmit="return confirm('Delete {{ a.filename }}?')">
-                <button type="submit" title="Delete">✕</button>
-              </form>
+    <div class="task-comments">
+      <h3 class="task-section-title">Comments</h3>
+      {% if comments_list %}
+        <ul class="comment-list">
+          {% for c in comments_list %}
+            <li class="comment-row">
+              <div class="comment-head">
+                <span class="avatar sm">{{ c.author.name[0] | upper }}</span>
+                <span class="comment-author">{{ c.author.name }}</span>
+                <span class="comment-time">{{ c.created_at.strftime('%b %d, %H:%M') }}</span>
+                {% if user and (c.author_id == user.id or role in ('owner','admin')) %}
+                  <form method="post" class="comment-delete"
+                        action="{{ url_for('comments.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id, comment_id=c.id) }}"
+                        onsubmit="return confirm('Delete this comment?')">
+                    <button type="submit" title="Delete">✕</button>
+                  </form>
+                {% endif %}
+              </div>
+              <div class="comment-body">{{ render_comment(c.body_md) | safe }}</div>
             </li>
           {% endfor %}
         </ul>
       {% endif %}
-      <form method="post" enctype="multipart/form-data"
-            class="att-upload"
-            action="{{ url_for('attachments.upload', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}">
-        <input type="file" name="file" required>
-        <button type="submit">Upload</button>
+      <form method="post" class="comment-compose"
+            action="{{ url_for('comments.new', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}">
+        <textarea name="body" rows="2" placeholder="Add a comment… use @name to mention someone" required></textarea>
+        <button type="submit">Comment</button>
       </form>
     </div>
-  {% endif %}
 
-  <div class="task-comments">
-    <h3 class="task-section-title">Comments</h3>
-    {% if comments_list %}
-      <ul class="comment-list">
-        {% for c in comments_list %}
-          <li class="comment-row">
-            <div class="comment-head">
-              <span class="avatar sm">{{ c.author.name[0] | upper }}</span>
-              <span class="comment-author">{{ c.author.name }}</span>
-              <span class="comment-time">{{ c.created_at.strftime('%b %d, %H:%M') }}</span>
-              {% if user and (c.author_id == user.id or role in ('owner','admin')) %}
-                <form method="post" class="comment-delete"
-                      action="{{ url_for('comments.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id, comment_id=c.id) }}"
-                      onsubmit="return confirm('Delete this comment?')">
-                  <button type="submit" title="Delete">✕</button>
-                </form>
-              {% endif %}
-            </div>
-            <div class="comment-body">{{ render_comment(c.body_md) | safe }}</div>
-          </li>
-        {% endfor %}
-      </ul>
+    {% if activity_list %}
+      <div class="task-activity">
+        <h3 class="task-section-title">Activity</h3>
+        <ol class="activity-list">
+          {% for a in activity_list %}
+            <li class="activity-row">
+              <span class="activity-dot"></span>
+              <span class="activity-body">{{ humanize_activity(a) }}</span>
+              <span class="activity-time">{{ a.created_at.strftime('%b %d, %H:%M') }}</span>
+            </li>
+          {% endfor %}
+        </ol>
+      </div>
     {% endif %}
-    <form method="post" class="comment-compose"
-          action="{{ url_for('comments.new', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}">
-      <textarea name="body" rows="2" placeholder="Add a comment… use @name to mention someone" required></textarea>
-      <button type="submit">Comment</button>
-    </form>
   </div>
-
-  {% if activity_list %}
-    <div class="task-activity">
-      <h3 class="task-section-title">Activity</h3>
-      <ol class="activity-list">
-        {% for a in activity_list %}
-          <li class="activity-row">
-            <span class="activity-dot"></span>
-            <span class="activity-body">{{ humanize_activity(a) }}</span>
-            <span class="activity-time">{{ a.created_at.strftime('%b %d, %H:%M') }}</span>
-          </li>
-        {% endfor %}
-      </ol>
-    </div>
-  {% endif %}
-
-  {% set relations = relations_by_card.get(card.id, {'forward': [], 'inverse': []}) %}
-  {% if relations.forward or relations.inverse %}
-    <div class="task-related">
-      {% for entry in relations.forward %}
-        <div class="related-group">
-          <div class="related-group-head">
-            <span class="related-group-label">{{ entry.field.name }}</span>
-            <span class="related-group-meta">→ {{ entry.binder.name }}</span>
-          </div>
-          {% if entry.cards %}
-            <ul class="related-cards">
-              {% for linked in entry.cards %}
-                <li class="related-card">
-                  <a href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=entry.binder.slug) }}?card={{ linked.id }}"
-                     class="related-card-link">
-                    <span class="related-card-title">{{ linked.title }}</span>
-                  </a>
-                  <form method="post" class="related-unlink"
-                        action="{{ url_for('card.unlink', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}">
-                    <input type="hidden" name="field_id" value="{{ entry.field.id }}">
-                    <input type="hidden" name="target_card_id" value="{{ linked.id }}">
-                    <button type="submit" title="Unlink">✕</button>
-                  </form>
-                </li>
-              {% endfor %}
-            </ul>
-          {% endif %}
-          {% set candidates = link_candidates.get((card.id, entry.field.id), []) %}
-          {% if candidates %}
-            <form method="post" class="related-add"
-                  action="{{ url_for('card.link', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}">
-              <input type="hidden" name="field_id" value="{{ entry.field.id }}">
-              <select name="target_card_id" required>
-                <option value="">+ Link a {{ entry.binder.name }} card…</option>
-                {% for c in candidates %}
-                  <option value="{{ c.id }}">{{ c.title }}</option>
-                {% endfor %}
-              </select>
-              <button type="submit">Link</button>
-            </form>
-          {% elif not entry.cards %}
-            <p class="related-empty muted">No cards in {{ entry.binder.name }} to link yet.</p>
-          {% endif %}
-        </div>
-      {% endfor %}
-
-      {% for entry in relations.inverse %}
-        <div class="related-group inverse">
-          <div class="related-group-head">
-            <span class="related-group-label">{{ entry.binder.name }}</span>
-            <span class="related-group-meta">← via {{ entry.field.name }}</span>
-          </div>
-          {% if entry.cards %}
-            <ul class="related-cards">
-              {% for linked in entry.cards %}
-                <li class="related-card">
-                  <a href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=entry.binder.slug) }}?card={{ linked.id }}"
-                     class="related-card-link">
-                    <span class="related-card-title">{{ linked.title }}</span>
-                  </a>
-                </li>
-              {% endfor %}
-            </ul>
-          {% else %}
-            <p class="related-empty muted">No incoming links from {{ entry.binder.name }} yet.</p>
-          {% endif %}
-        </div>
-      {% endfor %}
-    </div>
-  {% endif %}
 
   <div class="task-dialog-foot">
     <form method="post"
           action="{{ url_for('card.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
           onsubmit="return confirm('Delete this card?')">
-      <button type="submit" class="btn-delete-task">Delete card</button>
+      <button type="submit" class="btn-delete-task">Delete</button>
     </form>
     <div class="task-dialog-foot-right">
       <button type="button" class="btn-cancel-task"
               commandfor="edit-card-{{ card.id }}" command="close">Cancel</button>
       <button type="submit" class="btn-save-task"
-              form="edit-card-form-{{ card.id }}">Save changes</button>
+              form="edit-card-form-{{ card.id }}">Save</button>
     </div>
   </div>
 </dialog>
+
+{# ── Auxiliary forms / dialogs for this card (outside the main form). ── #}
+
+{# Attachment upload + per-attachment delete forms. #}
+<form id="att-upload-{{ card.id }}" method="post" enctype="multipart/form-data"
+      action="{{ url_for('attachments.upload', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+      style="display:none"></form>
+{% for a in attachments_list %}
+  <form id="att-delete-{{ a.id }}" method="post"
+        action="{{ url_for('attachments.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id, attachment_id=a.id) }}"
+        onsubmit="return confirm('Delete {{ a.filename }}?')"
+        style="display:none"></form>
+{% endfor %}
+
+{# Relation link/unlink forms + searchable picker dialogs (one per relation field). #}
+{% for entry in relations.forward %}
+  {% set candidates = link_candidates.get((card.id, entry.field.id), []) %}
+  <form id="rel-link-{{ card.id }}-{{ entry.field.id }}" method="post"
+        action="{{ url_for('card.link', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+        style="display:none">
+    <input type="hidden" name="field_id" value="{{ entry.field.id }}">
+  </form>
+  <form id="rel-unlink-{{ card.id }}-{{ entry.field.id }}" method="post"
+        action="{{ url_for('card.unlink', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+        style="display:none">
+    <input type="hidden" name="field_id" value="{{ entry.field.id }}">
+  </form>
+  {% if candidates %}
+    <dialog id="rel-pick-{{ card.id }}-{{ entry.field.id }}" class="rel-pick-dialog" data-rel-pick>
+      <div class="dialog-head">
+        <span class="dialog-title">Link a {{ entry.binder.name }}</span>
+        <button class="dialog-close" type="button"
+                commandfor="rel-pick-{{ card.id }}-{{ entry.field.id }}" command="close">✕</button>
+      </div>
+      <input type="search" class="rel-pick-search"
+             placeholder="Search {{ entry.binder.name }}…" autocomplete="off">
+      <ul class="rel-pick-list">
+        {% for c in candidates %}
+          <li>
+            <button form="rel-link-{{ card.id }}-{{ entry.field.id }}"
+                    type="submit" name="target_card_id" value="{{ c.id }}"
+                    class="rel-pick-item" data-title="{{ c.title | lower }}">
+              {{ c.title }}
+            </button>
+          </li>
+        {% endfor %}
+      </ul>
+    </dialog>
+  {% endif %}
+{% endfor %}

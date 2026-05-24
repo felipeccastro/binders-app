@@ -1,51 +1,78 @@
-<dialog id="new-card">
+{% set card = None %}
+{% set card_values = {} %}
+<dialog id="new-card" class="task-dialog">
   <div class="dialog-head">
-    <span class="dialog-title">New card</span>
-    <button class="dialog-close" commandfor="new-card" command="close">✕</button>
+    <div class="dialog-head-left">
+      <span class="dialog-title">New card</span>
+    </div>
+    <button class="dialog-close" commandfor="new-card" command="close">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
   </div>
-  <form method="post"
-        action="{{ url_for('card.create', slug=workspace.slug, binder_slug=binder.slug) }}">
-    <div class="dialog-body">
-      <div class="field">
-        <label for="nc-title">Title</label>
-        <input type="text" id="nc-title" name="title" placeholder="Card title" required>
-      </div>
-      <div class="field">
-        <label for="nc-desc">Description</label>
-        <textarea id="nc-desc" name="description" rows="3"
-                  placeholder="Optional description… (Markdown supported)"></textarea>
-      </div>
-      <div class="field">
-        <label for="nc-status">Status</label>
-        <select id="nc-status" name="status_id">
-          {% for s in statuses %}
-            <option value="{{ s.id }}">{{ s.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="nc-assignee">Assignee</label>
-        <select id="nc-assignee" name="assignee_id">
-          <option value="">Unassigned</option>
-          {% for u in users %}
-            <option value="{{ u.id }}">{{ u.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="nc-due">Due date</label>
-        <input type="date" id="nc-due" name="due_date">
-      </div>
 
-      {% if fields %}
-        {% set card = None %}
-        {% set card_values = {} %}
-        {% include 'card/_fields.html' %}
-      {% endif %}
+  <div class="task-dialog-scroll">
+    <form id="new-card-form" method="post"
+          action="{{ url_for('card.create', slug=workspace.slug, binder_slug=binder.slug) }}"
+          data-card-form>
+      <div class="task-dialog-body">
+        <input class="task-title-input" type="text" name="title" required placeholder="Card title">
+        <div class="task-desc-input" contenteditable="true"
+             data-placeholder="Add a description…"
+             data-desc-input></div>
+        <input type="hidden" name="description" data-desc-hidden>
+
+        <div class="task-meta-row">
+          <span class="task-meta-label">Status</span>
+          <div class="pill-group">
+            {% for s in statuses %}
+              <label class="pill">
+                <input type="radio" name="status_id" value="{{ s.id }}"
+                       {% if loop.first %}checked{% endif %}>
+                <span class="dot dot-{{ s.color }}"></span> {{ s.name }}
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="task-meta-row">
+          <span class="task-meta-label">Assignee</span>
+          <div class="pill-group">
+            <label class="pill">
+              <input type="radio" name="assignee_id" value="" checked>
+              None
+            </label>
+            {% for u in users %}
+              <label class="pill">
+                <input type="radio" name="assignee_id" value="{{ u.id }}">
+                {%- set parts = u.name.split() -%}
+                <span class="avatar sm">{{ parts[0][0]|upper }}{% if parts|length > 1 %}{{ parts[1][0]|upper }}{% endif %}</span>
+                {{ u.name }}
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="task-meta-row">
+          <span class="task-meta-label">Due date</span>
+          <input type="date" name="due_date" class="due-date-input">
+        </div>
+
+        {% if fields %}
+          {% include 'card/_fields.html' %}
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <div class="task-dialog-foot">
+    <span></span>
+    <div class="task-dialog-foot-right">
+      <button type="button" class="btn-cancel-task"
+              commandfor="new-card" command="close">Cancel</button>
+      <button type="submit" class="btn-save-task" form="new-card-form">Create card</button>
     </div>
-    <div class="dialog-foot">
-      <button type="button" class="secondary" commandfor="new-card" command="close">Cancel</button>
-      <button type="submit">Create card</button>
-    </div>
-  </form>
+  </div>
 </dialog>

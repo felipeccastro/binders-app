@@ -4,6 +4,15 @@
 {% block body %}
 <div class="app" data-sidebar-layout>
 
+  {# Collapse/expand toggle (desktop). Sits at the sidebar/main boundary. #}
+  <button class="sidebar-collapse" data-sidebar-collapse type="button"
+          aria-label="Toggle sidebar">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="15 18 9 12 15 6"/>
+    </svg>
+  </button>
+
   {# ── Mobile topbar ── #}
   <header class="topbar">
     <button class="topbar-toggle" data-sidebar-toggle aria-label="Toggle menu">
@@ -27,9 +36,12 @@
         <summary class="sidebar-logo">
           <div class="logo-mark">{{ workspace.name[0] | upper }}</div>
           <span class="ws-name">{{ workspace.name }}</span>
-          <svg class="ws-caret" width="12" height="12" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="6 9 12 15 18 9"/>
+          <svg class="ws-kebab" width="14" height="14" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true">
+            <circle cx="12" cy="5" r="1"/>
+            <circle cx="12" cy="12" r="1"/>
+            <circle cx="12" cy="19" r="1"/>
           </svg>
         </summary>
         <div class="ws-menu">
@@ -50,9 +62,12 @@
         <summary class="sidebar-logo">
           <div class="logo-mark">{{ workspace.name[0] | upper }}</div>
           <span class="ws-name">{{ workspace.name }}</span>
-          <svg class="ws-caret" width="12" height="12" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="6 9 12 15 18 9"/>
+          <svg class="ws-kebab" width="14" height="14" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true">
+            <circle cx="12" cy="5" r="1"/>
+            <circle cx="12" cy="12" r="1"/>
+            <circle cx="12" cy="19" r="1"/>
           </svg>
         </summary>
         <div class="ws-menu">
@@ -103,21 +118,7 @@
           </svg>
           Members
         </a>
-        {% if role in ('owner', 'admin') %}
-          <a href="{{ url_for('imports.start', slug=workspace.slug) }}"
-             class="nav-link {% if nav_active == 'import' %}active{% endif %}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="7 10 12 15 17 10"/>
-              <line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            Import
-          </a>
-        {% endif %}
-        <a href="{{ url_for('search.show', slug=workspace.slug) }}"
-           class="nav-link {% if nav_active == 'search' %}active{% endif %}"
-           data-palette-open>
+        <a href="#" class="nav-link" data-palette-open>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"/>
@@ -185,11 +186,6 @@
          autocomplete="off"
          data-palette-endpoint="{{ url_for('search.palette', slug=workspace.slug) }}">
   <ul id="cmd-palette-results"></ul>
-  <div class="cmd-palette-foot">
-    <a href="{{ url_for('search.show', slug=workspace.slug) }}" id="cmd-palette-full">
-      View full search →
-    </a>
-  </div>
 </dialog>
 <script>
   (() => {
@@ -197,7 +193,6 @@
     if (!dialog) return;
     const input = document.getElementById('cmd-palette-input');
     const list = document.getElementById('cmd-palette-results');
-    const fullLink = document.getElementById('cmd-palette-full');
     const endpoint = input.dataset.paletteEndpoint;
     let debounce;
 
@@ -215,7 +210,6 @@
       fetch(url, { headers: { 'X-Palette': '1' } })
         .then(r => r.text())
         .then(html => { list.innerHTML = html; });
-      fullLink.href = fullLink.href.split('?')[0] + (q ? '?q=' + encodeURIComponent(q) : '');
     }
 
     input.addEventListener('input', () => {
@@ -250,5 +244,213 @@
 {% endif %}
 
 {% block dialogs %}{% endblock %}
+
+{# Generic confirmation modal. Any element with data-confirm="<message>"
+   pops this dialog; clicking the confirm button submits the element's
+   associated <form> (or follows its href, or re-fires its native action). #}
+<dialog id="confirm-dialog" class="confirm-dialog">
+  <div class="confirm-body">
+    <h3 class="confirm-title" data-confirm-title>Are you sure?</h3>
+    <p class="confirm-message" data-confirm-message></p>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn-cancel-task" data-confirm-cancel>Cancel</button>
+    <button type="button" class="btn-delete-task" data-confirm-ok>Delete</button>
+  </div>
+</dialog>
+
+<script>
+  (() => {
+    const dlg = document.getElementById('confirm-dialog');
+    if (!dlg) return;
+    const titleEl = dlg.querySelector('[data-confirm-title]');
+    const msgEl = dlg.querySelector('[data-confirm-message]');
+    const okBtn = dlg.querySelector('[data-confirm-ok]');
+    const cancelBtn = dlg.querySelector('[data-confirm-cancel]');
+    let trigger = null;
+    let onOk = null;
+
+    function open(btn) {
+      trigger = btn;
+      msgEl.textContent = btn.dataset.confirm || '';
+      titleEl.textContent = btn.dataset.confirmTitle || 'Are you sure?';
+      okBtn.textContent = btn.dataset.confirmOk || 'Delete';
+      okBtn.className = (btn.dataset.confirmStyle === 'primary')
+        ? 'btn-save-task' : 'btn-delete-task';
+      dlg.showModal();
+    }
+    function close() { if (dlg.open) dlg.close(); trigger = null; }
+
+    okBtn.addEventListener('click', () => {
+      const btn = trigger;
+      close();
+      if (!btn) return;
+      // Form-associated button → submit its form. Prefer requestSubmit so
+      // button-specific attributes like formaction/formmethod are honored.
+      if (btn.form) {
+        if (btn.form.requestSubmit) btn.form.requestSubmit(btn);
+        else btn.form.submit();
+        return;
+      }
+      // Anchor → navigate.
+      if (btn.tagName === 'A' && btn.href) { window.location = btn.href; return; }
+      // Fallback: dispatch a click that the listener won't intercept.
+      btn.dataset.confirmed = '1';
+      btn.click();
+      delete btn.dataset.confirmed;
+    });
+    cancelBtn.addEventListener('click', close);
+
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('[data-confirm]');
+      if (!btn || btn.dataset.confirmed === '1') return;
+      e.preventDefault();
+      open(btn);
+    }, true);
+  })();
+</script>
+
+<script>
+  // Mobile sidebar: clicking the backdrop (anything outside the sidebar
+  // and the toggle) closes the overlay. Oat.js wires similar behavior but
+  // this is an explicit, dependency-free fallback so the gesture works even
+  // if oat.js fails to load or its selector matching changes.
+  (() => {
+    const app = document.querySelector('[data-sidebar-layout]');
+    if (!app) return;
+    document.addEventListener('click', e => {
+      if (!app.hasAttribute('data-sidebar-open')) return;
+      if (e.target.closest('[data-sidebar]')) return;       // click inside sidebar
+      if (e.target.closest('[data-sidebar-toggle]')) return; // toggle handles itself
+      app.removeAttribute('data-sidebar-open');
+    });
+  })();
+
+  // Sidebar collapse: toggle a flag on .app and persist it. The CSS handles
+  // the slide-off animation; the button itself sits on the sidebar/main
+  // boundary and follows it.
+  (() => {
+    const app = document.querySelector('[data-sidebar-layout]');
+    const btn = document.querySelector('[data-sidebar-collapse]');
+    if (!app || !btn) return;
+    const KEY = 'binders:sidebar-collapsed';
+    if (localStorage.getItem(KEY) === '1') app.setAttribute('data-sidebar-collapsed', '');
+    btn.addEventListener('click', () => {
+      const next = !app.hasAttribute('data-sidebar-collapsed');
+      app.toggleAttribute('data-sidebar-collapsed', next);
+      localStorage.setItem(KEY, next ? '1' : '0');
+    });
+  })();
+</script>
+
+<script>
+  // Click anywhere on the <dialog>'s backdrop closes it. Native <dialog>
+  // already closes on Esc; this is the symmetric mouse behavior. The click
+  // hits `dialog` itself only when the user clicks outside any child element,
+  // i.e. on the backdrop padding area.
+  document.addEventListener('click', e => {
+    const dlg = e.target.closest('dialog');
+    if (!dlg || !dlg.open) return;
+    if (e.target === dlg) dlg.close();
+  });
+
+  // Card description editor: sync the contenteditable HTML into a hidden
+  // <input name="description"> so it ships with the form POST, and keep the
+  // data-empty flag in sync so the placeholder shows correctly.
+  document.querySelectorAll('[data-card-form]').forEach(form => {
+    const editor = form.querySelector('[data-desc-input]');
+    const hidden = form.querySelector('[data-desc-hidden]');
+    if (!editor || !hidden) return;
+    const isBlank = () => {
+      const html = editor.innerHTML.replace(/<br\s*\/?\s*>/gi, '').trim();
+      return html === '' || html === '<p></p>';
+    };
+    const sync = () => {
+      hidden.value = isBlank() ? '' : editor.innerHTML;
+      if (isBlank()) editor.setAttribute('data-empty', '');
+      else editor.removeAttribute('data-empty');
+    };
+    editor.addEventListener('input', sync);
+    editor.addEventListener('blur', sync);
+    form.addEventListener('submit', sync);
+    sync();
+  });
+
+  // Relation picker dialog: filter the candidate list as the user types.
+  // Works for both [data-rel-pick] (single-pick card field) and
+  // [data-rel-filter-dialog] (multi-select Configure filter).
+  document.querySelectorAll('[data-rel-pick], [data-rel-filter-dialog]').forEach(dlg => {
+    const search = dlg.querySelector('.rel-pick-search');
+    const items = [...dlg.querySelectorAll('.rel-pick-list li')];
+    if (!search) return;
+    const apply = () => {
+      const q = search.value.trim().toLowerCase();
+      items.forEach(li => {
+        const ref = li.querySelector('[data-title]');
+        const hit = !q || (ref && ref.dataset.title.includes(q));
+        li.classList.toggle('is-hidden', !hit);
+      });
+    };
+    search.addEventListener('input', apply);
+    dlg.addEventListener('close', () => { search.value = ''; apply(); });
+  });
+
+  // Configure-board relation filter: keep chips + hidden inputs in sync with
+  // the dialog's checkboxes. When the user toggles a checkbox, update the
+  // matching picker container in the Configure form.
+  document.querySelectorAll('[data-rel-filter-dialog]').forEach(dlg => {
+    const fid = dlg.dataset.relFilterDialog;
+    const picker = document.querySelector('[data-rel-filter-picker="' + fid + '"]');
+    if (!picker) return;
+    const chips = picker.querySelector('[data-rel-filter-chips]');
+    const state = picker.querySelector('[data-rel-filter-state]');
+    const name = picker.dataset.relFilterName;
+    const addBtnLi = chips.querySelector('li:has(.rel-add-btn), li > .rel-add-btn')?.closest('li');
+
+    const rebuildChips = () => {
+      // Remove existing chip <li> nodes (keep the "+ Filter by…" trigger).
+      chips.querySelectorAll('li.rel-chip').forEach(li => li.remove());
+      state.innerHTML = '';
+      dlg.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => {
+        const li = document.createElement('li');
+        li.className = 'rel-chip';
+        li.dataset.id = cb.value;
+        const span = document.createElement('span');
+        span.textContent = cb.dataset.titleText;
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'rel-chip-x';
+        x.dataset.relFilterRemove = cb.value;
+        x.textContent = '✕';
+        li.appendChild(span);
+        li.appendChild(x);
+        if (addBtnLi) chips.insertBefore(li, addBtnLi); else chips.appendChild(li);
+
+        const h = document.createElement('input');
+        h.type = 'hidden';
+        h.name = name;
+        h.value = cb.value;
+        state.appendChild(h);
+      });
+    };
+
+    dlg.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.addEventListener('change', rebuildChips);
+    });
+
+    // Chip "✕" removes from selection.
+    picker.addEventListener('click', e => {
+      const btn = e.target.closest('[data-rel-filter-remove]');
+      if (!btn) return;
+      const id = btn.dataset.relFilterRemove;
+      const cb = dlg.querySelector('input[type="checkbox"][value="' + id + '"]');
+      if (cb) {
+        cb.checked = false;
+        rebuildChips();
+      }
+    });
+  });
+</script>
+
 {% block page_scripts %}{% endblock %}
 {% endblock %}

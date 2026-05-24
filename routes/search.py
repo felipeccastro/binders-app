@@ -49,42 +49,6 @@ def _expand_hits(hits: list[SearchHit]) -> list[dict[str, Any]]:
     return out
 
 
-@bp.route("/search", methods=["GET"])
-def show() -> Any:
-    q = request.args.get("q", "").strip()
-    binder_slug = request.args.get("binder", "").strip()
-
-    binders = list(
-        Binder.select()
-        .where(
-            (Binder.workspace == g.workspace)
-            & (Binder.archived_at.is_null(True))
-        )
-        .order_by(Binder.position, Binder.id)
-    )
-    chosen_binder_id: int | None = None
-    if binder_slug:
-        for b in binders:
-            if b.slug == binder_slug:
-                chosen_binder_id = b.id
-                break
-
-    hits: list[SearchHit] = []
-    if q:
-        hits = search(g.workspace.id, q, binder_id=chosen_binder_id, limit=80)
-
-    return render_template(
-        "workspace/search.html",
-        user=current_user(),
-        workspace=g.workspace,
-        role=g.workspace_role,
-        q=q,
-        binders=binders,
-        chosen_binder=binder_slug,
-        results=_expand_hits(hits),
-    )
-
-
 @bp.route("/palette", methods=["GET"])
 def palette() -> Any:
     q = request.args.get("q", "").strip()
