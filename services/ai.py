@@ -33,7 +33,7 @@ try:
 except ImportError:
     _SSL_CTX = None
 
-from models import Binder, Card, ChatMessage, ChatThread, Status
+from models import Binder, Card, CardLink, ChatMessage, ChatThread, FieldDef, FieldValue, Status, User
 from services.search import search as fts_search
 
 
@@ -277,12 +277,22 @@ The user organises work into Binders (boards/collections), each containing Cards
 
 Every user turn ships with a CONTEXT block describing the workspace. It has two parts:
   1. WORKSPACE MAP — the complete list of binders in the workspace, with their statuses and card counts. Treat this as ground truth for what exists.
-  2. RELEVANT CARDS — a few cards retrieved by keyword search for the user's specific question. These are the cards you can quote and cite.
+  2. RELEVANT CARDS — a few cards retrieved by keyword search for the user's specific question.
+
+When the CONTEXT isn't enough, CALL TOOLS to drill in — don't apologize and stop. You have:
+  - list_cards_in_binder(binder_name, status_name?): the actual cards in a named binder.
+  - get_card(card_id): full body, custom fields, and linked cards for one card.
+  - search_cards(query, limit?): another keyword search if a specific name appears in the question that wasn't in CONTEXT.
+
+Use the tools proactively. Examples:
+  - "What's in the Support binder?" → list_cards_in_binder("Support").
+  - "Anything for Iguassu Tours?" → search_cards("Iguassu Tours"), then get_card on hits as needed.
+  - "Tell me more about [#42]." → get_card(42).
 
 Rules:
-- Never claim a binder doesn't exist if it's listed in the WORKSPACE MAP. If the user asks about a binder you can see by name, acknowledge it.
+- Never claim a binder doesn't exist if it's listed in the WORKSPACE MAP.
 - Reference cards inline as [#id] (e.g. "[#42] is overdue") so the user can click through.
-- If a specific answer isn't in the RELEVANT CARDS, say what you can see (counts from the map) and offer to dig further if the user names a card/binder.
+- After tool calls, ground your answer in what the tools returned — not in vague pre-knowledge.
 - Keep replies tight: a short paragraph or a few bullet points unless the user asks for more."""
 
 
@@ -354,31 +364,343 @@ def _call_ollama(messages: list[dict]) -> str:
     return msg
 
 
-def _call_openai(messages: list[dict]) -> str:
+# ---------------------------------------------------------------------------
+# Tools (OpenAI function calling)
+# ---------------------------------------------------------------------------
+#
+# The initial WORKSPACE MAP + RELEVANT CARDS retrieval is enough for broad
+# questions, but for any "give me the actual cards in the Support binder" or
+# "what's inside [#42]" follow-up the model needs to drill in. We expose
+# three read-only tools the model can invoke; each is workspace-scoped so it
+# can't leak cross-tenant data.
+
+TOOLS_SCHEMA: list[dict] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "list_cards_in_binder",
+            "description": (
+                "List cards in a binder of the current workspace. Use this "
+                "when the user asks about contents of a specific binder by "
+                "name (e.g. 'show me the Support tickets' or 'what's in "
+                "Clients?'). Returns up to 40 cards with id, title, status, "
+                "assignee, and due date."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "binder_name": {
+                        "type": "string",
+                        "description": "Name of the binder (case-insensitive, partial match allowed).",
+                    },
+                    "status_name": {
+                        "type": "string",
+                        "description": "Optional: filter to one status by name.",
+                    },
+                },
+                "required": ["binder_name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_card",
+            "description": (
+                "Fetch full details for one card by id: description, custom "
+                "field values, and any linked cards. Use this when you have "
+                "a card id (e.g. from list_cards_in_binder or a [#id] "
+                "reference) and need its body or relationships."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "card_id": {"type": "integer"},
+                },
+                "required": ["card_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_cards",
+            "description": (
+                "Keyword-search the workspace's cards (full-text over titles, "
+                "descriptions, and comments). Use this when the user's question "
+                "names something specific that wasn't already in CONTEXT — e.g. "
+                "a client name, a feature, or a term."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string"},
+                    "limit": {"type": "integer", "description": "Default 10, max 30."},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+]
+
+
+MAX_TOOL_ROUNDTRIPS = 4  # cap the agent loop so a confused model can't burn budget
+
+
+def _find_binder_by_name(workspace, name: str) -> Binder | None:
+    name = (name or "").strip().lower()
+    if not name:
+        return None
+    binders = list(
+        Binder.select().where(
+            (Binder.workspace == workspace)
+            & (Binder.archived_at.is_null(True))
+        )
+    )
+    # Exact (case-insensitive) match first; fall back to substring.
+    for b in binders:
+        if b.name.lower() == name:
+            return b
+    for b in binders:
+        if name in b.name.lower():
+            return b
+    return None
+
+
+def _summarize_card(c: Card) -> dict:
+    return {
+        "id": c.id,
+        "title": c.title,
+        "binder": c.binder.name if c.binder_id else None,
+        "status": c.status.name if c.status_id else None,
+        "assignee": c.assignee.name if c.assignee_id else None,
+        "due_date": c.due_date.isoformat() if c.due_date else None,
+    }
+
+
+_B64_IMG_RE = re.compile(r'<img[^>]+src="data:image/[^"]+"[^>]*>', re.IGNORECASE)
+_DESC_MAX_CHARS = 2000
+
+
+def _clean_description(raw: str | None) -> str:
+    """Strip inline base64 images and cap length. Description bodies can hold
+    pasted images that are tens of KB of base64 — useless to a language model
+    and a massive token tax. Anything beyond _DESC_MAX_CHARS gets truncated."""
+    if not raw:
+        return ""
+    cleaned = _B64_IMG_RE.sub("[image]", raw)
+    if len(cleaned) > _DESC_MAX_CHARS:
+        cleaned = cleaned[:_DESC_MAX_CHARS] + "… [truncated]"
+    return cleaned
+
+
+def _tool_list_cards_in_binder(workspace, *, binder_name: str, status_name: str | None = None) -> dict:
+    b = _find_binder_by_name(workspace, binder_name)
+    if b is None:
+        return {"error": f"No binder named {binder_name!r} in this workspace."}
+    q = Card.select().where(
+        (Card.binder == b) & (Card.archived_at.is_null(True))
+    )
+    if status_name:
+        try:
+            s = Status.get((Status.binder == b) & (Status.name ** status_name))
+            q = q.where(Card.status == s)
+        except Status.DoesNotExist:
+            return {
+                "binder": b.name,
+                "error": f"No status named {status_name!r} in binder {b.name!r}.",
+            }
+    cards = list(q.order_by(Card.position, Card.id).limit(40))
+    return {
+        "binder": b.name,
+        "count": len(cards),
+        "cards": [_summarize_card(c) for c in cards],
+    }
+
+
+def _tool_get_card(workspace, *, card_id: int) -> dict:
+    try:
+        card = (
+            Card.select()
+            .join(Binder)
+            .where(
+                (Card.id == card_id)
+                & (Binder.workspace == workspace)
+                & (Card.archived_at.is_null(True))
+            )
+            .get()
+        )
+    except Card.DoesNotExist:
+        return {"error": f"No card #{card_id} in this workspace."}
+
+    # Custom field values
+    fields: list[dict] = []
+    fdefs = {f.id: f for f in FieldDef.select().where(FieldDef.binder == card.binder_id)}
+    for fv in FieldValue.select().where(FieldValue.card == card):
+        fd = fdefs.get(fv.field_id)
+        if not fd:
+            continue
+        if fd.type == "number":
+            val = fv.value_num
+        elif fd.type == "date":
+            val = fv.value_date.isoformat() if fv.value_date else None
+        elif fd.type == "checkbox":
+            val = fv.value_bool
+        elif fd.type == "multi_select" and fv.value_json:
+            try:
+                val = json.loads(fv.value_json)
+            except json.JSONDecodeError:
+                val = fv.value_json
+        else:
+            val = fv.value_text
+        fields.append({"name": fd.name, "type": fd.type, "value": val})
+
+    # Two simple queries for relations beats a fancy join with column aliasing.
+    out_link_rows = list(CardLink.select().where(CardLink.from_card == card))
+    in_link_rows = list(CardLink.select().where(CardLink.to_card == card))
+    out_ids = [r.to_card_id for r in out_link_rows]
+    in_ids = [r.from_card_id for r in in_link_rows]
+    linked_card_map = {
+        c.id: c
+        for c in Card.select().where(Card.id.in_(out_ids + in_ids))
+    } if (out_ids or in_ids) else {}
+
+    def _link_row(c: Card) -> dict:
+        return {"id": c.id, "title": c.title, "binder": c.binder.name if c.binder_id else None}
+
+    return {
+        "id": card.id,
+        "title": card.title,
+        "binder": card.binder.name,
+        "status": card.status.name if card.status_id else None,
+        "assignee": card.assignee.name if card.assignee_id else None,
+        "due_date": card.due_date.isoformat() if card.due_date else None,
+        "description": _clean_description(card.description_md),
+        "fields": fields,
+        "linked_out": [_link_row(linked_card_map[i]) for i in out_ids if i in linked_card_map],
+        "linked_in": [_link_row(linked_card_map[i]) for i in in_ids if i in linked_card_map],
+    }
+
+
+def _tool_search_cards(workspace, *, query: str, limit: int = 10) -> dict:
+    limit = max(1, min(int(limit or 10), 30))
+    hits = fts_search(workspace.id, query, limit=limit)
+    if not hits:
+        return {"query": query, "hits": []}
+    ids = [h.card_id for h in hits]
+    cards_by_id = {c.id: c for c in Card.select().where(Card.id.in_(ids))}
+    out = []
+    for h in hits:
+        c = cards_by_id.get(h.card_id)
+        if not c:
+            continue
+        row = _summarize_card(c)
+        row["snippet"] = _strip_marks(h.snippet)
+        out.append(row)
+    return {"query": query, "hits": out}
+
+
+def _execute_tool(workspace, name: str, args: dict) -> tuple[dict, list[int]]:
+    """Run a tool and return (result, card_ids_touched). The touched ids feed
+    the citations chips on the assistant turn."""
+    try:
+        if name == "list_cards_in_binder":
+            result = _tool_list_cards_in_binder(workspace, **args)
+            ids = [c["id"] for c in result.get("cards", [])]
+            return result, ids
+        if name == "get_card":
+            result = _tool_get_card(workspace, **args)
+            ids = [result["id"]] if "id" in result else []
+            return result, ids
+        if name == "search_cards":
+            result = _tool_search_cards(workspace, **args)
+            ids = [h["id"] for h in result.get("hits", [])]
+            return result, ids
+    except TypeError as e:
+        # Bad arguments from the model — return as a tool error so it can retry.
+        return {"error": f"Bad arguments to {name}: {e}"}, []
+    return {"error": f"Unknown tool: {name}"}, []
+
+
+# ---------------------------------------------------------------------------
+# OpenAI agent loop
+# ---------------------------------------------------------------------------
+
+
+def _call_openai(messages: list[dict], *, workspace) -> tuple[str, list[int]]:
+    """Run the OpenAI chat completion with tool calling enabled. Returns
+    (final_text, touched_card_ids). Loops up to MAX_TOOL_ROUNDTRIPS times so
+    the model can chain lookups, then forces a final answer."""
     key = _openai_key()
     if not key:
         raise LLMError("OPENAI_API_KEY is not set.")
-    data = _http_json(
-        OPENAI_BASE_URL + "/chat/completions",
-        payload={
+
+    convo = list(messages)
+    touched_ids: list[int] = []
+
+    for round_idx in range(MAX_TOOL_ROUNDTRIPS + 1):
+        # On the final round, drop the tools so the model is forced to answer
+        # from what it already gathered instead of looping forever.
+        payload: dict = {
             "model": OPENAI_MODEL,
-            "messages": messages,
+            "messages": convo,
             "temperature": 0.3,
-            "max_tokens": 600,
-        },
-        headers={"Authorization": f"Bearer {key}"},
-    )
-    choices = data.get("choices") or []
-    if not choices:
-        raise LLMError(f"OpenAI returned no choices: {data}")
-    msg = (choices[0].get("message") or {}).get("content", "").strip()
-    if not msg:
-        raise LLMError("OpenAI returned an empty response.")
-    return msg
+            "max_tokens": 700,
+        }
+        if round_idx < MAX_TOOL_ROUNDTRIPS:
+            payload["tools"] = TOOLS_SCHEMA
+            payload["tool_choice"] = "auto"
+
+        data = _http_json(
+            OPENAI_BASE_URL + "/chat/completions",
+            payload=payload,
+            headers={"Authorization": f"Bearer {key}"},
+        )
+        choices = data.get("choices") or []
+        if not choices:
+            raise LLMError(f"OpenAI returned no choices: {data}")
+        msg = choices[0].get("message") or {}
+        tool_calls = msg.get("tool_calls") or []
+
+        if not tool_calls:
+            text = (msg.get("content") or "").strip()
+            if not text:
+                raise LLMError("OpenAI returned an empty response.")
+            return text, touched_ids
+
+        # Append the assistant turn (with tool_calls) verbatim — required by
+        # the API so the follow-up "tool" messages have something to attach to.
+        convo.append({
+            "role": "assistant",
+            "content": msg.get("content") or "",
+            "tool_calls": tool_calls,
+        })
+
+        for tc in tool_calls:
+            fn = tc.get("function") or {}
+            name = fn.get("name", "")
+            raw_args = fn.get("arguments") or "{}"
+            try:
+                args = json.loads(raw_args)
+            except json.JSONDecodeError:
+                args = {}
+            result, ids = _execute_tool(workspace, name, args if isinstance(args, dict) else {})
+            touched_ids.extend(ids)
+            convo.append({
+                "role": "tool",
+                "tool_call_id": tc.get("id"),
+                "content": json.dumps(result, ensure_ascii=False),
+            })
+
+    raise LLMError("Tool loop exceeded — the model never produced a final answer.")
 
 
-def _call_llm(messages: list[dict]) -> str:
-    return _call_openai(messages) if _openai_key() else _call_ollama(messages)
+def _call_llm(messages: list[dict], *, workspace) -> tuple[str, list[int]]:
+    """Returns (text, extra_card_ids_touched_via_tools)."""
+    if _openai_key():
+        return _call_openai(messages, workspace=workspace)
+    # Ollama path: no tool calls in v1, just text.
+    return _call_ollama(messages), []
 
 
 def send_message(thread: ChatThread, user_text: str) -> tuple[ChatMessage, ChatMessage]:
@@ -394,7 +716,7 @@ def send_message(thread: ChatThread, user_text: str) -> tuple[ChatMessage, ChatM
     messages = _build_messages(thread, user_text, context_block)
 
     try:
-        assistant_text = _call_llm(messages)
+        assistant_text, tool_touched = _call_llm(messages, workspace=thread.workspace)
     except LLMError:
         # Don't leave the user's message dangling without a reply — but the
         # caller will surface the error to the UI. Drop the user msg so the
@@ -402,11 +724,21 @@ def send_message(thread: ChatThread, user_text: str) -> tuple[ChatMessage, ChatM
         user_msg.delete_instance()
         raise
 
+    # Citations = FTS-retrieved + tool-touched cards, de-duplicated and
+    # capped so the UI's chip row stays readable.
+    seen: set[int] = set()
+    combined: list[int] = []
+    for cid in list(cited_ids) + list(tool_touched):
+        if cid in seen:
+            continue
+        seen.add(cid)
+        combined.append(cid)
+
     assistant_msg = ChatMessage.create(
         thread=thread,
         role="assistant",
         content=assistant_text,
-        citations_json=json.dumps(cited_ids),
+        citations_json=json.dumps(combined[:20]),
     )
 
     thread.updated_at = datetime.datetime.now()
