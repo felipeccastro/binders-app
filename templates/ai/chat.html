@@ -160,14 +160,18 @@
       try {
         const fd = new FormData();
         fd.append('message', msg);
-        const r = await fetch(form.action, {
+        // redirect: 'manual' is critical — without it, fetch transparently
+        // follows the server's 302 and consumes any flashed error in that
+        // hidden GET. The subsequent location.reload() would then load the
+        // page with no flash and the user would see nothing. With 'manual'
+        // we get an opaqueredirect response (status 0); reload() is the
+        // first real GET, so any flashed error message reaches the page.
+        await fetch(form.action, {
           method: 'POST',
           body: fd,
           credentials: 'same-origin',
+          redirect: 'manual',
         });
-        if (!r.ok && r.status !== 200) throw new Error('HTTP ' + r.status);
-        // Force a fresh GET — no-store on the chat response means we get
-        // the updated thread with the assistant's reply.
         window.location.reload();
       } catch (err) {
         send.disabled = false;

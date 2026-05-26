@@ -18,9 +18,20 @@ import datetime
 import json
 import os
 import re
+import ssl
 import urllib.error
 import urllib.request
 from typing import Any
+
+try:
+    import certifi
+    # Python.org installs on macOS ship without a system CA bundle, so
+    # urlopen() against api.openai.com fails with CERTIFICATE_VERIFY_FAILED.
+    # certifi is widely pre-installed (it's pulled in by requests, pip, etc.)
+    # and gives us a portable bundle that just works.
+    _SSL_CTX: ssl.SSLContext | None = ssl.create_default_context(cafile=certifi.where())
+except ImportError:
+    _SSL_CTX = None
 
 from models import Binder, Card, ChatMessage, ChatThread, Status
 from services.search import search as fts_search
@@ -309,7 +320,9 @@ def _http_json(
         hdrs.update(headers)
     req = urllib.request.Request(url, data=body, headers=hdrs, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as r:
+        with urllib.request.urlopen(
+            req, timeout=REQUEST_TIMEOUT, context=_SSL_CTX
+        ) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
         err_body = ""
