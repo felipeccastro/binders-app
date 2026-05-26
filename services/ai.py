@@ -30,9 +30,10 @@ from services.search import search as fts_search
 
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3:latest")
-CONTEXT_CARDS = 12
-HISTORY_MESSAGES = 12
-REQUEST_TIMEOUT = 120  # seconds — small local models can be slow on CPU
+CONTEXT_CARDS = 6        # halved from 12 — every extra card is ~50 prompt tokens
+HISTORY_MESSAGES = 6     # halved from 12 — prior turns balloon prompt eval time
+KEEP_ALIVE = "30m"       # keep the model resident in VRAM between turns
+REQUEST_TIMEOUT = 180    # first request loads the model; subsequent are quick
 
 
 class OllamaError(RuntimeError):
@@ -197,7 +198,10 @@ def _call_ollama(messages: list[dict]) -> str:
         "model": OLLAMA_MODEL,
         "messages": messages,
         "stream": False,
-        "options": {"temperature": 0.3},
+        "keep_alive": KEEP_ALIVE,
+        # num_predict caps output tokens — chat replies should be short, and
+        # uncapped generation is the biggest contributor to per-turn latency.
+        "options": {"temperature": 0.3, "num_predict": 400},
     }).encode("utf-8")
     req = urllib.request.Request(
         OLLAMA_HOST + "/api/chat",

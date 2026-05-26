@@ -139,28 +139,63 @@
     if (log) log.scrollTop = log.scrollHeight;
   })();
 
-  // 2. Compose UX: cmd/ctrl+Enter submits; show "Thinking…" while waiting
-  //    for the (synchronous) backend reply.
+  // 2. Compose UX: send via fetch + reload so the new messages show up
+  //    without manual refresh. The plain form-POST path relied on the
+  //    browser following the 302 redirect and fetching fresh HTML, but
+  //    Chrome was activating a stale prerender / bfcache snapshot and
+  //    showing the chat as if nothing had happened. Doing the POST in
+  //    JS and then `location.reload()` gives us a guaranteed fresh GET.
   (() => {
     const form = document.querySelector('[data-chat-compose]');
     if (!form) return;
     const ta = form.querySelector('textarea');
     const send = form.querySelector('[data-chat-send]');
 
+    const submit = async () => {
+      const msg = ta.value.trim();
+      if (!msg || send.disabled) return;
+      send.disabled = true;
+      send.textContent = 'Thinking…';
+      ta.setAttribute('readonly', '');
+
+      try {
+        const fd = new FormData();
+        fd.append('message', msg);
+        const r = await fetch(form.action, {
+          method: 'POST',
+          body: fd,
+          credentials: 'same-origin',
+        });
+        if (!r.ok && r.status !== 200) throw new Error('HTTP ' + r.status);
+        // Force a fresh GET — no-store on the chat response means we get
+        // the updated thread with the assistant's reply.
+        window.location.reload();
+      } catch (err) {
+        send.disabled = false;
+        send.textContent = 'Send';
+        ta.removeAttribute('readonly');
+        alert('Send failed: ' + (err && err.message || err));
+      }
+    };
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      submit();
+    });
     ta.addEventListener('keydown', e => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
         e.preventDefault();
-        if (form.requestSubmit) form.requestSubmit(); else form.submit();
+        submit();
       }
     });
-    form.addEventListener('submit', () => {
-      send.disabled = true;
-      send.textContent = 'Thinking…';
-      // Use readonly instead of disabled — a disabled control's value is
-      // omitted from the serialized form data on some browsers if mutated
-      // mid-submission, and we still want the textarea to appear locked.
-      ta.setAttribute('readonly', '');
-    });
   })();
+
+  // 3. Defend against bfcache: if the user hits back and the chat page
+  //    is restored from the back/forward cache (which can happen even
+  //    with no-store on some browsers), force a reload so the thread is
+  //    fresh.
+  window.addEventListener('pageshow', e => {
+    if (e.persisted) window.location.reload();
+  });
 </script>
 {% endblock %}
