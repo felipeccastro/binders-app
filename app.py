@@ -9,6 +9,7 @@ from peewee import DoesNotExist
 
 from models import db, init_db
 from routes import (
+    ai,
     attachments,
     auth,
     binder,
@@ -36,6 +37,25 @@ def _fromjson(raw: str | None) -> Any:
         return []
 
 
+def _render_chat(raw: str | None) -> str:
+    """Minimal renderer for assistant/user message bodies.
+
+    Escape HTML, convert newlines to <br>, mark [#123] card references with
+    a span so they pop visually. We deliberately avoid full markdown — a
+    small local model produces inconsistent markdown and the surface area
+    for XSS in raw HTML isn't worth it.
+    """
+    import html
+    import re
+
+    if not raw:
+        return ""
+    out = html.escape(raw)
+    out = re.sub(r"\[#(\d+)\]", r'<span class="chat-cite-inline">#\1</span>', out)
+    out = out.replace("\n", "<br>")
+    return out
+
+
 def create_app() -> Flask:
     app = Flask(__name__)
     app.secret_key = os.environ.get(
@@ -43,6 +63,7 @@ def create_app() -> Flask:
     )
     app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB
     app.jinja_env.filters["fromjson"] = _fromjson
+    app.jinja_env.filters["render_chat"] = _render_chat
 
     @app.before_request
     def _open_db() -> None:
@@ -93,6 +114,7 @@ def create_app() -> Flask:
     app.register_blueprint(attachments.bp)
     app.register_blueprint(notifications.bp)
     app.register_blueprint(search.bp)
+    app.register_blueprint(ai.bp)
     app.register_blueprint(forms.public_bp)
     app.register_blueprint(forms.admin_bp)
 

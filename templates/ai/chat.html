@@ -1,0 +1,163 @@
+{% extends '_layouts/shell.html' %}
+{% block title %}Chat — {{ workspace.name }}{% endblock %}
+
+{% block main %}
+<header class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-title">AI chat</h1>
+    {% if health.ok %}
+      <span class="page-header-meta" title="{{ health.host }}">
+        {% if health.model_available %}
+          {{ health.model }}
+        {% else %}
+          model missing
+        {% endif %}
+      </span>
+    {% else %}
+      <span class="page-header-meta page-header-meta-err">Ollama offline</span>
+    {% endif %}
+  </div>
+  <form method="post" action="{{ url_for('ai.new_thread') }}" style="display:contents">
+    <button class="btn-save-task btn-new-card" type="submit" aria-label="New chat">
+      <svg class="btn-new-card-icon" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      <span class="btn-new-card-label">New chat</span>
+    </button>
+  </form>
+</header>
+
+<div class="chat-layout">
+  {# ── Threads rail ── #}
+  <aside class="chat-threads">
+    {% for t in threads %}
+      <a href="{{ url_for('ai.thread', thread_id=t.id) }}"
+         class="chat-thread-item {% if t.id == thread.id %}active{% endif %}">
+        <span class="chat-thread-title">{{ t.title or 'New chat' }}</span>
+        <span class="chat-thread-time">{{ t.updated_at.strftime('%b %-d') }}</span>
+      </a>
+    {% endfor %}
+  </aside>
+
+  {# ── Conversation ── #}
+  <section class="chat-main">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="alert {{ category }}">{{ message }}</div>
+    {% endfor %}
+
+    {% if not health.ok %}
+      <div class="chat-setup">
+        <h2>Ollama isn't running</h2>
+        <p>This chat runs entirely on your machine via Ollama. To enable it:</p>
+        <ol>
+          <li>Start the daemon: <code>ollama serve</code> (or just open the Ollama app).</li>
+          <li>Pull a model: <code>ollama pull {{ health.model }}</code>.</li>
+          <li>Refresh this page.</li>
+        </ol>
+        <p class="chat-setup-meta">
+          Configured host: <code>{{ health.host }}</code>.
+          Override with <code>OLLAMA_HOST</code> / <code>OLLAMA_MODEL</code> env vars.
+        </p>
+      </div>
+    {% elif not health.model_available %}
+      <div class="chat-setup">
+        <h2>Model <code>{{ health.model }}</code> not pulled</h2>
+        <p>Run <code>ollama pull {{ health.model }}</code> in a terminal, then refresh.</p>
+        {% if health.models %}
+          <p class="chat-setup-meta">
+            Available locally: {{ health.models | join(', ') }}.
+            You can also set <code>OLLAMA_MODEL</code> to one of those.
+          </p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div class="chat-messages" id="chat-messages">
+      {% if not messages %}
+        <div class="chat-empty">
+          <p class="chat-empty-title">Ask anything about <strong>{{ workspace.name }}</strong>.</p>
+          <p class="chat-empty-sub">
+            Try: <em>"What's overdue?"</em>, <em>"Summarise the Acme client binder"</em>,
+            or <em>"Who owns the auth migration?"</em>
+          </p>
+        </div>
+      {% endif %}
+
+      {% for m in messages %}
+        <article class="chat-msg chat-msg-{{ m.role }}">
+          <div class="chat-msg-role">
+            {% if m.role == 'user' %}You{% else %}Assistant{% endif %}
+          </div>
+          <div class="chat-msg-body">{{ m.content | render_chat | safe }}</div>
+          {% set cites = citations_by_msg.get(m.id, []) %}
+          {% if m.role == 'assistant' and cites %}
+            <div class="chat-msg-cites">
+              <span class="chat-cite-label">Cards in scope</span>
+              {% for c in cites %}
+                <a class="chat-cite-chip"
+                   href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=c.binder.slug) }}?card={{ c.id }}">
+                  #{{ c.id }} {{ c.title | truncate(40) }}
+                </a>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+
+    <form method="post" action="{{ url_for('ai.send', thread_id=thread.id) }}"
+          class="chat-compose" data-chat-compose>
+      <textarea name="message" placeholder="Ask about your workspace…"
+                rows="2" required autofocus></textarea>
+      <div class="chat-compose-actions">
+        <button type="button" class="btn-cancel-task"
+                data-confirm="Delete this chat?"
+                data-confirm-title="Delete chat?"
+                data-confirm-ok="Delete"
+                formaction="{{ url_for('ai.delete_thread', thread_id=thread.id) }}"
+                formmethod="post"
+                form="chat-delete-form">
+          Delete chat
+        </button>
+        <button type="submit" class="btn-save-task" data-chat-send>Send</button>
+      </div>
+    </form>
+    <form id="chat-delete-form" method="post"
+          action="{{ url_for('ai.delete_thread', thread_id=thread.id) }}"
+          style="display:none"></form>
+  </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+  // 1. Auto-scroll to the latest message on load.
+  (() => {
+    const log = document.getElementById('chat-messages');
+    if (log) log.scrollTop = log.scrollHeight;
+  })();
+
+  // 2. Compose UX: cmd/ctrl+Enter submits; show "Thinking…" while waiting
+  //    for the (synchronous) backend reply.
+  (() => {
+    const form = document.querySelector('[data-chat-compose]');
+    if (!form) return;
+    const ta = form.querySelector('textarea');
+    const send = form.querySelector('[data-chat-send]');
+
+    ta.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        if (form.requestSubmit) form.requestSubmit(); else form.submit();
+      }
+    });
+    form.addEventListener('submit', () => {
+      send.disabled = true;
+      send.textContent = 'Thinking…';
+      ta.disabled = true;
+    });
+  })();
+</script>
+{% endblock %}

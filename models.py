@@ -332,6 +332,30 @@ class Invite(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# AI chat
+# ---------------------------------------------------------------------------
+
+
+class ChatThread(BaseModel):
+    id = AutoField()
+    workspace = ForeignKeyField(Workspace, backref="chat_threads", on_delete="CASCADE")
+    owner = ForeignKeyField(User, backref="chat_threads", on_delete="CASCADE")
+    title = CharField(default="New chat")
+    created_at = DateTimeField(default=datetime.datetime.now)
+    updated_at = DateTimeField(default=datetime.datetime.now)
+    archived_at = DateTimeField(null=True)
+
+
+class ChatMessage(BaseModel):
+    id = AutoField()
+    thread = ForeignKeyField(ChatThread, backref="messages", on_delete="CASCADE")
+    role = CharField()  # user | assistant | system
+    content = TextField()
+    citations_json = TextField(default="[]")  # list of card_ids surfaced as context
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+
+# ---------------------------------------------------------------------------
 # Slug helpers
 # ---------------------------------------------------------------------------
 
@@ -566,6 +590,8 @@ def init_db() -> None:
                 View,
                 Form,
                 Invite,
+                ChatThread,
+                ChatMessage,
             ],
             safe=True,
         )
