@@ -24,12 +24,12 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-from models import Binder, Card, ChatMessage, ChatThread
+from models import Binder, Card, ChatMessage, ChatThread, Status
 from services.search import search as fts_search
 
 
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
-OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3:latest")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "mistral:latest")
 CONTEXT_CARDS = 6        # halved from 12 — every extra card is ~50 prompt tokens
 HISTORY_MESSAGES = 6     # halved from 12 — prior turns balloon prompt eval time
 KEEP_ALIVE = "30m"       # keep the model resident in VRAM between turns
@@ -112,13 +112,74 @@ def _format_card_for_context(card: Card, snippet: str) -> str:
     return "\n".join(lines)
 
 
-def retrieve_context(workspace, query: str, *, limit: int = CONTEXT_CARDS) -> tuple[str, list[int]]:
-    """FTS5-based retrieval. Returns (formatted_block, cited_card_ids).
+def _workspace_overview(workspace) -> str:
+    """A compact map of the workspace: every binder, its statuses, and card
+    counts per status. This goes in the prompt unconditionally so the model
+    can answer structural questions ("what binders exist?", "anything in the
+    Clients board?") even when FTS retrieval finds nothing relevant."""
+    binders = list(
+        Binder.select()
+        .where(
+            (Binder.workspace == workspace)
+            & (Binder.archived_at.is_null(True))
+        )
+        .order_by(Binder.position, Binder.id)
+    )
+    if not binders:
+        return "(this workspace has no binders yet)"
 
-    Falls back to a small batch of recently-updated cards when the query
-    produces no hits, so the model still has something concrete to look at
-    for chit-chat questions like "give me an overview."
+    binder_ids = [b.id for b in binders]
+    statuses = list(
+        Status.select()
+        .where(Status.binder.in_(binder_ids))
+        .order_by(Status.binder, Status.position)
+    )
+    statuses_by_binder: dict[int, list[Status]] = {}
+    for s in statuses:
+        statuses_by_binder.setdefault(s.binder_id, []).append(s)
+
+    # Single grouped count query: rows of (binder_id, status_id, count).
+    from peewee import fn
+
+    counts: dict[tuple[int, int | None], int] = {}
+    rows = (
+        Card.select(Card.binder, Card.status, fn.COUNT(Card.id).alias("n"))
+        .where(
+            (Card.binder.in_(binder_ids))
+            & (Card.archived_at.is_null(True))
+        )
+        .group_by(Card.binder, Card.status)
+    )
+    for r in rows:
+        counts[(r.binder_id, r.status_id)] = r.n
+
+    out: list[str] = []
+    for b in binders:
+        total = sum(n for (bid, _sid), n in counts.items() if bid == b.id)
+        status_bits = []
+        for s in statuses_by_binder.get(b.id, []):
+            n = counts.get((b.id, s.id), 0)
+            status_bits.append(f"{s.name}={n}")
+        line = f"- {b.name} ({total} cards"
+        if status_bits:
+            line += "; " + ", ".join(status_bits)
+        line += ")"
+        out.append(line)
+    return "\n".join(out)
+
+
+def retrieve_context(workspace, query: str, *, limit: int = CONTEXT_CARDS) -> tuple[str, list[int]]:
+    """Build the retrieval block. Two parts:
+
+      1) WORKSPACE MAP — every binder + statuses + counts. Always present so
+         the model knows the workspace's shape.
+      2) RELEVANT CARDS — top FTS5 hits for the user's question (or a recent
+         fallback when there are no hits).
+
+    Returns (formatted_block, cited_card_ids).
     """
+    overview = _workspace_overview(workspace)
+
     hits = fts_search(workspace.id, query, limit=limit)
     cards_by_id: dict[int, Card] = {}
     snippets_by_id: dict[int, str] = {}
@@ -132,7 +193,6 @@ def retrieve_context(workspace, query: str, *, limit: int = CONTEXT_CARDS) -> tu
         snippets_by_id = {h.card_id: h.snippet for h in hits}
         ordered_ids = [h.card_id for h in hits if h.card_id in cards_by_id]
     else:
-        # Fallback: recently-updated cards in the workspace.
         recent = list(
             Card.select()
             .join(Binder)
@@ -147,11 +207,22 @@ def retrieve_context(workspace, query: str, *, limit: int = CONTEXT_CARDS) -> tu
             cards_by_id[c.id] = c
         ordered_ids = [c.id for c in recent]
 
-    if not ordered_ids:
-        return "(no cards in this workspace yet)", []
+    cards_block = (
+        "\n".join(
+            _format_card_for_context(cards_by_id[cid], snippets_by_id.get(cid, ""))
+            for cid in ordered_ids
+        )
+        if ordered_ids
+        else "(no card matched the query)"
+    )
 
-    blocks = [_format_card_for_context(cards_by_id[cid], snippets_by_id.get(cid, "")) for cid in ordered_ids]
-    return "\n".join(blocks), ordered_ids
+    block = (
+        "WORKSPACE MAP (binders + statuses with current card counts):\n"
+        + overview
+        + "\n\nRELEVANT CARDS (top FTS matches for the latest user question):\n"
+        + cards_block
+    )
+    return block, ordered_ids
 
 
 # ---------------------------------------------------------------------------
@@ -160,12 +231,17 @@ def retrieve_context(workspace, query: str, *, limit: int = CONTEXT_CARDS) -> tu
 
 
 SYSTEM_PROMPT = """You are an assistant embedded in a workspace-management app called Binders. \
-The user organises work into Binders (collections), each containing Cards (tasks/records) with statuses, assignees, due dates, and custom fields.
+The user organises work into Binders (boards/collections), each containing Cards (tasks/records) with statuses, assignees, due dates, and custom fields.
 
-When the user asks a question, you'll receive a set of relevant Cards as a CONTEXT block. Ground your answer in that context. \
-Reference cards inline as [#id] (e.g. "[#42] is overdue") so the user can click through. \
-If the context doesn't contain the answer, say so plainly — do not invent card IDs, titles, or facts. \
-Keep replies tight: a short paragraph or a few bullet points unless the user asks for more."""
+Every user turn ships with a CONTEXT block describing the workspace. It has two parts:
+  1. WORKSPACE MAP — the complete list of binders in the workspace, with their statuses and card counts. Treat this as ground truth for what exists.
+  2. RELEVANT CARDS — a few cards retrieved by keyword search for the user's specific question. These are the cards you can quote and cite.
+
+Rules:
+- Never claim a binder doesn't exist if it's listed in the WORKSPACE MAP. If the user asks about a binder you can see by name, acknowledge it.
+- Reference cards inline as [#id] (e.g. "[#42] is overdue") so the user can click through.
+- If a specific answer isn't in the RELEVANT CARDS, say what you can see (counts from the map) and offer to dig further if the user names a card/binder.
+- Keep replies tight: a short paragraph or a few bullet points unless the user asks for more."""
 
 
 def _build_messages(thread: ChatThread, user_text: str, context_block: str) -> list[dict]:
