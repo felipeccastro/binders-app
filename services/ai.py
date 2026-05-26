@@ -29,7 +29,7 @@ from services.search import search as fts_search
 
 
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
-OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2:3b")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3:latest")
 CONTEXT_CARDS = 12
 HISTORY_MESSAGES = 12
 REQUEST_TIMEOUT = 120  # seconds — small local models can be slow on CPU
