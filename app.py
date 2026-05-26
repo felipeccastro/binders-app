@@ -157,4 +157,17 @@ if __name__ == "__main__":
     # Only start apscheduler once (the Flask reloader spawns a child).
     if os.environ.get("WERKZEUG_RUN_MAIN") == "true" or not app.debug:
         start_scheduler()
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    # threaded=True lets the dev server handle concurrent requests. Without it,
+    # a long POST (e.g., a slow LLM call) blocks every other request — including
+    # the redirect target the form-submit-then-reload flow needs to fetch —
+    # which manifested as the chat page being stuck on "Thinking…" forever.
+    # extra_files makes the reloader pick up .env edits so users don't have to
+    # remember to manually restart after rotating their API key.
+    env_path = os.path.join(os.path.dirname(__file__), ".env")
+    app.run(
+        host="0.0.0.0",
+        port=5000,
+        debug=True,
+        threaded=True,
+        extra_files=[env_path] if os.path.exists(env_path) else None,
+    )
