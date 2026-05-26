@@ -23,11 +23,19 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/oat.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   {# Prerender same-origin links the user is likely to visit next. In Chromium
-     this makes navigations instant and eliminates the inter-page flash. #}
+     this makes navigations instant and eliminates the inter-page flash.
+     Exclude `/w/*/chat/*` because chat pages mutate on POST and Chrome would
+     otherwise activate a stale prerendered snapshot after sending a message,
+     so the assistant's reply never appears until the user reloads. #}
   <script type="speculationrules">
     {
       "prerender": [{
-        "where": { "href_matches": "/*" },
+        "where": {
+          "and": [
+            { "href_matches": "/*" },
+            { "not": { "href_matches": "/w/*/chat/*" } }
+          ]
+        },
         "eagerness": "moderate"
       }]
     }

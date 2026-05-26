@@ -156,7 +156,10 @@
     form.addEventListener('submit', () => {
       send.disabled = true;
       send.textContent = 'Thinking…';
-      ta.disabled = true;
+      // Use readonly instead of disabled — a disabled control's value is
+      // omitted from the serialized form data on some browsers if mutated
+      // mid-submission, and we still want the textarea to appear locked.
+      ta.setAttribute('readonly', '');
     });
   })();
 </script>

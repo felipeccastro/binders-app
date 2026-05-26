@@ -10,6 +10,7 @@ from flask import (
     abort,
     flash,
     g,
+    make_response,
     redirect,
     render_template,
     request,
@@ -108,7 +109,7 @@ def thread(thread_id: int) -> Any:
     )
     # Pre-resolve citations so the template can render Card links inline.
     citations_by_msg = {m.id: _resolve_citations(m) for m in messages}
-    return render_template(
+    resp = make_response(render_template(
         "ai/chat.html",
         nav_active="chat",
         threads=_user_threads(),
@@ -116,7 +117,12 @@ def thread(thread_id: int) -> Any:
         messages=messages,
         citations_by_msg=citations_by_msg,
         health=ai_health(),
-    )
+    ))
+    # Chat state mutates on every POST. Prevent the browser from caching or
+    # prerendering a stale snapshot (Chromium speculation rules activate on
+    # post-redirect navigation and would otherwise show the pre-send DOM).
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @bp.route("/new", methods=["POST"])
