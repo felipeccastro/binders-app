@@ -307,7 +307,54 @@ def group_cards(
         except ValueError:
             return [], cards
         fdef = fields_by_id.get(fid)
-        if not fdef or fdef.type not in ("select", "multi_select"):
+        if not fdef:
+            return [], cards
+
+        if fdef.type == "relation":
+            card_ids = [c.id for c in cards]
+            links = (
+                list(
+                    CardLink.select().where(
+                        (CardLink.field == fid) & (CardLink.from_card.in_(card_ids))
+                    )
+                )
+                if card_ids
+                else []
+            )
+            cards_by_id = {c.id: c for c in cards}
+            by_target: dict[int | None, list[Card]] = {}
+            linked: set[int] = set()
+            for link in links:
+                src = cards_by_id.get(link.from_card_id)
+                if src is None:
+                    continue
+                by_target.setdefault(link.to_card_id, []).append(src)
+                linked.add(link.from_card_id)
+            for c in cards:
+                if c.id not in linked:
+                    by_target.setdefault(None, []).append(c)
+            target_ids = [tid for tid in by_target.keys() if tid is not None]
+            targets = (
+                {t.id: t for t in Card.select().where(Card.id.in_(target_ids))}
+                if target_ids
+                else {}
+            )
+            out_rel: list[dict] = []
+            for t in sorted(targets.values(), key=lambda t: (t.position, t.id)):
+                out_rel.append({
+                    "key": t.id,
+                    "label": t.title or "Untitled",
+                    "color": None,
+                    "cards": by_target.get(t.id, []),
+                })
+            if by_target.get(None):
+                out_rel.append({
+                    "key": None, "label": "(none)", "color": None,
+                    "cards": by_target[None],
+                })
+            return out_rel, []
+
+        if fdef.type not in ("select", "multi_select"):
             return [], cards
         cfg_options = []
         try:

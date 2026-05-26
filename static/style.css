@@ -1519,9 +1519,21 @@ dialog::backdrop {
   padding: 0.5rem 1.5rem 0;
   background: var(--surface);
   border-bottom: 1px solid var(--border-soft);
+}
+
+/* The view shell stickies the page-header + view-toolbar together as a single
+   block. Sticking them separately was fragile: the toolbar's `top` had to
+   match the header's measured height, but the header height varies with the
+   safe-area inset and mobile breakpoint, producing a 1–2px gap or overlap. */
+.view-shell-stick {
   position: sticky;
-  top: 53px;
-  z-index: 49;
+  top: 0;
+  z-index: 50;
+  background: var(--surface);
+}
+.view-shell-stick .page-header,
+.view-shell-stick .view-toolbar {
+  position: static;
 }
 .view-tabs {
   display: flex;
@@ -1994,6 +2006,23 @@ dialog::backdrop {
   margin-bottom: 1rem;
 }
 .import-card-tight { padding: 0.875rem 1.25rem; }
+.import-card-wide  { max-width: none; padding: 0; }
+
+.import-page-body { padding-bottom: 3rem; }
+.import-section   { margin-bottom: 1.75rem; }
+.import-section:last-of-type { margin-bottom: 1rem; }
+
+/* Override .card-table tbody tr's cursor:pointer + hover — the import preview
+   rows aren't clickable, and hover highlight implies they are. */
+.import-preview-wrap .card-table tbody tr { cursor: default; }
+.import-preview-wrap .card-table tbody tr:hover { background: transparent; }
+
+.section-meta {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 0.4rem;
+}
 
 .import-form { max-width: 520px; }
 .import-form input[type="file"] {

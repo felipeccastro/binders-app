@@ -256,12 +256,13 @@ def infer_columns(sheet: ParsedSheet, sample: int = 50) -> list[ColumnInference]
 # ---------------------------------------------------------------------------
 
 
-# Built-in slots: title, status, assignee, due_date. Anything else maps to a
-# new or existing custom field.
-BUILTIN_SLOTS = ("title", "status", "assignee", "due_date")
+# Built-in slots: title, description, status, assignee, due_date. Anything
+# else maps to a new or existing custom field.
+BUILTIN_SLOTS = ("title", "description", "status", "assignee", "due_date")
 
 _BUILTIN_HEADERS = {
     "title":       {"title", "name", "task", "subject", "card"},
+    "description": {"description", "notes", "details", "body", "summary"},
     "status":      {"status", "state", "stage"},
     "assignee":    {"assignee", "owner", "responsible", "assigned to"},
     "due_date":    {"due", "due date", "deadline", "due_date"},
@@ -489,6 +490,7 @@ def commit(
 
         # Resolve title column.
         title_col: int | None = None
+        description_col: int | None = None
         status_col: int | None = None
         assignee_col: int | None = None
         due_col: int | None = None
@@ -508,6 +510,8 @@ def commit(
             col = plan.columns[idx]
             if slot == "title":
                 title_col = idx
+            elif slot == "description":
+                description_col = idx
             elif slot == "status":
                 status_col = idx
             elif slot == "assignee":
@@ -625,9 +629,14 @@ def commit(
                 if not isinstance(due_date, datetime.date):
                     due_date = None
 
+            description_md = ""
+            if description_col is not None and description_col < len(row):
+                description_md = (row[description_col] or "").strip()
+
             card = Card.create(
                 binder=binder,
                 title=title,
+                description_md=description_md,
                 status=status,
                 assignee=assignee,
                 due_date=due_date,

@@ -58,7 +58,7 @@
           <option value="none"    {% if gb == 'none' %}selected{% endif %}>None</option>
           <option value="status"  {% if gb == 'status' %}selected{% endif %}>Status</option>
           <option value="assignee"{% if gb == 'assignee' %}selected{% endif %}>Assignee</option>
-          {% for f in fields if f.type in ('select', 'multi_select') %}
+          {% for f in fields if f.type in ('select', 'multi_select', 'relation') %}
             <option value="field:{{ f.id }}"
                     {% if gb == 'field:' ~ f.id %}selected{% endif %}>{{ f.name }}</option>
           {% endfor %}

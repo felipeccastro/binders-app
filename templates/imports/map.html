@@ -10,64 +10,74 @@
   </div>
 </header>
 
-<div class="page-body">
+<div class="page-body import-page-body">
   <form method="post" action="{{ url_for('imports.preview', slug=workspace.slug, token=token) }}">
-    {% if not target_binder %}
-      <div class="import-card import-card-tight">
-        <label class="field">
-          <span>New binder name</span>
-          <input type="text" name="new_binder_name" value="{{ new_binder_name or sheet_name }}" required>
-        </label>
-      </div>
-    {% else %}
-      <div class="import-card import-card-tight">
-        <p class="section-sub">
-          Importing into existing binder: <strong>{{ target_binder.name }}</strong>
-        </p>
-      </div>
-    {% endif %}
+    <section class="import-section">
+      <h2 class="section-title">Target binder</h2>
+      {% if not target_binder %}
+        <div class="import-card import-card-tight">
+          <label class="field">
+            <span>New binder name</span>
+            <input type="text" name="new_binder_name" value="{{ new_binder_name or sheet_name }}" required>
+          </label>
+        </div>
+      {% else %}
+        <div class="import-card import-card-tight">
+          <p class="section-sub" style="margin:0">
+            Importing into existing binder: <strong>{{ target_binder.name }}</strong>
+          </p>
+        </div>
+      {% endif %}
+    </section>
 
-    <div class="map-grid">
-      {% for col in columns %}
-        {% set slot = mapping.get(loop.index0, 'new') %}
-        <div class="map-col">
-          <div class="map-col-head">
-            <span class="map-col-header">{{ col.header or '(unnamed)' }}</span>
-            <select name="type_{{ loop.index0 }}" class="map-type">
-              {% for t in ['text','textarea','number','date','select','multi_select','checkbox'] %}
-                <option value="{{ t }}" {% if col.type == t %}selected{% endif %}>{{ t }}</option>
+    <section class="import-section">
+      <h2 class="section-title">Map columns</h2>
+      <p class="section-sub">
+        Each spreadsheet column maps to a built-in slot, an existing custom field, or a new one.
+      </p>
+      <div class="map-grid">
+        {% for col in columns %}
+          {% set slot = mapping.get(loop.index0, 'new') %}
+          <div class="map-col">
+            <div class="map-col-head">
+              <span class="map-col-header">{{ col.header or '(unnamed)' }}</span>
+              <select name="type_{{ loop.index0 }}" class="map-type">
+                {% for t in ['text','textarea','number','date','select','multi_select','checkbox'] %}
+                  <option value="{{ t }}" {% if col.type == t %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <select name="map_{{ loop.index0 }}" class="map-target">
+              <option value="skip"        {% if slot == 'skip' %}selected{% endif %}>— Skip —</option>
+              <option value="title"       {% if slot == 'title' %}selected{% endif %}>Title</option>
+              <option value="description" {% if slot == 'description' %}selected{% endif %}>Description</option>
+              <option value="status"      {% if slot == 'status' %}selected{% endif %}>Status</option>
+              <option value="assignee"    {% if slot == 'assignee' %}selected{% endif %}>Assignee</option>
+              <option value="due_date"    {% if slot == 'due_date' %}selected{% endif %}>Due date</option>
+              <option value="new"         {% if slot == 'new' %}selected{% endif %}>+ New field</option>
+              {% for f in existing_fields %}
+                <option value="field:{{ f.id }}"
+                        {% if slot == 'field:' ~ f.id %}selected{% endif %}>
+                  Field: {{ f.name }} ({{ f.type }})
+                </option>
               {% endfor %}
             </select>
+            {% if col.options %}
+              <div class="map-col-options">
+                {% for o in col.options[:6] %}
+                  <span class="select-chip"><span class="dot dot-gray"></span> {{ o }}</span>
+                {% endfor %}
+                {% if col.options | length > 6 %}<span class="muted">+{{ col.options|length - 6 }} more</span>{% endif %}
+              </div>
+            {% endif %}
           </div>
-          <select name="map_{{ loop.index0 }}" class="map-target">
-            <option value="skip"     {% if slot == 'skip' %}selected{% endif %}>— Skip —</option>
-            <option value="title"    {% if slot == 'title' %}selected{% endif %}>Title</option>
-            <option value="status"   {% if slot == 'status' %}selected{% endif %}>Status</option>
-            <option value="assignee" {% if slot == 'assignee' %}selected{% endif %}>Assignee</option>
-            <option value="due_date" {% if slot == 'due_date' %}selected{% endif %}>Due date</option>
-            <option value="new"      {% if slot == 'new' %}selected{% endif %}>+ New field</option>
-            {% for f in existing_fields %}
-              <option value="field:{{ f.id }}"
-                      {% if slot == 'field:' ~ f.id %}selected{% endif %}>
-                Field: {{ f.name }} ({{ f.type }})
-              </option>
-            {% endfor %}
-          </select>
-          {% if col.options %}
-            <div class="map-col-options">
-              {% for o in col.options[:6] %}
-                <span class="select-chip"><span class="dot dot-gray"></span> {{ o }}</span>
-              {% endfor %}
-              {% if col.options | length > 6 %}<span class="muted">+{{ col.options|length - 6 }} more</span>{% endif %}
-            </div>
-          {% endif %}
-        </div>
-      {% endfor %}
-    </div>
+        {% endfor %}
+      </div>
+    </section>
 
-    <div class="import-card import-card-tight">
-      <h2 class="section-title" style="margin-top:0">Preview (first 20 rows)</h2>
-      <div class="table-wrap">
+    <section class="import-section">
+      <h2 class="section-title">Preview <span class="section-meta">first 20 rows</span></h2>
+      <div class="table-wrap import-preview-wrap">
         <table class="card-table">
           <thead>
             <tr>
@@ -83,7 +93,7 @@
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
 
     <div class="import-actions">
       <a href="{{ url_for('imports.start', slug=workspace.slug) }}" class="btn-cancel-task">Start over</a>

@@ -12,19 +12,30 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Binders">
   <meta name="theme-color" content="#0a0a0b">
-  <link rel="stylesheet" href="https://unpkg.com/@knadh/oat/oat.min.css">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  {% block head %}{% endblock %}
-  {# Pin the dark canvas before any CSS/JS evaluates so navigating between
-     pages never flashes the default white background. #}
+  {# Pin the dark canvas before any stylesheet loads so the browser never
+     paints its default white canvas between page navigations. This must come
+     before any external <link rel="stylesheet">, which are render-blocking. #}
   <style>
     :root { color-scheme: dark; }
     html, body { background: #0a0a0b; }
     @view-transition { navigation: auto; }
   </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/oat.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {# Prerender same-origin links the user is likely to visit next. In Chromium
+     this makes navigations instant and eliminates the inter-page flash. #}
+  <script type="speculationrules">
+    {
+      "prerender": [{
+        "where": { "href_matches": "/*" },
+        "eagerness": "moderate"
+      }]
+    }
+  </script>
+  {% block head %}{% endblock %}
 </head>
 <body>
   {% block body %}{% endblock %}
-  <script src="https://unpkg.com/@knadh/oat/oat.min.js" defer></script>
+  <script src="{{ url_for('static', filename='vendor/oat.min.js') }}" defer></script>
 </body>
 </html>
