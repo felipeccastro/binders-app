@@ -1,17 +1,15 @@
-"""LLM chat backed by a local Ollama instance.
+"""LLM chat with pluggable backend.
 
-Why Ollama: zero-cost, runs locally, simple HTTP API. Configurable via two
-env vars:
-  OLLAMA_HOST   default http://localhost:11434
-  OLLAMA_MODEL  default llama3.2:3b
+Two backends:
+  - OpenAI cloud (default when OPENAI_API_KEY is set). Fast, no local
+    resources, costs per-token. Configurable via OPENAI_MODEL (default
+    gpt-4o-mini) and OPENAI_BASE_URL.
+  - Local Ollama (fallback). Free, runs on the user's machine.
+    Configurable via OLLAMA_HOST / OLLAMA_MODEL.
 
 RAG: every user turn is run through the existing SQLite FTS5 index
-(services/search.py) to pull a small set of relevant cards from the active
-workspace. Those cards are formatted into a compact context block and sent
-as a system message so the model can ground its answer in real workspace
-data. Models hallucinate confidently when given no context; grounding with
-FTS hits dramatically reduces fabrication for "what's the status of X" style
-questions, even on a 3B-parameter model.
+(services/search.py) and prefixed with a WORKSPACE MAP of all binders.
+Grounding in real workspace data dramatically reduces fabrication.
 """
 
 from __future__ import annotations
@@ -28,16 +26,33 @@ from models import Binder, Card, ChatMessage, ChatThread, Status
 from services.search import search as fts_search
 
 
+CONTEXT_CARDS = 6        # FTS hits per turn
+HISTORY_MESSAGES = 6     # rolling window of past messages
+KEEP_ALIVE = "30m"       # Ollama: keep model resident between turns
+REQUEST_TIMEOUT = 180
+
+
+def _openai_key() -> str | None:
+    """Re-read on each call so a freshly-edited .env is picked up via auto-reload."""
+    return os.environ.get("OPENAI_API_KEY") or None
+
+
+def backend() -> str:
+    return "openai" if _openai_key() else "ollama"
+
+
+OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "mistral:latest")
-CONTEXT_CARDS = 6        # halved from 12 — every extra card is ~50 prompt tokens
-HISTORY_MESSAGES = 6     # halved from 12 — prior turns balloon prompt eval time
-KEEP_ALIVE = "30m"       # keep the model resident in VRAM between turns
-REQUEST_TIMEOUT = 180    # first request loads the model; subsequent are quick
 
 
-class OllamaError(RuntimeError):
-    pass
+class LLMError(RuntimeError):
+    """Raised when either backend fails. The route surfaces the message."""
+
+# Back-compat alias — older callers/tests imported OllamaError.
+OllamaError = LLMError
 
 
 # ---------------------------------------------------------------------------
@@ -45,15 +60,14 @@ class OllamaError(RuntimeError):
 # ---------------------------------------------------------------------------
 
 
-def health() -> dict[str, Any]:
-    """Probe the Ollama daemon. Used to show a friendly setup screen when
-    the daemon isn't running or the configured model isn't pulled."""
+def _ollama_health() -> dict[str, Any]:
     try:
         req = urllib.request.Request(OLLAMA_HOST + "/api/tags")
         with urllib.request.urlopen(req, timeout=2) as r:
             payload = json.loads(r.read())
     except (urllib.error.URLError, OSError, json.JSONDecodeError) as e:
         return {
+            "backend": "ollama",
             "ok": False,
             "model_available": False,
             "models": [],
@@ -62,10 +76,10 @@ def health() -> dict[str, Any]:
             "error": str(e),
         }
     models = [m.get("name", "") for m in payload.get("models", [])]
-    # Match exact tag (llama3.2:3b) or family (llama3.2:anything).
     family = OLLAMA_MODEL.split(":", 1)[0] + ":"
     model_available = OLLAMA_MODEL in models or any(m.startswith(family) for m in models)
     return {
+        "backend": "ollama",
         "ok": True,
         "model_available": model_available,
         "models": models,
@@ -73,6 +87,23 @@ def health() -> dict[str, Any]:
         "host": OLLAMA_HOST,
         "error": None,
     }
+
+
+def health() -> dict[str, Any]:
+    """For the chat page setup panel. We don't ping OpenAI here (rate limits
+    + cost); presence of the key is enough — actual auth errors surface on
+    the first send."""
+    if _openai_key():
+        return {
+            "backend": "openai",
+            "ok": True,
+            "model_available": True,
+            "models": [],
+            "model": OPENAI_MODEL,
+            "host": OPENAI_BASE_URL,
+            "error": None,
+        }
+    return _ollama_health()
 
 
 # ---------------------------------------------------------------------------
@@ -269,48 +300,77 @@ def _build_messages(thread: ChatThread, user_text: str, context_block: str) -> l
     return messages
 
 
-def _call_ollama(messages: list[dict]) -> str:
-    payload = json.dumps({
-        "model": OLLAMA_MODEL,
-        "messages": messages,
-        "stream": False,
-        "keep_alive": KEEP_ALIVE,
-        # num_predict caps output tokens — chat replies should be short, and
-        # uncapped generation is the biggest contributor to per-turn latency.
-        "options": {"temperature": 0.3, "num_predict": 400},
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        OLLAMA_HOST + "/api/chat",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+def _http_json(
+    url: str, *, payload: dict, headers: dict[str, str] | None = None
+) -> dict:
+    body = json.dumps(payload).encode("utf-8")
+    hdrs = {"Content-Type": "application/json"}
+    if headers:
+        hdrs.update(headers)
+    req = urllib.request.Request(url, data=body, headers=hdrs, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as r:
-            data = json.loads(r.read())
+            return json.loads(r.read())
     except urllib.error.HTTPError as e:
-        body = ""
+        err_body = ""
         try:
-            body = e.read().decode("utf-8", errors="replace")
+            err_body = e.read().decode("utf-8", errors="replace")
         except Exception:
             pass
-        raise OllamaError(f"Ollama HTTP {e.code}: {body[:300] or e.reason}")
+        raise LLMError(f"HTTP {e.code}: {err_body[:400] or e.reason}")
     except urllib.error.URLError as e:
-        raise OllamaError(
-            f"Couldn't reach Ollama at {OLLAMA_HOST}. Is the daemon running? ({e.reason})"
-        )
+        raise LLMError(f"Network error reaching {url}: {e.reason}")
     except (OSError, json.JSONDecodeError) as e:
-        raise OllamaError(f"Ollama error: {e}")
+        raise LLMError(f"LLM error: {e}")
 
+
+def _call_ollama(messages: list[dict]) -> str:
+    data = _http_json(
+        OLLAMA_HOST + "/api/chat",
+        payload={
+            "model": OLLAMA_MODEL,
+            "messages": messages,
+            "stream": False,
+            "keep_alive": KEEP_ALIVE,
+            "options": {"temperature": 0.3, "num_predict": 400},
+        },
+    )
     msg = (data.get("message") or {}).get("content", "").strip()
     if not msg:
-        raise OllamaError("Ollama returned an empty response.")
+        raise LLMError("Ollama returned an empty response.")
     return msg
 
 
+def _call_openai(messages: list[dict]) -> str:
+    key = _openai_key()
+    if not key:
+        raise LLMError("OPENAI_API_KEY is not set.")
+    data = _http_json(
+        OPENAI_BASE_URL + "/chat/completions",
+        payload={
+            "model": OPENAI_MODEL,
+            "messages": messages,
+            "temperature": 0.3,
+            "max_tokens": 600,
+        },
+        headers={"Authorization": f"Bearer {key}"},
+    )
+    choices = data.get("choices") or []
+    if not choices:
+        raise LLMError(f"OpenAI returned no choices: {data}")
+    msg = (choices[0].get("message") or {}).get("content", "").strip()
+    if not msg:
+        raise LLMError("OpenAI returned an empty response.")
+    return msg
+
+
+def _call_llm(messages: list[dict]) -> str:
+    return _call_openai(messages) if _openai_key() else _call_ollama(messages)
+
+
 def send_message(thread: ChatThread, user_text: str) -> tuple[ChatMessage, ChatMessage]:
-    """Persist a user turn, run RAG retrieval, call Ollama, persist the
-    assistant turn. Returns (user_msg, assistant_msg)."""
+    """Persist a user turn, run RAG retrieval, call the active LLM backend,
+    persist the assistant turn. Returns (user_msg, assistant_msg)."""
     user_text = user_text.strip()
     if not user_text:
         raise ValueError("empty message")
@@ -321,8 +381,8 @@ def send_message(thread: ChatThread, user_text: str) -> tuple[ChatMessage, ChatM
     messages = _build_messages(thread, user_text, context_block)
 
     try:
-        assistant_text = _call_ollama(messages)
-    except OllamaError:
+        assistant_text = _call_llm(messages)
+    except LLMError:
         # Don't leave the user's message dangling without a reply — but the
         # caller will surface the error to the UI. Drop the user msg so the
         # thread stays clean for a retry.

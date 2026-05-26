@@ -7,14 +7,12 @@
     <h1 class="page-title">AI chat</h1>
     {% if health.ok %}
       <span class="page-header-meta" title="{{ health.host }}">
-        {% if health.model_available %}
-          {{ health.model }}
-        {% else %}
-          model missing
-        {% endif %}
+        {{ health.backend }} · {{ health.model }}{% if not health.model_available %} (missing){% endif %}
       </span>
     {% else %}
-      <span class="page-header-meta page-header-meta-err">Ollama offline</span>
+      <span class="page-header-meta page-header-meta-err">
+        {{ health.backend }} offline
+      </span>
     {% endif %}
   </div>
   <form method="post" action="{{ url_for('ai.new_thread') }}" style="display:contents">
@@ -47,28 +45,29 @@
       <div class="alert {{ category }}">{{ message }}</div>
     {% endfor %}
 
-    {% if not health.ok %}
+    {% if health.backend == 'ollama' and not health.ok %}
       <div class="chat-setup">
         <h2>Ollama isn't running</h2>
-        <p>This chat runs entirely on your machine via Ollama. To enable it:</p>
+        <p>The chat is currently configured to use a local Ollama daemon. To enable it:</p>
         <ol>
-          <li>Start the daemon: <code>ollama serve</code> (or just open the Ollama app).</li>
+          <li>Start the daemon: <code>ollama serve</code> (or open the Ollama app).</li>
           <li>Pull a model: <code>ollama pull {{ health.model }}</code>.</li>
           <li>Refresh this page.</li>
         </ol>
         <p class="chat-setup-meta">
-          Configured host: <code>{{ health.host }}</code>.
-          Override with <code>OLLAMA_HOST</code> / <code>OLLAMA_MODEL</code> env vars.
+          Or switch to OpenAI: add <code>OPENAI_API_KEY=sk-...</code> to your
+          <code>.env</code> file and restart the app. Configured Ollama host:
+          <code>{{ health.host }}</code>.
         </p>
       </div>
-    {% elif not health.model_available %}
+    {% elif health.backend == 'ollama' and not health.model_available %}
       <div class="chat-setup">
         <h2>Model <code>{{ health.model }}</code> not pulled</h2>
-        <p>Run <code>ollama pull {{ health.model }}</code> in a terminal, then refresh.</p>
+        <p>Run <code>ollama pull {{ health.model }}</code>, then refresh.</p>
         {% if health.models %}
           <p class="chat-setup-meta">
             Available locally: {{ health.models | join(', ') }}.
-            You can also set <code>OLLAMA_MODEL</code> to one of those.
+            Set <code>OLLAMA_MODEL</code> to one of those in <code>.env</code>.
           </p>
         {% endif %}
       </div>

@@ -19,7 +19,7 @@ from flask import (
 from peewee import DoesNotExist
 
 from models import Card, ChatMessage, ChatThread
-from services.ai import OllamaError, health as ai_health, send_message
+from services.ai import LLMError, health as ai_health, send_message
 from services.auth import current_user, load_workspace
 
 
@@ -146,7 +146,7 @@ def send(thread_id: int) -> Any:
         return redirect(url_for("ai.thread", thread_id=th.id))
     try:
         send_message(th, text)
-    except OllamaError as e:
+    except LLMError as e:
         flash(str(e), "error")
     except ValueError:
         pass

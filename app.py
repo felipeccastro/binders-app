@@ -56,7 +56,27 @@ def _render_chat(raw: str | None) -> str:
     return out
 
 
+def _load_dotenv() -> None:
+    """Read .env into os.environ. Dependency-free; existing shell vars win."""
+    path = os.path.join(os.path.dirname(__file__), ".env")
+    if not os.path.exists(path):
+        return
+    with open(path) as f:
+        for raw in f:
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, value = line.partition("=")
+            key = key.strip()
+            value = value.strip()
+            # Strip a single matched pair of surrounding quotes.
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                value = value[1:-1]
+            os.environ.setdefault(key, value)
+
+
 def create_app() -> Flask:
+    _load_dotenv()
     app = Flask(__name__)
     app.secret_key = os.environ.get(
         "SECRET_KEY", "binders-dev-secret-change-in-production"
