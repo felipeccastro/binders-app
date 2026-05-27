@@ -384,7 +384,8 @@ TOOLS_SCHEMA: list[dict] = [
                 "when the user asks about contents of a specific binder by "
                 "name (e.g. 'show me the Support tickets' or 'what's in "
                 "Clients?'). Returns up to 40 cards with id, title, status, "
-                "assignee, and due date."
+                "assignee, due date, created_at, and updated_at — so you can "
+                "answer 'oldest/newest', 'recently updated', or 'open the longest'."
             ),
             "parameters": {
                 "type": "object",
@@ -475,6 +476,8 @@ def _summarize_card(c: Card) -> dict:
         "status": c.status.name if c.status_id else None,
         "assignee": c.assignee.name if c.assignee_id else None,
         "due_date": c.due_date.isoformat() if c.due_date else None,
+        "created_at": c.created_at.isoformat() if c.created_at else None,
+        "updated_at": c.updated_at.isoformat() if c.updated_at else None,
     }
 
 
@@ -575,6 +578,8 @@ def _tool_get_card(workspace, *, card_id: int) -> dict:
         "status": card.status.name if card.status_id else None,
         "assignee": card.assignee.name if card.assignee_id else None,
         "due_date": card.due_date.isoformat() if card.due_date else None,
+        "created_at": card.created_at.isoformat() if card.created_at else None,
+        "updated_at": card.updated_at.isoformat() if card.updated_at else None,
         "description": _clean_description(card.description_md),
         "fields": fields,
         "linked_out": [_link_row(linked_card_map[i]) for i in out_ids if i in linked_card_map],
