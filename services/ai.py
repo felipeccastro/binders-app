@@ -729,11 +729,14 @@ def send_message(thread: ChatThread, user_text: str) -> tuple[ChatMessage, ChatM
         user_msg.delete_instance()
         raise
 
-    # Citations = FTS-retrieved + tool-touched cards, de-duplicated and
-    # capped so the UI's chip row stays readable.
+    # Citations: only cards the assistant actually engaged with — tools it
+    # called and ids it referenced in the reply via [#id]. The FTS hits
+    # from initial retrieval are context, not citations; including them
+    # made every turn show the same chips regardless of the answer.
+    mentioned_ids = {int(m) for m in re.findall(r"\[#(\d+)\]", assistant_text)}
     seen: set[int] = set()
     combined: list[int] = []
-    for cid in list(cited_ids) + list(tool_touched):
+    for cid in list(tool_touched) + sorted(mentioned_ids):
         if cid in seen:
             continue
         seen.add(cid)
