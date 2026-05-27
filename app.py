@@ -38,22 +38,31 @@ def _fromjson(raw: str | None) -> Any:
 
 
 def _render_chat(raw: str | None) -> str:
-    """Minimal renderer for assistant/user message bodies.
+    """Render assistant/user chat bodies as HTML.
 
-    Escape HTML, convert newlines to <br>, mark [#123] card references with
-    a span so they pop visually. We deliberately avoid full markdown — a
-    small local model produces inconsistent markdown and the surface area
-    for XSS in raw HTML isn't worth it.
+    The flow is escape-first, then markdown: the markdown library treats
+    its input as text by default, so any raw HTML the model emits (or a
+    user pastes) is already neutralised before parsing. After rendering,
+    we tag [#123] card refs with a span so they pop visually and the JS
+    side can wire them to deep-links.
     """
-    import html
+    import html as _html
     import re
+
+    import markdown as _md
 
     if not raw:
         return ""
-    out = html.escape(raw)
-    out = re.sub(r"\[#(\d+)\]", r'<span class="chat-cite-inline">#\1</span>', out)
-    out = out.replace("\n", "<br>")
-    return out
+    escaped = _html.escape(raw)
+    rendered = _md.markdown(
+        escaped,
+        extensions=["extra", "sane_lists", "nl2br"],
+        output_format="html",
+    )
+    rendered = re.sub(
+        r"\[#(\d+)\]", r'<span class="chat-cite-inline">#\1</span>', rendered
+    )
+    return rendered
 
 
 def _load_dotenv() -> None:

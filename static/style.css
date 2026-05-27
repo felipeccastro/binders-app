@@ -3070,6 +3070,87 @@ dialog::backdrop {
   color: #fff;
 }
 
+/* Markdown rendered inside a chat bubble. The bubble has its own
+   padding, so tighten internal block margins to keep replies compact. */
+.chat-msg-body > :first-child { margin-top: 0; }
+.chat-msg-body > :last-child  { margin-bottom: 0; }
+.chat-msg-body p { margin: 0.5em 0; }
+.chat-msg-body h1,
+.chat-msg-body h2,
+.chat-msg-body h3,
+.chat-msg-body h4 {
+  margin: 0.75em 0 0.35em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.chat-msg-body h1 { font-size: 1.125rem; }
+.chat-msg-body h2 { font-size: 1.0625rem; }
+.chat-msg-body h3 { font-size: 1rem; }
+.chat-msg-body h4 { font-size: 0.9375rem; }
+.chat-msg-body ul,
+.chat-msg-body ol { margin: 0.4em 0; padding-left: 1.5rem; }
+.chat-msg-body li { margin: 0.15em 0; }
+.chat-msg-body li > p { margin: 0.2em 0; }
+.chat-msg-body a { color: var(--indigo); text-decoration: underline; }
+.chat-msg-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875em;
+  background: var(--elevated);
+  border: 1px solid var(--border-soft);
+  border-radius: 4px;
+  padding: 0.05em 0.35em;
+}
+.chat-msg-body pre {
+  margin: 0.5em 0;
+  padding: 0.6rem 0.8rem;
+  background: var(--page-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  overflow-x: auto;
+}
+.chat-msg-body pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 0.8125rem;
+}
+.chat-msg-body blockquote {
+  margin: 0.5em 0;
+  padding: 0.1em 0.85em;
+  border-left: 3px solid var(--border);
+  color: var(--muted-hi);
+}
+.chat-msg-body hr {
+  border: 0;
+  border-top: 1px solid var(--border-soft);
+  margin: 0.75em 0;
+}
+.chat-msg-body table {
+  border-collapse: collapse;
+  margin: 0.5em 0;
+  font-size: 0.875em;
+}
+.chat-msg-body th,
+.chat-msg-body td {
+  border: 1px solid var(--border-soft);
+  padding: 0.35em 0.6em;
+  text-align: left;
+}
+.chat-msg-body th { background: var(--elevated); font-weight: 500; }
+
+/* On the user's indigo bubble, override muted-by-default colours so
+   inline code / links / quotes stay readable. */
+.chat-msg-user .chat-msg-body code {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.chat-msg-user .chat-msg-body a { color: #fff; }
+.chat-msg-user .chat-msg-body blockquote {
+  border-left-color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.85);
+}
+
 .chat-cite-inline {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.8125rem;
