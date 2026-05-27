@@ -1,7 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" style="background:#0a0a0b">
 <head>
   <meta charset="UTF-8">
+  {# Inline color-scheme + html background are the earliest possible signal
+     to the browser that this page paints on a dark canvas. Without them the
+     non-prerendered chat page would briefly show the default white canvas
+     when paint-holding expires before our stylesheet applies. #}
+  <meta name="color-scheme" content="dark">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Binders{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
