@@ -150,12 +150,56 @@
     const ta = form.querySelector('textarea');
     const send = form.querySelector('[data-chat-send]');
 
+    const log = document.getElementById('chat-messages');
+
+    // Optimistically render a message bubble so the chat updates the
+    // instant the user clicks Send, without waiting for the round trip.
+    // Returns the article element so we can remove it on failure.
+    const appendBubble = (role, contentHTML) => {
+      const art = document.createElement('article');
+      art.className = 'chat-msg chat-msg-' + role + ' chat-msg-pending';
+      const roleEl = document.createElement('div');
+      roleEl.className = 'chat-msg-role';
+      roleEl.textContent = role === 'user' ? 'You' : 'Assistant';
+      const body = document.createElement('div');
+      body.className = 'chat-msg-body';
+      body.innerHTML = contentHTML;
+      art.appendChild(roleEl);
+      art.appendChild(body);
+      log.appendChild(art);
+      log.scrollTop = log.scrollHeight;
+      return art;
+    };
+
+    // Plain-text → safe HTML with paragraph + linebreaks. We don't pull
+    // markdown into JS for the optimistic preview; the server's render
+    // applies on reload anyway.
+    const escapeText = s => s
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/\n/g, '<br>');
+
     const submit = async () => {
       const msg = ta.value.trim();
       if (!msg || send.disabled) return;
       send.disabled = true;
-      send.textContent = 'Thinking…';
+      send.textContent = 'Sending…';
       ta.setAttribute('readonly', '');
+
+      // Hide the empty-state hint if this is the first message.
+      const empty = log.querySelector('.chat-empty');
+      if (empty) empty.remove();
+
+      // Save what the user typed so we can restore it if the send fails,
+      // then clear the box immediately for snappy feedback.
+      const original = ta.value;
+      ta.value = '';
+
+      const userBubble = appendBubble('user', escapeText(msg));
+      const loadingBubble = appendBubble(
+        'assistant',
+        '<span class="chat-loading-dots" aria-label="Assistant is typing">'
+        + '<span></span><span></span><span></span></span>'
+      );
 
       try {
         const fd = new FormData();
@@ -174,9 +218,13 @@
         });
         window.location.reload();
       } catch (err) {
+        // Roll back the optimistic state so the user can retry.
+        userBubble.remove();
+        loadingBubble.remove();
+        ta.value = original;
+        ta.removeAttribute('readonly');
         send.disabled = false;
         send.textContent = 'Send';
-        ta.removeAttribute('readonly');
         alert('Send failed: ' + (err && err.message || err));
       }
     };
