@@ -51,12 +51,6 @@
           "type": "text"
         },
         {
-          "name": "Class",
-          "key": "class",
-          "type": "relation",
-          "related_binder_slug": "classes"
-        },
-        {
           "name": "Enrollment date",
           "key": "enrollment_date",
           "type": "date"
@@ -65,6 +59,21 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        },
+        {
+          "name": "Invoices",
+          "key": "invoices",
+          "type": "relation",
+          "related_binder_slug": "billing"
+        },
+        {
+          "name": "Tuition total",
+          "key": "tuition_total",
+          "type": "rollup",
+          "via_relation_key": "invoices",
+          "target_field_key": "amount",
+          "aggregation": "sum",
+          "result_type": "number"
         }
       ]
     },
@@ -179,6 +188,19 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        },
+        {
+          "name": "Students",
+          "key": "students",
+          "type": "relation",
+          "related_binder_slug": "students"
+        },
+        {
+          "name": "Student count",
+          "key": "student_count",
+          "type": "rollup",
+          "via_relation_key": "students",
+          "aggregation": "count"
         }
       ]
     },
@@ -204,12 +226,6 @@
         }
       ],
       "fields": [
-        {
-          "name": "Student",
-          "key": "student",
-          "type": "relation",
-          "related_binder_slug": "students"
-        },
         {
           "name": "Amount",
           "key": "amount",
@@ -266,6 +282,13 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        },
+        {
+          "name": "Days to due",
+          "key": "days_to_due",
+          "type": "formula",
+          "expr": "DAYS({due_date}, TODAY())",
+          "result_type": "number"
         }
       ]
     }

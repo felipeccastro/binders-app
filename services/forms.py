@@ -144,6 +144,8 @@ def submit_form(
                 raw = request_form.get(key) is not None
             elif fdef.type == "relation":
                 continue  # relations aren't form-fillable on the public form
+            elif fdef.type in ("formula", "rollup"):
+                continue  # formulas + rollups are computed, not user-supplied
             else:
                 raw = request_form.get(key, "")
             ok, cols, err = coerce_value(fdef, raw)

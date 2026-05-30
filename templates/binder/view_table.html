@@ -68,7 +68,7 @@
           </td>
           {% for f in visible_fields %}
             {% set fv = values_by_card.get(card.id, {}).get(f.id) %}
-            <td>{{ field_cell(f, fv) }}</td>
+            <td>{{ field_cell(f, fv, card) }}</td>
           {% endfor %}
           <td><span class="muted">{{ card.updated_at.strftime('%b %d') }}</span></td>
         </tr>
@@ -78,8 +78,26 @@
 </div>
 {% endblock %}
 
-{% macro field_cell(f, fv) %}
-  {%- if fv is none -%}
+{% macro field_cell(f, fv, card) %}
+  {%- if f.type == 'formula' -%}
+    {%- set computed = formula_values_by_card.get(card.id, {}).get(f.id, '') -%}
+    {%- if computed in ('#REF', '#CYCLE', '#DIV/0', '#TYPE', '#ERR') -%}
+      <span class="formula-err" title="Formula error">{{ computed }}</span>
+    {%- elif computed -%}
+      <span class="formula-cell">{{ computed }}</span>
+    {%- else -%}
+      <span class="muted">—</span>
+    {%- endif -%}
+  {%- elif f.type == 'rollup' -%}
+    {%- set computed = rollup_values_by_card.get(card.id, {}).get(f.id, '') -%}
+    {%- if computed in ('#REF', '#TYPE', '#ERR') -%}
+      <span class="formula-err" title="Rollup error">{{ computed }}</span>
+    {%- elif computed -%}
+      <span class="formula-cell">{{ computed }}</span>
+    {%- else -%}
+      <span class="muted">—</span>
+    {%- endif -%}
+  {%- elif fv is none -%}
     <span class="muted">—</span>
   {%- elif f.type in ('text', 'textarea') -%}
     {{ fv.value_text or '' }}

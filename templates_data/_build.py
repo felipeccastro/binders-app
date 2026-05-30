@@ -178,6 +178,10 @@ def build_workspace(slug: str, name: str, description: str, binders_spec: list[d
             f = field_from_key(key, binder_slugs)
             if f:
                 fields.append(f)
+        # `extra` lets a binder declare full field-spec dicts directly —
+        # used for formulas, rollups, and parent-side relations.
+        for extra in spec.get("extra") or []:
+            fields.append(extra)
         binders.append({
             "name": spec["name"],
             "slug": spec["slug"],
@@ -206,23 +210,43 @@ SAAS = build_workspace(
         ], "fields": [
             "company", "contact_name", "email", "phone", "plan", "mrr",
             "renewal_date", "owner", "notes",
+        ], "extra": [
+            {"name": "Invoices", "key": "invoices", "type": "relation",
+             "related_binder_slug": "finance"},
+            {"name": "Annual value", "key": "annual_value", "type": "formula",
+             "expr": "{mrr} * 12", "result_type": "number"},
+            {"name": "Days to renewal", "key": "days_to_renewal", "type": "formula",
+             "expr": "DAYS({renewal_date}, TODAY())", "result_type": "number"},
+            {"name": "Invoice count", "key": "invoice_count", "type": "rollup",
+             "via_relation_key": "invoices", "aggregation": "count"},
+            {"name": "Total billed", "key": "total_billed", "type": "rollup",
+             "via_relation_key": "invoices", "target_field_key": "amount",
+             "aggregation": "sum", "result_type": "number"},
         ]},
         {"name": "Sales", "slug": "sales", "icon": "trending-up", "statuses": [
             "New", "Contacted", "Proposal", "Negotiation", "Won", "Lost",
         ], "fields": [
             "company", "contact_name", "value", "expected_close_date",
             "source", "owner", "notes",
+        ], "extra": [
+            {"name": "Days to close", "key": "days_to_close", "type": "formula",
+             "expr": "DAYS({expected_close_date}, TODAY())", "result_type": "number"},
         ]},
         {"name": "Support", "slug": "support", "icon": "headphones", "statuses": [
             "New", "Triaged", "Waiting", "Resolved",
         ], "fields": [
             "severity", "client_relation", "assignee", "due_date",
             "category", "notes",
+        ], "extra": [
+            {"name": "Days to due", "key": "days_to_due", "type": "formula",
+             "expr": "DAYS({due_date}, TODAY())", "result_type": "number"},
         ]},
+        # Finance loses `client_relation` — Clients now defines the relation
+        # forward, which lets us roll up invoices on the Client card.
         {"name": "Finance", "slug": "finance", "icon": "dollar-sign", "statuses": [
             "Draft", "Pending", "Paid", "Overdue",
         ], "fields": [
-            "client_relation", "amount", "due_date", "paid_date",
+            "amount", "due_date", "paid_date",
             "category", "recurrence", "notes",
         ]},
         {"name": "Product", "slug": "product", "icon": "package", "statuses": [
@@ -235,6 +259,9 @@ SAAS = build_workspace(
             "Todo", "Active", "Blocked", "Done",
         ], "fields": [
             "assignee", "due_date", "priority", "category", "notes",
+        ], "extra": [
+            {"name": "Days to due", "key": "days_to_due", "type": "formula",
+             "expr": "DAYS({due_date}, TODAY())", "result_type": "number"},
         ]},
     ],
 )
@@ -248,17 +275,32 @@ AGENCY = build_workspace(
         ], "fields": [
             "contact_name", "company", "monthly_value", "contract_start",
             "renewal_date", "owner", "notes",
+        ], "extra": [
+            {"name": "Invoices", "key": "invoices", "type": "relation",
+             "related_binder_slug": "finance"},
+            {"name": "Annual value", "key": "annual_value", "type": "formula",
+             "expr": "{monthly_value} * 12", "result_type": "number"},
+            {"name": "Days to renewal", "key": "days_to_renewal", "type": "formula",
+             "expr": "DAYS({renewal_date}, TODAY())", "result_type": "number"},
+            {"name": "Invoice count", "key": "invoice_count", "type": "rollup",
+             "via_relation_key": "invoices", "aggregation": "count"},
+            {"name": "Total billed", "key": "total_billed", "type": "rollup",
+             "via_relation_key": "invoices", "target_field_key": "amount",
+             "aggregation": "sum", "result_type": "number"},
         ]},
         {"name": "Projects", "slug": "projects", "icon": "briefcase", "statuses": [
             "Planned", "Active", "Review", "Delivered", "Archived",
         ], "fields": [
             "client_relation", "deadline", "assignee", "budget",
             "category", "notes",
+        ], "extra": [
+            {"name": "Days to deadline", "key": "days_to_deadline", "type": "formula",
+             "expr": "DAYS({deadline}, TODAY())", "result_type": "number"},
         ]},
         {"name": "Finance", "slug": "finance", "icon": "dollar-sign", "statuses": [
             "Draft", "Sent", "Paid", "Overdue",
         ], "fields": [
-            "client_relation", "amount", "due_date", "invoice_type",
+            "amount", "due_date", "invoice_type",
             "paid_date", "notes",
         ]},
         {"name": "Content", "slug": "content", "icon": "edit-3", "statuses": [
@@ -278,17 +320,30 @@ CLINIC = build_workspace(
             "New", "Active", "Follow-up", "Inactive",
         ], "fields": [
             "full_name", "phone", "email", "next_appointment", "notes",
+        ], "extra": [
+            {"name": "Invoices", "key": "invoices", "type": "relation",
+             "related_binder_slug": "billing"},
+            {"name": "Invoice count", "key": "invoice_count", "type": "rollup",
+             "via_relation_key": "invoices", "aggregation": "count"},
+            {"name": "Total billed", "key": "total_billed", "type": "rollup",
+             "via_relation_key": "invoices", "target_field_key": "amount",
+             "aggregation": "sum", "result_type": "number"},
         ]},
         {"name": "Appointments", "slug": "appointments", "icon": "calendar", "statuses": [
             "Scheduled", "Confirmed", "Completed", "Cancelled", "No Show",
         ], "fields": [
             "patient_relation", "datetime", "duration", "appointment_type",
             "notes",
+        ], "extra": [
+            {"name": "Days to appointment", "key": "days_to_appointment",
+             "type": "formula",
+             "expr": "DAYS({appointment_date}, TODAY())",
+             "result_type": "number"},
         ]},
         {"name": "Billing", "slug": "billing", "icon": "credit-card", "statuses": [
             "Pending", "Paid", "Overdue", "Cancelled",
         ], "fields": [
-            "patient_relation", "amount", "due_date", "payment_method",
+            "amount", "due_date", "payment_method",
             "paid_date", "notes",
         ]},
         {"name": "Support", "slug": "support", "icon": "headphones", "statuses": [
@@ -303,11 +358,19 @@ SCHOOL = build_workspace(
     "school", "School",
     "Students, teachers, classes, and billing for an educational institution.",
     [
+        # Students lose `class_relation`; Classes now defines the
+        # parent-side `students` relation so we can roll up enrolment.
         {"name": "Students", "slug": "students", "icon": "graduation-cap", "statuses": [
             "Applicant", "Active", "Paused", "Graduated", "Inactive",
         ], "fields": [
-            "full_name", "guardian_name", "email", "class_relation",
+            "full_name", "guardian_name", "email",
             "enrollment_date", "notes",
+        ], "extra": [
+            {"name": "Invoices", "key": "invoices", "type": "relation",
+             "related_binder_slug": "billing"},
+            {"name": "Tuition total", "key": "tuition_total", "type": "rollup",
+             "via_relation_key": "invoices", "target_field_key": "amount",
+             "aggregation": "sum", "result_type": "number"},
         ]},
         {"name": "Teachers", "slug": "teachers", "icon": "user", "statuses": [
             "Active", "Vacation", "Inactive",
@@ -319,12 +382,20 @@ SCHOOL = build_workspace(
         ], "fields": [
             "teacher_relation", "schedule", "room", "capacity",
             "category", "notes",
+        ], "extra": [
+            {"name": "Students", "key": "students", "type": "relation",
+             "related_binder_slug": "students"},
+            {"name": "Student count", "key": "student_count", "type": "rollup",
+             "via_relation_key": "students", "aggregation": "count"},
         ]},
         {"name": "Billing", "slug": "billing", "icon": "credit-card", "statuses": [
             "Pending", "Paid", "Overdue",
         ], "fields": [
-            "student_relation", "amount", "due_date", "paid_date",
+            "amount", "due_date", "paid_date",
             "recurrence", "notes",
+        ], "extra": [
+            {"name": "Days to due", "key": "days_to_due", "type": "formula",
+             "expr": "DAYS({due_date}, TODAY())", "result_type": "number"},
         ]},
     ],
 )
@@ -338,17 +409,30 @@ CONSULTANCY = build_workspace(
         ], "fields": [
             "company", "contact_name", "contract_value", "renewal_date",
             "owner", "notes",
+        ], "extra": [
+            {"name": "Invoices", "key": "invoices", "type": "relation",
+             "related_binder_slug": "finance"},
+            {"name": "Days to renewal", "key": "days_to_renewal", "type": "formula",
+             "expr": "DAYS({renewal_date}, TODAY())", "result_type": "number"},
+            {"name": "Invoice count", "key": "invoice_count", "type": "rollup",
+             "via_relation_key": "invoices", "aggregation": "count"},
+            {"name": "Total billed", "key": "total_billed", "type": "rollup",
+             "via_relation_key": "invoices", "target_field_key": "amount",
+             "aggregation": "sum", "result_type": "number"},
         ]},
         {"name": "Engagements", "slug": "engagements", "icon": "git-pull-request", "statuses": [
             "Planned", "Active", "Waiting", "Delivered", "Closed",
         ], "fields": [
             "client_relation", "assignee", "deadline", "scope",
             "budget", "notes",
+        ], "extra": [
+            {"name": "Days to deadline", "key": "days_to_deadline", "type": "formula",
+             "expr": "DAYS({deadline}, TODAY())", "result_type": "number"},
         ]},
         {"name": "Finance", "slug": "finance", "icon": "dollar-sign", "statuses": [
             "Draft", "Sent", "Paid", "Overdue",
         ], "fields": [
-            "client_relation", "amount", "due_date", "invoice_type",
+            "amount", "due_date", "invoice_type",
             "recurrence", "notes",
         ]},
         {"name": "Knowledge", "slug": "knowledge", "icon": "book-open", "statuses": [

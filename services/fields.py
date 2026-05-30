@@ -36,6 +36,8 @@ VALID_TYPES = (
     "multi_select",
     "checkbox",
     "relation",
+    "formula",
+    "rollup",
 )
 
 SELECT_COLORS = {"gray", "blue", "green", "orange", "red", "purple", "pink"}
@@ -135,6 +137,34 @@ def build_config(field_type: str, form) -> dict:
         raw = form.get("related_binder_id")
         if raw and raw.isdigit():
             cfg["related_binder_id"] = int(raw)
+    if field_type == "formula":
+        expr = (form.get("expr") or "").strip()
+        if expr:
+            cfg["expr"] = expr
+        result_type = (form.get("result_type") or "auto").strip()
+        from services.formulas import VALID_RESULT_TYPES
+        if result_type not in VALID_RESULT_TYPES:
+            result_type = "auto"
+        cfg["result_type"] = result_type
+    if field_type == "rollup":
+        from services.rollups import (
+            VALID_AGGREGATIONS,
+            VALID_RESULT_TYPES as ROLLUP_RESULT_TYPES,
+        )
+        rel = form.get("relation_field_id")
+        if rel and rel.isdigit():
+            cfg["relation_field_id"] = int(rel)
+        tgt = form.get("target_field_id")
+        if tgt and tgt.isdigit():
+            cfg["target_field_id"] = int(tgt)
+        agg = (form.get("aggregation") or "count").lower()
+        if agg not in VALID_AGGREGATIONS:
+            agg = "count"
+        cfg["aggregation"] = agg
+        rtype = (form.get("rollup_result_type") or "auto").strip()
+        if rtype not in ROLLUP_RESULT_TYPES:
+            rtype = "auto"
+        cfg["result_type"] = rtype
     return cfg
 
 
@@ -216,6 +246,14 @@ def coerce_value(
         # binder skips this type; nothing to coerce here.
         return True, {}, None
 
+    if ft == "formula":
+        # Formulas are computed at render time; nothing to persist.
+        return True, {}, None
+
+    if ft == "rollup":
+        # Rollups are computed at render time; nothing to persist.
+        return True, {}, None
+
     return False, {}, f"{field.name}: unsupported type"
 
 
@@ -255,8 +293,8 @@ def apply_form(card: Card, form) -> list[str]:
     fields = list_fields(card.binder)
     errors: list[str] = []
     for f in fields:
-        if f.type == "relation":
-            continue  # relations are managed via CardLink, not form values
+        if f.type in ("relation", "formula", "rollup"):
+            continue  # relations use CardLink; formula/rollup are computed
         key = f"field_{f.id}"
         if f.type == "multi_select":
             raw: Any = form.getlist(key)

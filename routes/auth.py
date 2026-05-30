@@ -61,7 +61,7 @@ def login() -> Any:
     return render_template("auth/login.html")
 
 
-@bp.route("/logout")
+@bp.route("/logout", methods=["POST"])
 @public
 def logout() -> Any:
     session.clear()

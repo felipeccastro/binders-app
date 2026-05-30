@@ -1723,6 +1723,22 @@ dialog::backdrop {
 }
 .muted { color: var(--muted); }
 
+.formula-cell {
+  font-variant-numeric: tabular-nums;
+}
+.formula-err {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  color: var(--danger, #c0392b);
+  background: rgba(192, 57, 43, 0.08);
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+}
+.formula-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+}
+
 /* ── List view ───────────────────────────────────────────── */
 
 .list-group {

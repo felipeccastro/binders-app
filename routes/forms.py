@@ -204,7 +204,8 @@ def index() -> Any:
 
 
 def _form_edit_context(form: Form | None) -> dict[str, Any]:
-    fields = list_fields(g.binder)
+    # Forms collect user input. Computed fields (formula/rollup) are omitted.
+    fields = [f for f in list_fields(g.binder) if f.type not in ("formula", "rollup")]
     statuses = list(
         Status.select()
         .where(Status.binder == g.binder)

@@ -384,8 +384,13 @@ TOOLS_SCHEMA: list[dict] = [
                 "when the user asks about contents of a specific binder by "
                 "name (e.g. 'show me the Support tickets' or 'what's in "
                 "Clients?'). Returns up to 40 cards with id, title, status, "
-                "assignee, due date, created_at, and updated_at — so you can "
-                "answer 'oldest/newest', 'recently updated', or 'open the longest'."
+                "assignee, due date, created_at, updated_at, AND each card's "
+                "custom field values + outgoing relation links (e.g. the "
+                "Client linked to each Support ticket). Also returns "
+                "fields_schema for the binder so you know which fields exist. "
+                "Use this to aggregate by field — e.g. 'which client has the "
+                "most open tickets' = list_cards_in_binder('Support'), then "
+                "group by the Client relation."
             ),
             "parameters": {
                 "type": "object",
@@ -430,7 +435,8 @@ TOOLS_SCHEMA: list[dict] = [
                 "Keyword-search the workspace's cards (full-text over titles, "
                 "descriptions, and comments). Use this when the user's question "
                 "names something specific that wasn't already in CONTEXT — e.g. "
-                "a client name, a feature, or a term."
+                "a client name, a feature, or a term. Hits include custom "
+                "field values and outgoing relation links per card."
             ),
             "parameters": {
                 "type": "object",
@@ -468,8 +474,8 @@ def _find_binder_by_name(workspace, name: str) -> Binder | None:
     return None
 
 
-def _summarize_card(c: Card) -> dict:
-    return {
+def _summarize_card(c: Card, *, fields: list[dict] | None = None) -> dict:
+    row = {
         "id": c.id,
         "title": c.title,
         "binder": c.binder.name if c.binder_id else None,
@@ -479,6 +485,74 @@ def _summarize_card(c: Card) -> dict:
         "created_at": c.created_at.isoformat() if c.created_at else None,
         "updated_at": c.updated_at.isoformat() if c.updated_at else None,
     }
+    if fields:
+        row["fields"] = fields
+    return row
+
+
+def _load_fields_for_cards(card_ids: list[int]) -> dict[int, list[dict]]:
+    """Batch-load custom field values + outgoing relations for a set of cards.
+    Returns {card_id: [{name, type, value}, ...]}. Relation values are lists
+    of {id, title} so the model can aggregate by linked entity (e.g. count
+    tickets per client) without an N+1 of get_card calls."""
+    if not card_ids:
+        return {}
+
+    cards = list(Card.select(Card.id, Card.binder).where(Card.id.in_(card_ids)))
+    binder_ids = list({c.binder_id for c in cards})
+    fdefs = {f.id: f for f in FieldDef.select().where(FieldDef.binder.in_(binder_ids))}
+
+    fvs = list(FieldValue.select().where(FieldValue.card.in_(card_ids)))
+    out_links = list(CardLink.select().where(CardLink.from_card.in_(card_ids)))
+
+    linked_ids = list({l.to_card_id for l in out_links})
+    linked_cards = (
+        {c.id: c for c in Card.select(Card.id, Card.title).where(Card.id.in_(linked_ids))}
+        if linked_ids
+        else {}
+    )
+
+    result: dict[int, list[dict]] = {cid: [] for cid in card_ids}
+
+    for fv in fvs:
+        fd = fdefs.get(fv.field_id)
+        if not fd:
+            continue
+        if fd.type == "number":
+            val = fv.value_num
+        elif fd.type == "date":
+            val = fv.value_date.isoformat() if fv.value_date else None
+        elif fd.type == "checkbox":
+            val = fv.value_bool
+        elif fd.type == "multi_select" and fv.value_json:
+            try:
+                val = json.loads(fv.value_json)
+            except json.JSONDecodeError:
+                val = fv.value_json
+        else:
+            val = fv.value_text
+        if val is None or val == "" or val == []:
+            continue
+        result.setdefault(fv.card_id, []).append({"name": fd.name, "type": fd.type, "value": val})
+
+    by_card_field: dict[tuple[int, int], list[int]] = {}
+    for l in out_links:
+        by_card_field.setdefault((l.from_card_id, l.field_id), []).append(l.to_card_id)
+    for (card_id, field_id), tos in by_card_field.items():
+        fd = fdefs.get(field_id)
+        if not fd:
+            continue
+        targets = [
+            {"id": linked_cards[tid].id, "title": linked_cards[tid].title}
+            for tid in tos
+            if tid in linked_cards
+        ]
+        if targets:
+            result.setdefault(card_id, []).append(
+                {"name": fd.name, "type": "relation", "value": targets}
+            )
+
+    return result
 
 
 _B64_IMG_RE = re.compile(r'<img[^>]+src="data:image/[^"]+"[^>]*>', re.IGNORECASE)
@@ -514,10 +588,16 @@ def _tool_list_cards_in_binder(workspace, *, binder_name: str, status_name: str 
                 "error": f"No status named {status_name!r} in binder {b.name!r}.",
             }
     cards = list(q.order_by(Card.position, Card.id).limit(40))
+    fields_by_card = _load_fields_for_cards([c.id for c in cards])
+    schema = [
+        {"name": f.name, "type": f.type}
+        for f in FieldDef.select().where(FieldDef.binder == b).order_by(FieldDef.position)
+    ]
     return {
         "binder": b.name,
         "count": len(cards),
-        "cards": [_summarize_card(c) for c in cards],
+        "fields_schema": schema,
+        "cards": [_summarize_card(c, fields=fields_by_card.get(c.id)) for c in cards],
     }
 
 
@@ -594,12 +674,13 @@ def _tool_search_cards(workspace, *, query: str, limit: int = 10) -> dict:
         return {"query": query, "hits": []}
     ids = [h.card_id for h in hits]
     cards_by_id = {c.id: c for c in Card.select().where(Card.id.in_(ids))}
+    fields_by_card = _load_fields_for_cards(list(cards_by_id.keys()))
     out = []
     for h in hits:
         c = cards_by_id.get(h.card_id)
         if not c:
             continue
-        row = _summarize_card(c)
+        row = _summarize_card(c, fields=fields_by_card.get(c.id))
         row["snippet"] = _strip_marks(h.snippet)
         out.append(row)
     return {"query": query, "hits": out}

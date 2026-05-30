@@ -101,6 +101,42 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        },
+        {
+          "name": "Invoices",
+          "key": "invoices",
+          "type": "relation",
+          "related_binder_slug": "finance"
+        },
+        {
+          "name": "Annual value",
+          "key": "annual_value",
+          "type": "formula",
+          "expr": "{mrr} * 12",
+          "result_type": "number"
+        },
+        {
+          "name": "Days to renewal",
+          "key": "days_to_renewal",
+          "type": "formula",
+          "expr": "DAYS({renewal_date}, TODAY())",
+          "result_type": "number"
+        },
+        {
+          "name": "Invoice count",
+          "key": "invoice_count",
+          "type": "rollup",
+          "via_relation_key": "invoices",
+          "aggregation": "count"
+        },
+        {
+          "name": "Total billed",
+          "key": "total_billed",
+          "type": "rollup",
+          "via_relation_key": "invoices",
+          "target_field_key": "amount",
+          "aggregation": "sum",
+          "result_type": "number"
         }
       ]
     },
@@ -202,6 +238,13 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        },
+        {
+          "name": "Days to close",
+          "key": "days_to_close",
+          "type": "formula",
+          "expr": "DAYS({expected_close_date}, TODAY())",
+          "result_type": "number"
         }
       ]
     },
@@ -284,6 +327,13 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        },
+        {
+          "name": "Days to due",
+          "key": "days_to_due",
+          "type": "formula",
+          "expr": "DAYS({due_date}, TODAY())",
+          "result_type": "number"
         }
       ]
     },
@@ -314,12 +364,6 @@
         }
       ],
       "fields": [
-        {
-          "name": "Client",
-          "key": "client",
-          "type": "relation",
-          "related_binder_slug": "clients"
-        },
         {
           "name": "Amount",
           "key": "amount",
@@ -571,6 +615,13 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        },
+        {
+          "name": "Days to due",
+          "key": "days_to_due",
+          "type": "formula",
+          "expr": "DAYS({due_date}, TODAY())",
+          "result_type": "number"
         }
       ]
     }

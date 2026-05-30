@@ -21,6 +21,11 @@
 * renewal_date
 * owner
 * notes
+* invoices → finance (relation)
+* annual_value = {mrr} * 12 (formula)
+* days_to_renewal = DAYS({renewal_date}, TODAY()) (formula)
+* invoice_count (rollup: count via invoices)
+* total_billed (rollup: sum of amount via invoices)
 
 ---
 
@@ -44,6 +49,7 @@
 * source
 * owner
 * notes
+* days_to_close = DAYS({expected_close_date}, TODAY()) (formula)
 
 ---
 
@@ -64,6 +70,7 @@
 * due_date
 * category
 * notes
+* days_to_due = DAYS({due_date}, TODAY()) (formula)
 
 ---
 
@@ -78,13 +85,15 @@
 
 ### Fields
 
-* client_relation
 * amount
 * due_date
 * paid_date
 * category
 * recurrence
 * notes
+
+Note: the client↔invoice relation now lives on Clients (`invoices`) so it can
+feed a Total billed rollup.
 
 ---
 
@@ -125,6 +134,7 @@
 * priority
 * category
 * notes
+* days_to_due = DAYS({due_date}, TODAY()) (formula)
 
 ---
 
@@ -149,6 +159,11 @@
 * renewal_date
 * owner
 * notes
+* invoices → finance (relation)
+* annual_value = {monthly_value} * 12 (formula)
+* days_to_renewal = DAYS({renewal_date}, TODAY()) (formula)
+* invoice_count (rollup: count via invoices)
+* total_billed (rollup: sum of amount via invoices)
 
 ---
 
@@ -170,6 +185,7 @@
 * budget
 * category
 * notes
+* days_to_deadline = DAYS({deadline}, TODAY()) (formula)
 
 ---
 
@@ -184,12 +200,13 @@
 
 ### Fields
 
-* client_relation
 * amount
 * due_date
 * invoice_type
 * paid_date
 * notes
+
+Note: relation now lives on Clients (`invoices`).
 
 ---
 
@@ -233,6 +250,9 @@
 * practitioner_relation
 * next_appointment
 * notes
+* invoices → billing (relation)
+* invoice_count (rollup: count via invoices)
+* total_billed (rollup: sum of amount via invoices)
 
 ---
 
@@ -254,6 +274,7 @@
 * duration
 * appointment_type
 * notes
+* days_to_appointment = DAYS({appointment_date}, TODAY()) (formula)
 
 ---
 
@@ -268,12 +289,13 @@
 
 ### Fields
 
-* patient_relation
 * amount
 * due_date
 * payment_method
 * paid_date
 * notes
+
+Note: relation now lives on Patients (`invoices`).
 
 ---
 
@@ -312,9 +334,12 @@
 * full_name
 * guardian_name
 * email
-* class_relation
 * enrollment_date
 * notes
+* invoices → billing (relation)
+* tuition_total (rollup: sum of amount via invoices)
+
+Note: the student↔class relationship moved to the Classes side (`students`).
 
 ---
 
@@ -354,6 +379,8 @@
 * capacity
 * category
 * notes
+* students → students (relation)
+* student_count (rollup: count via students)
 
 ---
 
@@ -367,12 +394,14 @@
 
 ### Fields
 
-* student_relation
 * amount
 * due_date
 * paid_date
 * recurrence
 * notes
+* days_to_due = DAYS({due_date}, TODAY()) (formula)
+
+Note: relation now lives on Students (`invoices`).
 
 ---
 
@@ -395,6 +424,10 @@
 * renewal_date
 * owner
 * notes
+* invoices → finance (relation)
+* days_to_renewal = DAYS({renewal_date}, TODAY()) (formula)
+* invoice_count (rollup: count via invoices)
+* total_billed (rollup: sum of amount via invoices)
 
 ---
 
@@ -416,6 +449,7 @@
 * scope
 * budget
 * notes
+* days_to_deadline = DAYS({deadline}, TODAY()) (formula)
 
 ---
 
@@ -430,12 +464,13 @@
 
 ### Fields
 
-* client_relation
 * amount
 * due_date
 * invoice_type
 * recurrence
 * notes
+
+Note: relation now lives on Clients (`invoices`).
 
 ---
 

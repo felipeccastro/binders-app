@@ -18,6 +18,8 @@ from peewee import DoesNotExist
 
 from models import Binder, Card, CardLink, FieldDef, FieldValue, Status, User
 from services.auth import load_workspace
+from services.formulas import compute_for_cards as compute_formula_values
+from services.rollups import compute_for_cards as compute_rollup_values
 
 
 bp = Blueprint("exports", __name__, url_prefix="/w/<slug>/b/<binder_slug>")
@@ -118,6 +120,9 @@ def csv_export() -> Any:
         s.id: s.name for s in Status.select().where(Status.binder == binder)
     }
 
+    formula_values = compute_formula_values(cards, fields, values_by_card)
+    rollup_values = compute_rollup_values(cards, fields)
+
     buf = io.StringIO()
     writer = csv.writer(buf)
 
@@ -138,6 +143,10 @@ def csv_export() -> Any:
         for f in fields:
             if f.type == "relation":
                 row.append("; ".join(links_by_card_field.get((c.id, f.id), [])))
+            elif f.type == "formula":
+                row.append(formula_values.get(c.id, {}).get(f.id, ""))
+            elif f.type == "rollup":
+                row.append(rollup_values.get(c.id, {}).get(f.id, ""))
             else:
                 row.append(_format_field_value(f, values_by_card.get(c.id, {}).get(f.id)))
         writer.writerow(row)

@@ -75,6 +75,9 @@ def make_card(
     if fields:
         for name, value in fields.items():
             fd = get_field(binder, name)
+            if fd.type in ("formula", "rollup", "relation"):
+                # Computed/linked fields aren't stored as FieldValue rows.
+                continue
             fv = FieldValue(card=card, field=fd)
             if fd.type in ("text", "textarea", "select"):
                 fv.value_text = str(value)
@@ -261,7 +264,9 @@ def seed_acme_school() -> None:
             )
             students[full] = stu
             if cls_title and cls_title in classes:
-                link(stu, classes[cls_title], "Class")
+                # Relation `students` lives on Classes (parent-side) so it can
+                # support a Student count rollup. Link source is the class.
+                link(classes[cls_title], stu, "Students")
 
     if should_seed(billing_b):
         b_data = [
@@ -292,7 +297,9 @@ def seed_acme_school() -> None:
                 },
             )
             if student in students:
-                link(inv, students[student], "Student")
+                # `invoices` lives on Students (parent-side) so we can roll up
+                # tuition totals. Link source is the student.
+                link(students[student], inv, "Invoices")
 
 
 def seed_acme_saas() -> None:
@@ -476,7 +483,9 @@ def seed_acme_saas() -> None:
                 },
             )
             if who in clients:
-                link(inv, clients[who], "Client")
+                # `invoices` lives on Clients (parent-side) so we can roll up
+                # Total billed / Invoice count. Link source is the client.
+                link(clients[who], inv, "Invoices")
 
     if should_seed(product_b):
         p_data = [

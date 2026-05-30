@@ -69,6 +69,34 @@
           {% endfor %}
         </div>
 
+      {% elif f.type == 'formula' %}
+        {% if card %}
+          {% set computed = (formula_values_by_card or {}).get(card.id, {}).get(f.id, '') %}
+          {% if computed in ('#REF', '#CYCLE', '#DIV/0', '#TYPE', '#ERR') %}
+            <span class="formula-err" title="Formula error">{{ computed }}</span>
+          {% elif computed %}
+            <span class="formula-cell">{{ computed }}</span>
+          {% else %}
+            <span class="muted">—</span>
+          {% endif %}
+        {% else %}
+          <span class="muted">Computed once the card is saved.</span>
+        {% endif %}
+
+      {% elif f.type == 'rollup' %}
+        {% if card %}
+          {% set computed = (rollup_values_by_card or {}).get(card.id, {}).get(f.id, '') %}
+          {% if computed in ('#REF', '#TYPE', '#ERR') %}
+            <span class="formula-err" title="Rollup error">{{ computed }}</span>
+          {% elif computed %}
+            <span class="formula-cell">{{ computed }}</span>
+          {% else %}
+            <span class="muted">—</span>
+          {% endif %}
+        {% else %}
+          <span class="muted">Computed once the card is saved.</span>
+        {% endif %}
+
       {% elif f.type == 'relation' %}
         {% if not card %}
           <p class="related-empty muted">Save the card first to add links.</p>

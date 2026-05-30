@@ -31,7 +31,30 @@
     'multi_select': 'Multi-select',
     'checkbox': 'Checkbox',
     'relation': 'Relation',
+    'formula': 'Formula',
+    'rollup': 'Rollup',
   } %}
+  {% set agg_labels = {
+    'count': 'Count',
+    'sum': 'Sum',
+    'avg': 'Average',
+    'min': 'Min',
+    'max': 'Max',
+  } %}
+  {% set rollup_result_type_labels = {
+    'auto': 'Auto',
+    'number': 'Number',
+    'text': 'Text',
+    'date': 'Date',
+  } %}
+  {% set result_type_labels = {
+    'auto': 'Auto',
+    'number': 'Number',
+    'text': 'Text',
+    'date': 'Date',
+    'checkbox': 'Checkbox',
+  } %}
+  {% set ref_keys = fields | rejectattr('type', 'equalto', 'relation') | map(attribute='key') | list %}
 
   <section class="settings-section">
     <h2 class="section-title">Statuses</h2>
@@ -138,11 +161,91 @@
                              value="{{ field_configs[f.id].get('related_binder_id', '') }}">
                     </div>
                   {% endif %}
-                  <label class="field-required">
-                    <input type="checkbox" name="required" value="1"
-                           {% if f.required %}checked{% endif %}>
-                    Required
-                  </label>
+                  {% if f.type == 'rollup' %}
+                    {% set cur = field_configs[f.id] %}
+                    {% set cur_rel = cur.get('relation_field_id') %}
+                    {% set cur_tgt = cur.get('target_field_id') %}
+                    <div class="field">
+                      <label>Through relation</label>
+                      <select name="relation_field_id" data-rollup-relation>
+                        <option value="">— pick a relation —</option>
+                        {% for rf in rollup_relation_fields %}
+                          <option value="{{ rf.id }}"
+                                  {% if cur_rel == rf.id %}selected{% endif %}>
+                            {{ rf.name }}
+                          </option>
+                        {% endfor %}
+                      </select>
+                      {% if not rollup_relation_fields %}
+                        <span class="field-hint">Add a relation field first; rollups need it to find linked cards.</span>
+                      {% endif %}
+                    </div>
+                    <div class="field">
+                      <label>Aggregation</label>
+                      <select name="aggregation" data-rollup-agg>
+                        {% set cur_agg = cur.get('aggregation', 'count') %}
+                        {% for v, l in agg_labels.items() %}
+                          <option value="{{ v }}" {% if cur_agg == v %}selected{% endif %}>{{ l }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="field" data-rollup-target-wrap>
+                      <label>Of field</label>
+                      <select name="target_field_id" data-rollup-target>
+                        <option value="">— pick a field —</option>
+                        {% if cur_rel %}
+                          {% for tf in rollup_target_fields.get(cur_rel, []) %}
+                            <option value="{{ tf.id }}"
+                                    {% if cur_tgt == tf.id %}selected{% endif %}>
+                              {{ tf.name }} ({{ type_labels.get(tf.type, tf.type) }})
+                            </option>
+                          {% endfor %}
+                        {% endif %}
+                      </select>
+                      <span class="field-hint">Not required for Count.</span>
+                    </div>
+                    <div class="field">
+                      <label>Result type</label>
+                      <select name="rollup_result_type">
+                        {% set rt = cur.get('result_type', 'auto') %}
+                        {% for v, l in rollup_result_type_labels.items() %}
+                          <option value="{{ v }}" {% if rt == v %}selected{% endif %}>{{ l }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                  {% endif %}
+                  {% if f.type == 'formula' %}
+                    <div class="field">
+                      <label>Expression
+                        <span class="field-hint">Reference other fields with <code>{key}</code>. Example: <code>{price} * {qty} * 1.10</code>.</span>
+                      </label>
+                      <textarea name="expr" rows="3" class="formula-input"
+                                spellcheck="false">{{ field_configs[f.id].get('expr', '') }}</textarea>
+                      {% set other_keys = ref_keys | reject('equalto', f.key) | list %}
+                      {% if other_keys %}
+                        <span class="field-hint">
+                          Available keys:
+                          {% for k in other_keys %}<code>{{ '{' ~ k ~ '}' }}</code>{% if not loop.last %} {% endif %}{% endfor %}
+                        </span>
+                      {% endif %}
+                    </div>
+                    <div class="field">
+                      <label>Result type</label>
+                      <select name="result_type">
+                        {% set rt = field_configs[f.id].get('result_type', 'auto') %}
+                        {% for v, l in result_type_labels.items() %}
+                          <option value="{{ v }}" {% if rt == v %}selected{% endif %}>{{ l }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                  {% endif %}
+                  {% if f.type not in ('formula', 'rollup') %}
+                    <label class="field-required">
+                      <input type="checkbox" name="required" value="1"
+                             {% if f.required %}checked{% endif %}>
+                      Required
+                    </label>
+                  {% endif %}
                   <div class="field-form-actions">
                     <button type="submit">Save</button>
                   </div>
@@ -209,7 +312,64 @@
             </select>
             <span class="field-hint">Cards in this binder can be linked to cards in the chosen binder.</span>
           </div>
-          <label class="field-required">
+          <div class="field" data-when="rollup" hidden>
+            <label>Through relation</label>
+            <select name="relation_field_id" data-rollup-relation>
+              <option value="">— pick a relation —</option>
+              {% for rf in rollup_relation_fields %}
+                <option value="{{ rf.id }}">{{ rf.name }}</option>
+              {% endfor %}
+            </select>
+            {% if not rollup_relation_fields %}
+              <span class="field-hint">Add a relation field first; rollups need it to find linked cards.</span>
+            {% endif %}
+          </div>
+          <div class="field" data-when="rollup" hidden>
+            <label>Aggregation</label>
+            <select name="aggregation" data-rollup-agg>
+              {% for v, l in agg_labels.items() %}
+                <option value="{{ v }}">{{ l }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field" data-when="rollup" data-rollup-target-wrap hidden>
+            <label>Of field</label>
+            <select name="target_field_id" data-rollup-target>
+              <option value="">— pick a field —</option>
+            </select>
+            <span class="field-hint">Not required for Count.</span>
+          </div>
+          <div class="field" data-when="rollup" hidden>
+            <label>Result type</label>
+            <select name="rollup_result_type">
+              {% for v, l in rollup_result_type_labels.items() %}
+                <option value="{{ v }}">{{ l }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field" data-when="formula" hidden>
+            <label>Expression
+              <span class="field-hint">Reference other fields with <code>{key}</code>. Functions: IF, AND, OR, ROUND, MIN, MAX, CONCAT, TODAY, DAYS…</span>
+            </label>
+            <textarea name="expr" rows="3" class="formula-input"
+                      spellcheck="false"
+                      placeholder="{price} * {qty} * 1.10"></textarea>
+            {% if ref_keys %}
+              <span class="field-hint">
+                Available keys:
+                {% for k in ref_keys %}<code>{{ '{' ~ k ~ '}' }}</code>{% if not loop.last %} {% endif %}{% endfor %}
+              </span>
+            {% endif %}
+          </div>
+          <div class="field" data-when="formula" hidden>
+            <label>Result type</label>
+            <select name="result_type">
+              {% for v, l in result_type_labels.items() %}
+                <option value="{{ v }}">{{ l }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <label class="field-required" data-hide-when="formula,rollup">
             <input type="checkbox" name="required" value="1">
             Required
           </label>
@@ -267,9 +427,53 @@
         const types = el.dataset.when.split(',');
         el.hidden = !types.includes(t);
       });
+      form.querySelectorAll('[data-hide-when]').forEach(el => {
+        const types = el.dataset.hideWhen.split(',');
+        el.hidden = types.includes(t);
+      });
     };
     sel.addEventListener('change', sync);
     sync();
   });
+
+  // Rollup cascade: when relation changes, swap target-field options; when
+  // aggregation is "count", hide the target picker entirely.
+  const rollupTargets = {{ rollup_target_fields_json | tojson }};
+  const typeLabels = {
+    text: 'Short text', textarea: 'Long text', number: 'Number',
+    date: 'Date', select: 'Select', multi_select: 'Multi-select',
+    checkbox: 'Checkbox', relation: 'Relation',
+    formula: 'Formula', rollup: 'Rollup',
+  };
+
+  function wireRollup(scope) {
+    const rel = scope.querySelector('[data-rollup-relation]');
+    const tgt = scope.querySelector('[data-rollup-target]');
+    const tgtWrap = scope.querySelector('[data-rollup-target-wrap]');
+    const agg = scope.querySelector('[data-rollup-agg]');
+    if (!rel || !tgt) return;
+
+    const renderTargets = (selectedId) => {
+      const list = rollupTargets[rel.value] || [];
+      tgt.innerHTML = '<option value="">— pick a field —</option>'
+        + list.map(f => {
+            const label = `${f.name} (${typeLabels[f.type] || f.type})`;
+            const sel = (String(f.id) === String(selectedId)) ? ' selected' : '';
+            return `<option value="${f.id}"${sel}>${label}</option>`;
+          }).join('');
+    };
+
+    const syncTargetVisibility = () => {
+      if (!tgtWrap) return;
+      tgtWrap.hidden = (agg && agg.value === 'count');
+    };
+
+    rel.addEventListener('change', () => renderTargets(''));
+    if (agg) agg.addEventListener('change', syncTargetVisibility);
+    syncTargetVisibility();
+  }
+
+  document.querySelectorAll('[data-add-form]').forEach(wireRollup);
+  document.querySelectorAll('.field-form').forEach(wireRollup);
 </script>
 {% endblock %}

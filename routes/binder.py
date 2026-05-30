@@ -31,9 +31,14 @@ from services.fields import (
     serialize_select_options,
     unique_field_key,
 )
+from services.formulas import compute_for_cards as compute_formula_values
+from services.formulas import validate as validate_formula
+from services.rollups import compute_for_cards as compute_rollup_values
+from services.rollups import validate_config as validate_rollup_config
 from services.markdown import render_md
 from services.relations import (
     candidate_cards,
+    related_binder as relation_target_binder,
     related_groups_for_card,
 )
 from services.views import (
@@ -131,6 +136,8 @@ def show() -> Any:
     fields_by_id = {f.id: f for f in fields}
     values_by_card = get_values_for_cards(cards)
     field_configs = {f.id: config_for(f) for f in fields}
+    formula_values_by_card = compute_formula_values(cards, fields, values_by_card)
+    rollup_values_by_card = compute_rollup_values(cards, fields)
     users = _workspace_users()
     users_by_id = {u.id: u for u in users}
 
@@ -242,6 +249,8 @@ def show() -> Any:
         fields=fields,
         values_by_card=values_by_card,
         field_configs=field_configs,
+        formula_values_by_card=formula_values_by_card,
+        rollup_values_by_card=rollup_values_by_card,
         valid_sort_by=VALID_SORT_BY,
         relations_by_card=relations_by_card,
         link_candidates=link_candidates,
@@ -279,6 +288,17 @@ def settings() -> Any:
         )
         .order_by(Binder.position, Binder.id)
     )
+    # Rollup pickers: relation fields on this binder + valid target fields per
+    # relation. Shipped to the settings template so the UI can cascade.
+    rollup_relation_fields = [f for f in fields if f.type == "relation"]
+    rollup_target_fields = _rollup_target_fields(rollup_relation_fields)
+    rollup_target_fields_json = {
+        rid: [
+            {"id": f.id, "name": f.name, "type": f.type}
+            for f in flist
+        ]
+        for rid, flist in rollup_target_fields.items()
+    }
     return render_template(
         "binder/settings.html",
         user=user,
@@ -290,6 +310,9 @@ def settings() -> Any:
         field_configs=field_configs,
         valid_field_types=VALID_TYPES,
         workspace_binders=workspace_binders,
+        rollup_relation_fields=rollup_relation_fields,
+        rollup_target_fields=rollup_target_fields,
+        rollup_target_fields_json=rollup_target_fields_json,
         role=g.workspace_role,
     )
 
@@ -433,6 +456,20 @@ def create_field() -> Any:
         if not target_ok:
             flash("Target binder not in this workspace.", "error")
             return redirect(url_for("binder.settings"))
+    if ftype == "formula":
+        expr = cfg.get("expr") or ""
+        if not expr.strip():
+            flash("Formula expression is required.", "error")
+            return redirect(url_for("binder.settings"))
+        err = validate_formula(expr)
+        if err:
+            flash(f"Formula error: {err}", "error")
+            return redirect(url_for("binder.settings"))
+    if ftype == "rollup":
+        err = _validate_rollup(cfg)
+        if err:
+            flash(f"Rollup error: {err}", "error")
+            return redirect(url_for("binder.settings"))
 
     last = (
         FieldDef.select()
@@ -478,9 +515,48 @@ def update_field(field_id: int) -> Any:
         # If options were removed, clear any FieldValues referring to them.
         allowed = {o["value"] for o in cfg["options"]}
         _drop_orphaned_select_values(field, allowed)
+    if field.type == "formula":
+        expr = cfg.get("expr") or ""
+        if not expr.strip():
+            flash("Formula expression is required.", "error")
+            return redirect(url_for("binder.settings"))
+        err = validate_formula(expr)
+        if err:
+            flash(f"Formula error: {err}", "error")
+            return redirect(url_for("binder.settings"))
+    if field.type == "rollup":
+        err = _validate_rollup(cfg)
+        if err:
+            flash(f"Rollup error: {err}", "error")
+            return redirect(url_for("binder.settings"))
     field.config_json = json.dumps(cfg)
     field.save()
     return redirect(url_for("binder.settings"))
+
+
+def _rollup_target_fields(relation_fields: list[FieldDef]) -> dict[int, list[FieldDef]]:
+    """For each relation field on this binder, the FieldDefs on the related
+    binder that are valid rollup targets (non-computed, non-relation)."""
+    out: dict[int, list[FieldDef]] = {}
+    for rf in relation_fields:
+        target_binder = relation_target_binder(rf)
+        if target_binder is None:
+            out[rf.id] = []
+            continue
+        out[rf.id] = [
+            f for f in FieldDef.select()
+                .where(FieldDef.binder == target_binder)
+                .order_by(FieldDef.position, FieldDef.id)
+            if f.type not in ("formula", "rollup", "relation")
+        ]
+    return out
+
+
+def _validate_rollup(cfg: dict) -> str | None:
+    """Validate a rollup config against this binder's relations."""
+    rel_fields = [f for f in list_fields(g.binder) if f.type == "relation"]
+    targets = _rollup_target_fields(rel_fields)
+    return validate_rollup_config(cfg, rel_fields, targets)
 
 
 def _drop_orphaned_select_values(field: FieldDef, allowed: set[str]) -> None:

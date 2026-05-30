@@ -285,7 +285,12 @@ def suggest_mapping(
     used_builtins: set[str] = set()
     mapping: dict[int, str] = {}
 
-    by_name = {_norm(f.name): f for f in existing_fields}
+    # Computed fields (formula/rollup) are never import targets.
+    by_name = {
+        _norm(f.name): f
+        for f in existing_fields
+        if f.type not in ("formula", "rollup")
+    }
 
     for idx, col in enumerate(columns):
         h = _norm(col.header)
@@ -650,6 +655,8 @@ def commit(
 
             # Field values for both new + existing custom field columns.
             for idx, fdef in new_field_cols + existing_field_cols:
+                if fdef.type in ("formula", "rollup"):
+                    continue  # computed at render time; never imported
                 col = plan.columns[idx]
                 raw = row[idx] if idx < len(row) else ""
                 value = _value_from_cell(col, raw)

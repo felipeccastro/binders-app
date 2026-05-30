@@ -154,9 +154,10 @@ def upload() -> Any:
         if target_binder_id is None:
             flash("Pick a target binder.", "error")
             return redirect(url_for("imports.start"))
-        existing_fields = list(
-            FieldDef.select().where(FieldDef.binder == target_binder_id)
-        )
+        existing_fields = [
+            f for f in FieldDef.select().where(FieldDef.binder == target_binder_id)
+            if f.type not in ("formula", "rollup")
+        ]
 
     mapping = suggest_mapping(columns, existing_fields)
 
@@ -206,10 +207,12 @@ def map_columns(token: str) -> Any:
         except DoesNotExist:
             binder = None
         if binder is not None:
-            existing_fields = list(
-                FieldDef.select().where(FieldDef.binder == binder)
-                .order_by(FieldDef.position)
-            )
+            existing_fields = [
+                f for f in FieldDef.select()
+                    .where(FieldDef.binder == binder)
+                    .order_by(FieldDef.position)
+                if f.type not in ("formula", "rollup")
+            ]
 
     return render_template(
         "imports/map.html",

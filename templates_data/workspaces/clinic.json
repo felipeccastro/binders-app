@@ -54,6 +54,28 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        },
+        {
+          "name": "Invoices",
+          "key": "invoices",
+          "type": "relation",
+          "related_binder_slug": "billing"
+        },
+        {
+          "name": "Invoice count",
+          "key": "invoice_count",
+          "type": "rollup",
+          "via_relation_key": "invoices",
+          "aggregation": "count"
+        },
+        {
+          "name": "Total billed",
+          "key": "total_billed",
+          "type": "rollup",
+          "via_relation_key": "invoices",
+          "target_field_key": "amount",
+          "aggregation": "sum",
+          "result_type": "number"
         }
       ]
     },
@@ -131,6 +153,13 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        },
+        {
+          "name": "Days to appointment",
+          "key": "days_to_appointment",
+          "type": "formula",
+          "expr": "DAYS({appointment_date}, TODAY())",
+          "result_type": "number"
         }
       ]
     },
@@ -161,12 +190,6 @@
         }
       ],
       "fields": [
-        {
-          "name": "Patient",
-          "key": "patient",
-          "type": "relation",
-          "related_binder_slug": "patients"
-        },
         {
           "name": "Amount",
           "key": "amount",

@@ -76,11 +76,16 @@ def get_template(slug: str) -> dict[str, Any] | None:
 _VALID_FIELD_TYPES = {
     "text", "textarea", "number", "date",
     "select", "multi_select", "checkbox", "relation",
+    "formula", "rollup",
 }
 
 
 def _build_field_config(spec: dict, slug_to_binder_id: dict[str, int]) -> dict:
-    """Return the FieldDef.config_json shape for a spec entry."""
+    """Return the FieldDef.config_json shape for a spec entry.
+
+    Rollup configs that reference another field by key are NOT resolved here
+    — that's done in a deferred pass once every non-rollup field exists.
+    """
     ftype = spec["type"]
     cfg: dict[str, Any] = {}
     if ftype in ("select", "multi_select"):
@@ -103,6 +108,15 @@ def _build_field_config(spec: dict, slug_to_binder_id: dict[str, int]) -> dict:
         if bid is None:
             return {"_skip": True}
         cfg["related_binder_id"] = bid
+    elif ftype == "formula":
+        cfg["expr"] = spec.get("expr") or ""
+        cfg["result_type"] = spec.get("result_type") or "auto"
+    elif ftype == "rollup":
+        # Refs are resolved in pass 3 — keep the keys here as a placeholder.
+        cfg["aggregation"] = spec.get("aggregation") or "count"
+        cfg["result_type"] = spec.get("result_type") or "auto"
+        cfg["_via_relation_key"] = spec.get("via_relation_key")
+        cfg["_target_field_key"] = spec.get("target_field_key")
     return cfg
 
 
@@ -156,7 +170,11 @@ def apply_template(
             )
         seed_default_views(binder)
 
-    # Pass 2: custom fields (relations now resolvable).
+    # Pass 2: custom fields — defer rollups so target fields exist first.
+    # binder_field_keys[binder_id][field_key] = field_id
+    binder_field_keys: dict[int, dict[str, int]] = {}
+    # deferred rollups: (binder_id, position, fspec, cfg_with_placeholders)
+    deferred_rollups: list[tuple[int, int, dict, dict]] = []
     fields_created = 0
     for spec in binder_specs:
         wanted_slug = spec.get("slug") or unique_binder_slug(workspace, spec["name"])
@@ -166,6 +184,7 @@ def apply_template(
         # Skip if binder already had fields (re-apply protection).
         if FieldDef.select().where(FieldDef.binder == bid).exists():
             continue
+        keys_for_binder = binder_field_keys.setdefault(bid, {})
         for f_pos, fspec in enumerate(spec.get("fields") or []):
             ftype = fspec.get("type", "text")
             if ftype not in _VALID_FIELD_TYPES:
@@ -174,7 +193,10 @@ def apply_template(
             if cfg.get("_skip"):
                 # Relation target missing — drop the field.
                 continue
-            FieldDef.create(
+            if ftype == "rollup":
+                deferred_rollups.append((bid, f_pos, fspec, cfg))
+                continue
+            new_field = FieldDef.create(
                 binder=bid,
                 key=fspec.get("key") or fspec["name"].lower().replace(" ", "_"),
                 name=fspec["name"],
@@ -183,6 +205,43 @@ def apply_template(
                 config_json=json.dumps(cfg),
                 required=bool(fspec.get("required", False)),
             )
+            keys_for_binder[new_field.key] = new_field.id
             fields_created += 1
+
+    # Pass 3: rollups — resolve via_relation_key and target_field_key.
+    for bid, pos, fspec, cfg in deferred_rollups:
+        keys_for_binder = binder_field_keys.get(bid, {})
+        rel_key = cfg.pop("_via_relation_key", None)
+        tgt_key = cfg.pop("_target_field_key", None)
+        rel_field_id = keys_for_binder.get(rel_key) if rel_key else None
+        if rel_field_id is None:
+            continue  # relation field on this binder is missing — drop rollup
+        try:
+            rel_field = FieldDef.get_by_id(rel_field_id)
+        except FieldDef.DoesNotExist:
+            continue
+        try:
+            rel_cfg = json.loads(rel_field.config_json or "{}")
+        except json.JSONDecodeError:
+            rel_cfg = {}
+        target_binder_id = rel_cfg.get("related_binder_id")
+        cfg["relation_field_id"] = rel_field_id
+        # Resolve target field (skip lookup for count aggregation).
+        if cfg.get("aggregation") != "count":
+            target_keys = binder_field_keys.get(target_binder_id, {})
+            target_field_id = target_keys.get(tgt_key) if tgt_key else None
+            if target_field_id is None:
+                continue  # target field missing — drop rollup
+            cfg["target_field_id"] = target_field_id
+        FieldDef.create(
+            binder=bid,
+            key=fspec.get("key") or fspec["name"].lower().replace(" ", "_"),
+            name=fspec["name"],
+            type="rollup",
+            position=pos,
+            config_json=json.dumps(cfg),
+            required=False,
+        )
+        fields_created += 1
 
     return binders_created, fields_created
