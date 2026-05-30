@@ -3,14 +3,18 @@
 import datetime
 from typing import Any
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
 from peewee import DoesNotExist
 
 from models import Binder, Card, FieldDef, Status, User, WorkspaceMember
 from services.auth import current_user, load_workspace
 from services.activity import record as record_activity
+from services.automations import (
+    fire_card_created, fire_status_changed,
+)
 from services.fields import apply_form
 from services.markdown import render_md
+from services.notifications import unread_count as notification_unread_count
 from services.relations import add_link, remove_link, related_binder_id
 from services.search import delete_card as desearch_card, index_card
 
@@ -139,6 +143,7 @@ def create() -> Any:
     for err in apply_form(card, request.form):
         flash(err, "error")
     index_card(card)
+    fire_card_created(card, user)
     return redirect(_board_url())
 
 
@@ -181,7 +186,8 @@ def update(card_id: int) -> Any:
         record_activity(card, user, "title_changed", {"from": old_title, "to": title})
     if card.description_md != (old_desc or ""):
         record_activity(card, user, "desc_changed")
-    if card.status_id != old_status_id:
+    status_changed_now = card.status_id != old_status_id
+    if status_changed_now:
         record_activity(card, user, "status_changed", {
             "from_id": old_status_id, "from_name": old_status_name,
             "to_id": card.status_id,
@@ -205,6 +211,8 @@ def update(card_id: int) -> Any:
     for err in apply_form(card, request.form):
         flash(err, "error")
     index_card(card)
+    if status_changed_now:
+        fire_status_changed(card, user, old_status_id, card.status_id)
     return redirect(_board_url())
 
 
@@ -216,9 +224,15 @@ def move(card_id: int) -> Any:
     except DoesNotExist:
         abort(404)
 
+    user = current_user()
+    old_status_id = card.status_id
+    old_status_name = card.status.name if card.status_id else None
     status = _resolve_status(request.form.get("status_id"))
+    new_status_id = status.id if status else old_status_id
     if status:
         card.status = status
+        card.updated_at = datetime.datetime.now()
+        card.save(only=[Card.status, Card.updated_at])
 
     # Reorder within the target column. Client sends the new ordered list.
     ordered = request.form.getlist("ordered_ids")
@@ -227,13 +241,24 @@ def move(card_id: int) -> Any:
             cid = _parse_int(raw)
             if cid is None:
                 continue
+            if cid == card.id:
+                card.position = pos
             Card.update(position=pos).where(
                 (Card.id == cid) & (Card.binder == g.binder)
             ).execute()
-    else:
-        card.save()
 
-    return "", 204
+    if status and new_status_id != old_status_id:
+        record_activity(card, user, "status_changed", {
+            "from_id": old_status_id,
+            "from_name": old_status_name,
+            "to_id": new_status_id,
+            "to_name": status.name,
+        })
+        fire_status_changed(card, user, old_status_id, new_status_id)
+
+    return jsonify({
+        "unread_count": notification_unread_count(user, g.workspace) if user else 0,
+    })
 
 
 @bp.route("/<int:card_id>/delete", methods=["POST"])

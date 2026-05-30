@@ -99,4 +99,19 @@ def humanize(activity: Activity) -> str:
         return f"{actor} attached {p.get('filename', 'a file')}"
     if k == "imported":
         return f"{actor or 'Importer'} imported this card"
+    if k == "automated":
+        name = p.get("automation_name") or "Automation"
+        action = p.get("action") or ""
+        verbs = {
+            "set_status": f"moved to “{p.get('to_name', '?')}”",
+            "set_field": f"set {p.get('field_name', 'a field')}",
+            "set_due_offset": f"set due date to {p.get('to', '—')}",
+            "notify_assignee": "notified the assignee",
+            "send_email": f"sent email to {p.get('to', '?')}",
+        }
+        what = verbs.get(action, "ran")
+        return f"Automation “{name}” {what}"
+    if k == "automation_error":
+        name = p.get("automation_name") or "Automation"
+        return f"Automation “{name}” failed: {p.get('error', '?')}"
     return f"{actor} did: {k}"

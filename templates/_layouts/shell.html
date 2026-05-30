@@ -136,6 +136,7 @@
           Chat
         </a>
         <a href="{{ url_for('notifications.show', slug=workspace.slug) }}"
+           data-notifications-link
            class="nav-link {% if nav_active == 'notifications' %}active{% endif %}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -144,7 +145,7 @@
           </svg>
           Notifications
           {% if unread_count %}
-            <span class="nav-pill">{{ unread_count }}</span>
+            <span class="nav-pill" data-notifications-count>{{ unread_count }}</span>
           {% endif %}
         </a>
       </div>

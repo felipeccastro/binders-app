@@ -1,0 +1,139 @@
+{# Inputs: prefill (Automation or None),
+            prefill_trigger_cfg (dict),
+            prefill_action {'type':..., 'config':...}.
+   Outer context provides: statuses, fields, settable_fields, action_labels,
+   trigger_labels.  #}
+
+<div class="field-inline">
+  <div class="field" style="flex:2">
+    <label>Name</label>
+    <input type="text" name="name" required
+           value="{{ prefill.name if prefill else '' }}"
+           placeholder="e.g. Close ticket when status is Resolved">
+  </div>
+  <label class="field-required" style="align-self:end;margin-bottom:0.4rem">
+    <input type="checkbox" name="active" value="1"
+           {% if (prefill is none) or prefill.active %}checked{% endif %}>
+    Active
+  </label>
+</div>
+
+<div class="field">
+  <label>Trigger</label>
+  <select name="trigger_type" data-automation-trigger>
+    {% set cur_trig = prefill.trigger_type if prefill else 'card_created' %}
+    {% for v, l in trigger_labels.items() %}
+      <option value="{{ v }}" {% if cur_trig == v %}selected{% endif %}>{{ l }}</option>
+    {% endfor %}
+  </select>
+</div>
+
+<div class="field" data-trigger-when="status_changed" hidden>
+  <label>When status becomes</label>
+  <select name="trigger_to_status_id">
+    <option value="">— any status —</option>
+    {% for s in statuses %}
+      <option value="{{ s.id }}"
+              {% if prefill_trigger_cfg.get('to_status_id') == s.id %}selected{% endif %}>
+        {{ s.name }}
+      </option>
+    {% endfor %}
+  </select>
+</div>
+
+<div class="field" data-trigger-when="field_changed" hidden>
+  <label>When this field changes</label>
+  <select name="trigger_field_id">
+    <option value="">— any field —</option>
+    {% for f in settable_fields %}
+      <option value="{{ f.id }}"
+              {% if prefill_trigger_cfg.get('field_id') == f.id %}selected{% endif %}>
+        {{ f.name }}
+      </option>
+    {% endfor %}
+  </select>
+</div>
+
+<div class="field">
+  <label>Condition <span class="field-hint">(optional, formula expression — empty means always)</span></label>
+  <input type="text" name="condition_expr" class="formula-input"
+         placeholder='{priority} = "high"'
+         value="{{ prefill.condition_expr if prefill else '' }}">
+</div>
+
+<div class="field">
+  <label>Action</label>
+  <select name="action_type" data-automation-action>
+    <option value="">— pick an action —</option>
+    {% for v, l in action_labels.items() %}
+      <option value="{{ v }}"
+              {% if prefill_action.type == v %}selected{% endif %}>{{ l }}</option>
+    {% endfor %}
+  </select>
+</div>
+
+<div class="field" data-action-when="set_status" hidden>
+  <label>Status</label>
+  <select name="action_status_id">
+    <option value="">— pick a status —</option>
+    {% for s in statuses %}
+      <option value="{{ s.id }}"
+              {% if prefill_action.type == 'set_status' and prefill_action.config.status_id == s.id %}selected{% endif %}>
+        {{ s.name }}
+      </option>
+    {% endfor %}
+  </select>
+</div>
+
+<div class="field-inline" data-action-when="set_field" hidden>
+  <div class="field" style="flex:1">
+    <label>Field</label>
+    <select name="action_field_id">
+      <option value="">— pick a field —</option>
+      {% for f in settable_fields %}
+        <option value="{{ f.id }}"
+                {% if prefill_action.type == 'set_field' and prefill_action.config.field_id == f.id %}selected{% endif %}>
+          {{ f.name }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field" style="flex:1">
+    <label>Value</label>
+    <input type="text" name="action_value"
+           value="{{ prefill_action.config.value if (prefill_action.type == 'set_field') else '' }}">
+  </div>
+</div>
+
+<div class="field" data-action-when="set_due_offset" hidden>
+  <label>Days from today
+    <span class="field-hint">(positive = future, negative = past)</span>
+  </label>
+  <input type="number" name="action_days" step="1"
+         value="{{ prefill_action.config.days if (prefill_action.type == 'set_due_offset') else '' }}">
+</div>
+
+<div class="field" data-action-when="notify_assignee" hidden>
+  <label>Message
+    <span class="field-hint">{title}, {due_date}, {field_key} placeholders work.</span>
+  </label>
+  <textarea name="action_message" rows="2"
+            placeholder="Reminder: {title} is due {due_date}.">{% if prefill_action.type == 'notify_assignee' %}{{ prefill_action.config.message }}{% endif %}</textarea>
+</div>
+
+<div class="field" data-action-when="send_email" hidden>
+  <label>Recipient
+    <span class="field-hint">Email address, or <code>assignee</code> to send to the card's assignee.</span>
+  </label>
+  <input type="text" name="action_to"
+         placeholder="assignee"
+         value="{{ prefill_action.config.to if (prefill_action.type == 'send_email') else '' }}">
+
+  <label style="margin-top:0.5rem">Subject</label>
+  <input type="text" name="action_subject"
+         value="{{ prefill_action.config.subject if (prefill_action.type == 'send_email') else '' }}">
+
+  <label style="margin-top:0.5rem">Body</label>
+  <textarea name="action_body" rows="3">{% if prefill_action.type == 'send_email' %}{{ prefill_action.config.body }}{% endif %}</textarea>
+  <span class="field-hint">If SMTP_HOST is not configured, the email is recorded in the card's activity feed but not actually delivered.</span>
+</div>

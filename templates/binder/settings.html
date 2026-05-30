@@ -380,6 +380,102 @@
       </details>
     </div>
   </section>
+
+  {% set trigger_labels = {
+    'card_created': 'Card created',
+    'status_changed': 'Status changed',
+    'field_changed': 'Field changed',
+  } %}
+  {% set action_labels = {
+    'set_status': 'Move to status',
+    'set_field': 'Set field value',
+    'set_due_offset': 'Set due date (offset from today)',
+    'notify_assignee': 'Notify assignee',
+    'send_email': 'Send email',
+  } %}
+
+  <section class="settings-section">
+    <h2 class="section-title">Automations</h2>
+    <p class="section-sub">
+      When a trigger fires on a card in this binder, optionally check a
+      condition, then run an action. Condition is a formula expression
+      evaluated against the card (e.g. <code>{priority} = "high"</code>).
+      Messages and emails support <code>{field_key}</code> placeholders.
+    </p>
+
+    <div class="card">
+      {% if automations %}
+        <ul class="automation-list">
+          {% for a in automations %}
+            {% set cfg = a.trigger_config_json | fromjson %}
+            {% set actions = a.actions_json | fromjson %}
+            {% set first = actions[0] if actions else {'type': '', 'config': {}} %}
+            <li class="automation-row">
+              <details class="automation-detail">
+                <summary class="automation-summary">
+                  <span class="automation-name">
+                    {% if not a.active %}<span class="badge badge-pending">paused</span>{% endif %}
+                    {{ a.name }}
+                  </span>
+                  <span class="automation-meta muted">
+                    {{ trigger_labels.get(a.trigger_type, a.trigger_type) }}
+                    {%- if a.trigger_type == 'status_changed' and cfg.get('to_status_id') %}
+                      → {% for s in statuses if s.id == cfg.to_status_id %}{{ s.name }}{% endfor %}
+                    {%- endif %}
+                    · {{ action_labels.get(first.type, first.type) }}
+                    {% if a.run_count %}· ran {{ a.run_count }}×{% endif %}
+                  </span>
+                </summary>
+
+                <form method="post"
+                      action="{{ url_for('binder.update_automation', slug=workspace.slug, binder_slug=binder.slug, automation_id=a.id) }}"
+                      class="automation-form">
+                  {% with prefill=a, prefill_trigger_cfg=cfg, prefill_action=first %}
+                    {% include 'binder/_automation_form.html' %}
+                  {% endwith %}
+                  <div class="automation-form-actions">
+                    <button type="submit">Save</button>
+                  </div>
+                </form>
+
+                <div class="automation-row-buttons">
+                  <form method="post"
+                        action="{{ url_for('binder.toggle_automation', slug=workspace.slug, binder_slug=binder.slug, automation_id=a.id) }}"
+                        style="display:inline">
+                    <button type="submit">{{ 'Pause' if a.active else 'Resume' }}</button>
+                  </form>
+                  <form method="post"
+                        action="{{ url_for('binder.delete_automation', slug=workspace.slug, binder_slug=binder.slug, automation_id=a.id) }}"
+                        onsubmit="return confirm('Delete automation {{ a.name }}?')"
+                        style="display:inline">
+                    <button type="submit" class="btn-delete-task">Delete</button>
+                  </form>
+                </div>
+              </details>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="section-sub" style="margin:0.25rem 0 1rem;">
+          No automations yet.
+        </p>
+      {% endif %}
+
+      <details class="automation-add">
+        <summary class="field-add-trigger">+ Add automation</summary>
+        <form method="post"
+              action="{{ url_for('binder.create_automation', slug=workspace.slug, binder_slug=binder.slug) }}"
+              class="automation-form">
+          {% with prefill=None, prefill_trigger_cfg={}, prefill_action={'type':'', 'config':{}} %}
+            {% include 'binder/_automation_form.html' %}
+          {% endwith %}
+          <div class="automation-form-actions">
+            <button type="submit">Add automation</button>
+          </div>
+        </form>
+      </details>
+    </div>
+  </section>
 </div>
 {% endblock %}
 
@@ -475,5 +571,28 @@
 
   document.querySelectorAll('[data-add-form]').forEach(wireRollup);
   document.querySelectorAll('.field-form').forEach(wireRollup);
+
+  // Automation forms: cascade trigger + action config blocks.
+  function wireAutomation(form) {
+    const trig = form.querySelector('[data-automation-trigger]');
+    const act = form.querySelector('[data-automation-action]');
+    const syncTrigger = () => {
+      const t = trig ? trig.value : '';
+      form.querySelectorAll('[data-trigger-when]').forEach(el => {
+        el.hidden = el.dataset.triggerWhen !== t;
+      });
+    };
+    const syncAction = () => {
+      const a = act ? act.value : '';
+      form.querySelectorAll('[data-action-when]').forEach(el => {
+        el.hidden = el.dataset.actionWhen !== a;
+      });
+    };
+    if (trig) trig.addEventListener('change', syncTrigger);
+    if (act) act.addEventListener('change', syncAction);
+    syncTrigger();
+    syncAction();
+  }
+  document.querySelectorAll('.automation-form').forEach(wireAutomation);
 </script>
 {% endblock %}

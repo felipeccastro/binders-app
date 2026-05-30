@@ -23,7 +23,10 @@ from peewee import DoesNotExist
 from models import Card, Comment, Notification, User, Workspace
 
 
-VALID_KINDS = ("mention", "assignment", "comment", "overdue", "due_soon", "linked")
+VALID_KINDS = (
+    "mention", "assignment", "comment", "overdue", "due_soon", "linked",
+    "automation",
+)
 
 
 def notify(
@@ -139,4 +142,10 @@ def headline(notif: Notification) -> str:
         return f"“{title}” is due soon{suffix}"
     if notif.kind == "linked":
         return f"{actor} linked “{title}”"
+    if notif.kind == "automation":
+        msg = (p.get("message") or "").strip()
+        if msg:
+            return msg
+        name = p.get("automation_name") or "Automation"
+        return f"“{name}” ran on “{title}”"
     return f"{actor}: {notif.kind}"

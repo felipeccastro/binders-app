@@ -9,6 +9,7 @@ from peewee import DoesNotExist
 from models import (
     Activity,
     Attachment,
+    Automation,
     Binder,
     Card,
     Comment,
@@ -30,6 +31,11 @@ from services.fields import (
     list_fields,
     serialize_select_options,
     unique_field_key,
+)
+from services.automations import (
+    VALID_ACTION_TYPES, VALID_TRIGGERS,
+    list_automations,
+    validate_condition as validate_automation_condition,
 )
 from services.formulas import compute_for_cards as compute_formula_values
 from services.formulas import validate as validate_formula
@@ -299,6 +305,9 @@ def settings() -> Any:
         ]
         for rid, flist in rollup_target_fields.items()
     }
+    automations = list_automations(g.binder)
+    # Settable fields for the set_field action (skip computed / relation).
+    settable_fields = [f for f in fields if f.type not in ("formula", "rollup", "relation")]
     return render_template(
         "binder/settings.html",
         user=user,
@@ -313,6 +322,10 @@ def settings() -> Any:
         rollup_relation_fields=rollup_relation_fields,
         rollup_target_fields=rollup_target_fields,
         rollup_target_fields_json=rollup_target_fields_json,
+        automations=automations,
+        settable_fields=settable_fields,
+        valid_triggers=VALID_TRIGGERS,
+        valid_action_types=VALID_ACTION_TYPES,
         role=g.workspace_role,
     )
 
@@ -737,3 +750,163 @@ def delete_view(view_id: int) -> Any:
         return redirect(url_for("binder.show", view=view.id))
     view.delete_instance()
     return redirect(url_for("binder.show"))
+
+
+# ---------------------------------------------------------------------------
+# Automation CRUD
+# ---------------------------------------------------------------------------
+
+
+def _parse_automation_form(form) -> tuple[dict, str | None]:
+    """Build {name, trigger_type, trigger_config_json, condition_expr,
+    actions_json, active} from a Flask form. Returns (data, error_message)."""
+    name = (form.get("name") or "").strip()
+    if not name:
+        return {}, "Name is required."
+
+    trigger = form.get("trigger_type")
+    if trigger not in VALID_TRIGGERS:
+        return {}, "Unknown trigger."
+    trigger_cfg: dict[str, Any] = {}
+    if trigger == "status_changed":
+        raw = (form.get("trigger_to_status_id") or "").strip()
+        if raw.isdigit():
+            sid = int(raw)
+            if Status.select().where(
+                (Status.id == sid) & (Status.binder == g.binder)
+            ).exists():
+                trigger_cfg["to_status_id"] = sid
+    elif trigger == "field_changed":
+        raw = (form.get("trigger_field_id") or "").strip()
+        if raw.isdigit():
+            fid = int(raw)
+            if FieldDef.select().where(
+                (FieldDef.id == fid) & (FieldDef.binder == g.binder)
+            ).exists():
+                trigger_cfg["field_id"] = fid
+
+    condition = (form.get("condition_expr") or "").strip()
+    err = validate_automation_condition(condition)
+    if err:
+        return {}, f"Condition: {err}"
+
+    atype = form.get("action_type")
+    if atype not in VALID_ACTION_TYPES:
+        return {}, "Pick an action."
+    action_cfg: dict[str, Any] = {}
+    if atype == "set_status":
+        raw = (form.get("action_status_id") or "").strip()
+        if not raw.isdigit():
+            return {}, "Pick a target status."
+        sid = int(raw)
+        if not Status.select().where(
+            (Status.id == sid) & (Status.binder == g.binder)
+        ).exists():
+            return {}, "Status not in this binder."
+        action_cfg["status_id"] = sid
+    elif atype == "set_field":
+        raw = (form.get("action_field_id") or "").strip()
+        if not raw.isdigit():
+            return {}, "Pick a target field."
+        fid = int(raw)
+        target = FieldDef.select().where(
+            (FieldDef.id == fid) & (FieldDef.binder == g.binder)
+        ).first()
+        if target is None:
+            return {}, "Field not in this binder."
+        if target.type in ("formula", "rollup", "relation"):
+            return {}, "Computed and relation fields can't be set by an automation."
+        action_cfg["field_id"] = fid
+        action_cfg["value"] = form.get("action_value") or ""
+    elif atype == "set_due_offset":
+        raw = (form.get("action_days") or "").strip()
+        try:
+            action_cfg["days"] = int(raw)
+        except (TypeError, ValueError):
+            return {}, "Days offset must be an integer."
+    elif atype == "notify_assignee":
+        action_cfg["message"] = (form.get("action_message") or "").strip()
+        if not action_cfg["message"]:
+            return {}, "Notification message is required."
+    elif atype == "send_email":
+        to = (form.get("action_to") or "").strip()
+        if not to:
+            return {}, "Recipient is required."
+        action_cfg["to"] = to
+        action_cfg["subject"] = (form.get("action_subject") or "").strip()
+        action_cfg["body"] = (form.get("action_body") or "").strip()
+        if not action_cfg["subject"]:
+            return {}, "Subject is required."
+
+    return {
+        "name": name,
+        "trigger_type": trigger,
+        "trigger_config_json": json.dumps(trigger_cfg),
+        "condition_expr": condition,
+        "actions_json": json.dumps([{"type": atype, "config": action_cfg}]),
+        "active": bool(form.get("active")),
+    }, None
+
+
+@bp.route("/automations/new", methods=["POST"])
+@requires("admin")
+def create_automation() -> Any:
+    data, err = _parse_automation_form(request.form)
+    if err:
+        flash(err, "error")
+        return redirect(url_for("binder.settings"))
+    last = (
+        Automation.select()
+        .where(Automation.binder == g.binder)
+        .order_by(Automation.position.desc())
+        .first()
+    )
+    pos = (last.position + 1) if last else 0
+    Automation.create(binder=g.binder, position=pos, **data)
+    return redirect(url_for("binder.settings"))
+
+
+@bp.route("/automations/<int:automation_id>", methods=["POST"])
+@requires("admin")
+def update_automation(automation_id: int) -> Any:
+    try:
+        a = Automation.get(
+            (Automation.id == automation_id) & (Automation.binder == g.binder)
+        )
+    except DoesNotExist:
+        abort(404)
+    data, err = _parse_automation_form(request.form)
+    if err:
+        flash(err, "error")
+        return redirect(url_for("binder.settings"))
+    for k, v in data.items():
+        setattr(a, k, v)
+    a.save()
+    return redirect(url_for("binder.settings"))
+
+
+@bp.route("/automations/<int:automation_id>/toggle", methods=["POST"])
+@requires("admin")
+def toggle_automation(automation_id: int) -> Any:
+    try:
+        a = Automation.get(
+            (Automation.id == automation_id) & (Automation.binder == g.binder)
+        )
+    except DoesNotExist:
+        abort(404)
+    a.active = not a.active
+    a.save()
+    return redirect(url_for("binder.settings"))
+
+
+@bp.route("/automations/<int:automation_id>/delete", methods=["POST"])
+@requires("admin")
+def delete_automation(automation_id: int) -> Any:
+    try:
+        a = Automation.get(
+            (Automation.id == automation_id) & (Automation.binder == g.binder)
+        )
+    except DoesNotExist:
+        abort(404)
+    a.delete_instance()
+    return redirect(url_for("binder.settings"))

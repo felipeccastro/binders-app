@@ -356,6 +356,30 @@ class ChatMessage(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Automations
+# ---------------------------------------------------------------------------
+
+
+class Automation(BaseModel):
+    id = AutoField()
+    binder = ForeignKeyField(Binder, backref="automations", on_delete="CASCADE")
+    name = CharField()
+    active = BooleanField(default=True)
+    trigger_type = CharField()  # card_created | status_changed | field_changed
+    trigger_config_json = TextField(default="{}")
+    condition_expr = TextField(default="")
+    actions_json = TextField(default="[]")
+    position = IntegerField(default=0)
+    last_fired_at = DateTimeField(null=True)
+    run_count = IntegerField(default=0)
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = ((("binder", "position"), False),)
+
+
+# ---------------------------------------------------------------------------
 # Slug helpers
 # ---------------------------------------------------------------------------
 
@@ -592,6 +616,7 @@ def init_db() -> None:
                 Invite,
                 ChatThread,
                 ChatMessage,
+                Automation,
             ],
             safe=True,
         )

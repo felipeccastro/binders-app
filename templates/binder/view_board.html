@@ -45,6 +45,24 @@
 {% block view_scripts %}
 <script>
   // Drag/drop between status columns (board view only).
+  function updateNotificationCount(count) {
+    if (typeof count !== 'number') return;
+    const link = document.querySelector('[data-notifications-link]');
+    if (!link) return;
+    let pill = link.querySelector('[data-notifications-count]');
+    if (count <= 0) {
+      if (pill) pill.remove();
+      return;
+    }
+    if (!pill) {
+      pill = document.createElement('span');
+      pill.className = 'nav-pill';
+      pill.dataset.notificationsCount = '';
+      link.appendChild(pill);
+    }
+    pill.textContent = count;
+  }
+
   document.querySelectorAll('.task-list').forEach(list => {
     Sortable.create(list, {
       group: 'cards',
@@ -60,10 +78,16 @@
         fd.append('status_id', newStatusId);
         orderedIds.forEach(id => fd.append('ordered_ids', id));
         fetch(`/w/{{ workspace.slug }}/b/{{ binder.slug }}/cards/${cardId}/move`,
-              { method: 'POST', body: fd });
+              { method: 'POST', body: fd })
+          .then(r => r.ok ? r.json() : null)
+          .then(data => {
+            if (data) updateNotificationCount(data.unread_count);
+          })
+          .catch(err => console.error('Card move failed', err));
         [evt.from, evt.to].forEach(list => {
-          const col = list.closest('[data-status-id]');
-          col.querySelector('.column-count').textContent = list.children.length;
+          const col = list.closest('.column');
+          const count = col && col.querySelector('.column-count');
+          if (count) count.textContent = list.querySelectorAll('.task-card').length;
         });
         const dialog = document.getElementById('edit-card-' + cardId);
         if (dialog) {

@@ -1739,6 +1739,46 @@ dialog::backdrop {
   font-size: 0.85rem;
 }
 
+/* ── Automation rows ─────────────────────────────────────── */
+
+.automation-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+}
+.automation-row {
+  border-bottom: 1px solid var(--divider, rgba(0, 0, 0, 0.08));
+  padding: 0.4rem 0;
+}
+.automation-row:last-child { border-bottom: none; }
+.automation-summary {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+.automation-name {
+  font-weight: 600;
+}
+.automation-meta {
+  font-size: 0.78rem;
+}
+.automation-form {
+  padding: 0.6rem 0 0.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.automation-form-actions {
+  margin-top: 0.35rem;
+}
+.automation-row-buttons {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
 /* ── List view ───────────────────────────────────────────── */
 
 .list-group {
