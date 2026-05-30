@@ -35,15 +35,17 @@
   <div class="dash-grid">
     {% for w in widgets %}
       <section class="dash-widget dash-widget-{{ w.kind }}">
-        <header class="dash-widget-head">
-          <h2 class="dash-widget-title">{{ widget_labels.get(w.kind, w.kind) }}</h2>
-          {% if w.total is defined %}
-            <span class="dash-widget-total">{{ w.total }}</span>
-          {% endif %}
-          {% if w.days is defined %}
-            <span class="dash-widget-sub">next {{ w.days }} days</span>
-          {% endif %}
-        </header>
+        {% if w.kind != 'status_summary' %}
+          <header class="dash-widget-head">
+            <h2 class="dash-widget-title">{{ widget_labels.get(w.kind, w.kind) }}</h2>
+            {% if w.total is defined %}
+              <span class="dash-widget-total">{{ w.total }}</span>
+            {% endif %}
+            {% if w.days is defined %}
+              <span class="dash-widget-sub">next {{ w.days }} days</span>
+            {% endif %}
+          </header>
+        {% endif %}
 
         {% if w.kind in ('overdue', 'assigned_me', 'upcoming_due') %}
           {% if w.cards %}

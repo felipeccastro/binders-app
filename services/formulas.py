@@ -517,6 +517,12 @@ def compute_for_card(card, fields: list, values: dict) -> dict[int, str]:
 
     Returns {field_id: rendered_string}.
     """
+    builtin_refs = {
+        "title": lambda: card.title,
+        "due_date": lambda: card.due_date,
+        "created_at": lambda: card.created_at,
+        "updated_at": lambda: card.updated_at,
+    }
     fields_by_key = {f.key: f for f in fields}
     formula_fields = [f for f in fields if f.type == "formula"]
     if not formula_fields:
@@ -526,6 +532,8 @@ def compute_for_card(card, fields: list, values: dict) -> dict[int, str]:
     stack: list[int] = []
 
     def resolve(key: str) -> Any:
+        if key in builtin_refs:
+            return builtin_refs[key]()
         target = fields_by_key.get(key)
         if target is None:
             raise RefError(key)

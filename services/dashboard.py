@@ -26,10 +26,10 @@ from models import Binder, Card, Dashboard, Status, User, Workspace
 
 DEFAULT_LAYOUT = {
     "widgets": [
+        {"kind": "status_summary"},
         {"kind": "assigned_me"},
         {"kind": "overdue"},
         {"kind": "upcoming_due"},
-        {"kind": "status_summary"},
     ]
 }
 
@@ -222,6 +222,10 @@ _COMPUTE = {
 def render_widgets(layout: dict, workspace: Workspace, user: User) -> list[dict[str, Any]]:
     """Compute the data payload for every widget in the layout."""
     widgets = layout.get("widgets") or []
+    widgets = sorted(
+        widgets,
+        key=lambda spec: 0 if spec.get("kind") == "status_summary" else 1,
+    )
     out: list[dict[str, Any]] = []
     for spec in widgets:
         kind = spec.get("kind")

@@ -213,11 +213,6 @@
           "type": "number"
         },
         {
-          "name": "Due date",
-          "key": "due_date",
-          "type": "date"
-        },
-        {
           "name": "Invoice type",
           "key": "invoice_type",
           "type": "select",

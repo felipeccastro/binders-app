@@ -127,6 +127,11 @@ def humanize(key: str) -> str:
 
 def field_from_key(key: str, binder_slugs: set[str]) -> dict:
     """Map a TEMPLATES.md field key to a full FieldDef-shaped dict."""
+    if key == "due_date":
+        # Cards already have a built-in due date. Keeping a custom field with
+        # the same label makes Billing-style templates show "Due date" twice.
+        return {}
+
     if key.endswith("_relation"):
         prefix = key[: -len("_relation")]
         target = RELATION_TARGETS.get(prefix)

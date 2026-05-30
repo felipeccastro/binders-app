@@ -314,11 +314,6 @@
           "type": "text"
         },
         {
-          "name": "Due date",
-          "key": "due_date",
-          "type": "date"
-        },
-        {
           "name": "Category",
           "key": "category",
           "type": "text"
@@ -368,11 +363,6 @@
           "name": "Amount",
           "key": "amount",
           "type": "number"
-        },
-        {
-          "name": "Due date",
-          "key": "due_date",
-          "type": "date"
         },
         {
           "name": "Paid date",
@@ -573,11 +563,6 @@
           "name": "Assignee",
           "key": "assignee",
           "type": "text"
-        },
-        {
-          "name": "Due date",
-          "key": "due_date",
-          "type": "date"
         },
         {
           "name": "Priority",

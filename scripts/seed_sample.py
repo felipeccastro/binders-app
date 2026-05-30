@@ -288,9 +288,9 @@ def seed_acme_school() -> None:
         for student, amount, due_d, paid_d, status, rec, notes in b_data:
             inv = make_card(
                 billing_b, student, status,
+                due=due_d,
                 fields={
                     "Amount": amount,
-                    "Due date": due_d,
                     "Paid date": paid_d,
                     "Recurrence": rec,
                     "Notes": notes,
@@ -432,10 +432,10 @@ def seed_acme_saas() -> None:
         for title, status, sev, client_name, assignee, due, cat, notes in t_data:
             ticket = make_card(
                 support_b, title, status,
+                due=due,
                 fields={
                     "Severity": sev,
                     "Assignee": assignee,
-                    "Due date": due,
                     "Category": cat,
                     "Notes": notes,
                 },
@@ -473,9 +473,9 @@ def seed_acme_saas() -> None:
         for who, amount, due_d, paid_d, status, cat, rec, notes in f_data:
             inv = make_card(
                 finance_b, who, status,
+                due=due_d,
                 fields={
                     "Amount": amount,
-                    "Due date": due_d,
                     "Paid date": paid_d,
                     "Category": cat,
                     "Recurrence": rec,
@@ -554,9 +554,9 @@ def seed_acme_saas() -> None:
         for title, status, assignee, due, prio, cat, notes in o_data:
             make_card(
                 ops_b, title, status,
+                due=due,
                 fields={
                     "Assignee": assignee,
-                    "Due date": due,
                     "Priority": prio,
                     "Category": cat,
                     "Notes": notes,

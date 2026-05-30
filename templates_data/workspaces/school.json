@@ -232,11 +232,6 @@
           "type": "number"
         },
         {
-          "name": "Due date",
-          "key": "due_date",
-          "type": "date"
-        },
-        {
           "name": "Paid date",
           "key": "paid_date",
           "type": "date"
