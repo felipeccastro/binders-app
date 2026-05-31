@@ -2,9 +2,10 @@
 
 Templates live in templates_data/workspaces/*.json. Each file has:
   - slug, name, description
-  - binders: [{name, slug, icon, statuses: [...], fields: [...]}]
+  - binders: [{name, slug, icon, statuses: [...], fields: [...], automations: [...]}]
     - status: {name, color, category}
     - field:  {name, key, type, ...type-specific config}
+    - automation: {name, trigger_type, trigger_config, condition_expr, actions}
 
 Two-pass apply: create all binders + statuses first, then create fields
 so relation targets can be resolved by slug. Idempotent against rerun:
@@ -19,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from models import (
+    Automation,
     Binder,
     FieldDef,
     Status,
@@ -118,6 +120,97 @@ def _build_field_config(spec: dict, slug_to_binder_id: dict[str, int]) -> dict:
         cfg["_via_relation_key"] = spec.get("via_relation_key")
         cfg["_target_field_key"] = spec.get("target_field_key")
     return cfg
+
+
+def _resolve_automation_config(
+    cfg: dict[str, Any],
+    status_by_name: dict[str, int],
+    field_by_key: dict[str, int],
+) -> dict[str, Any]:
+    """Resolve template-friendly status names and field keys to DB IDs."""
+    out: dict[str, Any] = {}
+    for key, value in (cfg or {}).items():
+        if key == "to_status":
+            sid = status_by_name.get(str(value).lower())
+            if sid is not None:
+                out["to_status_id"] = sid
+            continue
+        if key == "status":
+            sid = status_by_name.get(str(value).lower())
+            if sid is not None:
+                out["status_id"] = sid
+            continue
+        if key == "field":
+            fid = field_by_key.get(str(value))
+            if fid is not None:
+                out["field_id"] = fid
+            continue
+        out[key] = value
+    return out
+
+
+def _seed_automations_for_binder(binder_id: int, specs: list[dict]) -> int:
+    """Create template automations for a binder if it has none yet."""
+    if not specs:
+        return 0
+    if Automation.select().where(Automation.binder == binder_id).exists():
+        return 0
+
+    status_by_name = {
+        s.name.lower(): s.id
+        for s in Status.select().where(Status.binder == binder_id)
+    }
+    field_by_key = {
+        f.key: f.id
+        for f in FieldDef.select().where(FieldDef.binder == binder_id)
+    }
+
+    created = 0
+    for pos, spec in enumerate(specs):
+        trigger_type = spec.get("trigger_type")
+        actions = spec.get("actions") or []
+        if trigger_type not in ("card_created", "status_changed", "field_changed"):
+            continue
+        if not isinstance(actions, list) or not actions:
+            continue
+
+        resolved_actions = []
+        for action in actions:
+            if not isinstance(action, dict):
+                continue
+            atype = action.get("type")
+            if atype not in (
+                "set_status",
+                "set_field",
+                "set_due_offset",
+                "notify_assignee",
+                "send_email",
+            ):
+                continue
+            resolved_actions.append({
+                "type": atype,
+                "config": _resolve_automation_config(
+                    action.get("config") or {}, status_by_name, field_by_key
+                ),
+            })
+        if not resolved_actions:
+            continue
+
+        trigger_cfg = _resolve_automation_config(
+            spec.get("trigger_config") or {}, status_by_name, field_by_key
+        )
+        Automation.create(
+            binder=binder_id,
+            name=spec.get("name") or "Template automation",
+            active=bool(spec.get("active", True)),
+            trigger_type=trigger_type,
+            trigger_config_json=json.dumps(trigger_cfg),
+            condition_expr=spec.get("condition_expr") or "",
+            actions_json=json.dumps(resolved_actions),
+            position=pos,
+        )
+        created += 1
+    return created
 
 
 def apply_template(
@@ -243,5 +336,13 @@ def apply_template(
             required=False,
         )
         fields_created += 1
+
+    # Pass 4: automations — resolve status names and field keys to IDs.
+    for spec in binder_specs:
+        wanted_slug = spec.get("slug") or unique_binder_slug(workspace, spec["name"])
+        bid = slug_to_binder_id.get(wanted_slug)
+        if bid is None:
+            continue
+        _seed_automations_for_binder(bid, spec.get("automations") or [])
 
     return binders_created, fields_created

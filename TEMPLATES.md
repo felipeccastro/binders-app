@@ -89,11 +89,11 @@
 * due_date
 * paid_date
 * category
-* recurrence
 * notes
 
 Note: the client↔invoice relation now lives on Clients (`invoices`) so it can
-feed a Total billed rollup.
+feed a Total billed rollup. Use the new-card Repeat control when creating
+multiple scheduled invoices.
 
 ---
 
@@ -397,11 +397,11 @@ Note: the student↔class relationship moved to the Classes side (`students`).
 * amount
 * due_date
 * paid_date
-* recurrence
 * notes
 * days_to_due = DAYS({due_date}, TODAY()) (formula)
 
-Note: relation now lives on Students (`invoices`).
+Note: relation now lives on Students (`invoices`). Use the new-card Repeat
+control when creating multiple scheduled invoices.
 
 ---
 
@@ -467,10 +467,10 @@ Note: relation now lives on Students (`invoices`).
 * amount
 * due_date
 * invoice_type
-* recurrence
 * notes
 
-Note: relation now lives on Clients (`invoices`).
+Note: relation now lives on Clients (`invoices`). Use the new-card Repeat
+control when creating multiple scheduled invoices.
 
 ---
 

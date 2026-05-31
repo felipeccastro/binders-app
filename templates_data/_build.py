@@ -84,7 +84,6 @@ SELECT_PRESETS: dict[str, list[tuple[str, str]]] = {
     "payment_method":   [("Card", "blue"), ("Transfer", "purple"), ("Cash", "green"), ("Pix", "orange"), ("Check", "gray")],
     "appointment_type": [("In-person", "blue"), ("Telehealth", "purple"), ("Phone", "gray")],
     "invoice_type":     [("Service", "blue"), ("Subscription", "purple"), ("Project", "green"), ("Other", "gray")],
-    "recurrence":       [("One-off", "gray"), ("Daily", "blue"), ("Weekly", "purple"), ("Monthly", "green"), ("Quarterly", "orange"), ("Yearly", "pink")],
     "effort":           [("XS", "gray"), ("S", "blue"), ("M", "purple"), ("L", "orange"), ("XL", "red")],
 }
 
@@ -187,13 +186,16 @@ def build_workspace(slug: str, name: str, description: str, binders_spec: list[d
         # used for formulas, rollups, and parent-side relations.
         for extra in spec.get("extra") or []:
             fields.append(extra)
-        binders.append({
+        binder = {
             "name": spec["name"],
             "slug": spec["slug"],
             "icon": spec.get("icon", "folder"),
             "statuses": statuses,
             "fields": fields,
-        })
+        }
+        if spec.get("automations"):
+            binder["automations"] = spec["automations"]
+        binders.append(binder)
     return {
         "slug": slug,
         "name": name,
@@ -236,6 +238,12 @@ SAAS = build_workspace(
         ], "extra": [
             {"name": "Days to close", "key": "days_to_close", "type": "formula",
              "expr": "DAYS({expected_close_date}, TODAY())", "result_type": "number"},
+        ], "automations": [
+            {"name": "Notify assignee when a deal is won",
+             "trigger_type": "status_changed",
+             "trigger_config": {"to_status": "Won"},
+             "actions": [{"type": "notify_assignee",
+                          "config": {"message": "{title} was marked won. Create the onboarding handoff."}}]},
         ]},
         {"name": "Support", "slug": "support", "icon": "headphones", "statuses": [
             "New", "Triaged", "Waiting", "Resolved",
@@ -245,6 +253,14 @@ SAAS = build_workspace(
         ], "extra": [
             {"name": "Days to due", "key": "days_to_due", "type": "formula",
              "expr": "DAYS({due_date}, TODAY())", "result_type": "number"},
+        ], "automations": [
+            {"name": "Set new ticket due date to 3 days out",
+             "trigger_type": "card_created",
+             "actions": [{"type": "set_due_offset", "config": {"days": 3}}]},
+            {"name": "Triaged when severity changes",
+             "trigger_type": "field_changed",
+             "trigger_config": {"field": "severity"},
+             "actions": [{"type": "set_status", "config": {"status": "Triaged"}}]},
         ]},
         # Finance loses `client_relation` — Clients now defines the relation
         # forward, which lets us roll up invoices on the Client card.
@@ -252,7 +268,15 @@ SAAS = build_workspace(
             "Draft", "Pending", "Paid", "Overdue",
         ], "fields": [
             "amount", "due_date", "paid_date",
-            "category", "recurrence", "notes",
+            "category", "notes",
+        ], "automations": [
+            {"name": "Send receipt note when invoice is paid",
+             "trigger_type": "status_changed",
+             "trigger_config": {"to_status": "Paid"},
+             "actions": [{"type": "send_email",
+                          "config": {"to": "assignee",
+                                     "subject": "Invoice paid: {title}",
+                                     "body": "The invoice for {title} was marked paid."}}]},
         ]},
         {"name": "Product", "slug": "product", "icon": "package", "statuses": [
             "Idea", "Planned", "In Progress", "Review", "Shipped",
@@ -267,6 +291,10 @@ SAAS = build_workspace(
         ], "extra": [
             {"name": "Days to due", "key": "days_to_due", "type": "formula",
              "expr": "DAYS({due_date}, TODAY())", "result_type": "number"},
+        ], "automations": [
+            {"name": "Set new invoice due date to 14 days out",
+             "trigger_type": "card_created",
+             "actions": [{"type": "set_due_offset", "config": {"days": 14}}]},
         ]},
     ],
 )
@@ -301,12 +329,25 @@ AGENCY = build_workspace(
         ], "extra": [
             {"name": "Days to deadline", "key": "days_to_deadline", "type": "formula",
              "expr": "DAYS({deadline}, TODAY())", "result_type": "number"},
+        ], "automations": [
+            {"name": "Set active project deadline 30 days out",
+             "trigger_type": "status_changed",
+             "trigger_config": {"to_status": "Active"},
+             "actions": [{"type": "set_due_offset", "config": {"days": 30}}]},
         ]},
         {"name": "Finance", "slug": "finance", "icon": "dollar-sign", "statuses": [
             "Draft", "Sent", "Paid", "Overdue",
         ], "fields": [
             "amount", "due_date", "invoice_type",
             "paid_date", "notes",
+        ], "automations": [
+            {"name": "Send receipt note when invoice is paid",
+             "trigger_type": "status_changed",
+             "trigger_config": {"to_status": "Paid"},
+             "actions": [{"type": "send_email",
+                          "config": {"to": "assignee",
+                                     "subject": "Invoice paid: {title}",
+                                     "body": "The invoice for {title} was marked paid."}}]},
         ]},
         {"name": "Content", "slug": "content", "icon": "edit-3", "statuses": [
             "Idea", "Draft", "Review", "Scheduled", "Published",
@@ -350,6 +391,10 @@ CLINIC = build_workspace(
         ], "fields": [
             "amount", "due_date", "payment_method",
             "paid_date", "notes",
+        ], "automations": [
+            {"name": "Set new bill due date to 14 days out",
+             "trigger_type": "card_created",
+             "actions": [{"type": "set_due_offset", "config": {"days": 14}}]},
         ]},
         {"name": "Support", "slug": "support", "icon": "headphones", "statuses": [
             "New", "Waiting", "Resolved",
@@ -397,10 +442,14 @@ SCHOOL = build_workspace(
             "Pending", "Paid", "Overdue",
         ], "fields": [
             "amount", "due_date", "paid_date",
-            "recurrence", "notes",
+            "notes",
         ], "extra": [
             {"name": "Days to due", "key": "days_to_due", "type": "formula",
              "expr": "DAYS({due_date}, TODAY())", "result_type": "number"},
+        ], "automations": [
+            {"name": "Set new invoice due date to 14 days out",
+             "trigger_type": "card_created",
+             "actions": [{"type": "set_due_offset", "config": {"days": 14}}]},
         ]},
     ],
 )
@@ -433,12 +482,25 @@ CONSULTANCY = build_workspace(
         ], "extra": [
             {"name": "Days to deadline", "key": "days_to_deadline", "type": "formula",
              "expr": "DAYS({deadline}, TODAY())", "result_type": "number"},
+        ], "automations": [
+            {"name": "Set active engagement deadline 45 days out",
+             "trigger_type": "status_changed",
+             "trigger_config": {"to_status": "Active"},
+             "actions": [{"type": "set_due_offset", "config": {"days": 45}}]},
         ]},
         {"name": "Finance", "slug": "finance", "icon": "dollar-sign", "statuses": [
             "Draft", "Sent", "Paid", "Overdue",
         ], "fields": [
             "amount", "due_date", "invoice_type",
-            "recurrence", "notes",
+            "notes",
+        ], "automations": [
+            {"name": "Send receipt note when invoice is paid",
+             "trigger_type": "status_changed",
+             "trigger_config": {"to_status": "Paid"},
+             "actions": [{"type": "send_email",
+                          "config": {"to": "assignee",
+                                     "subject": "Invoice paid: {title}",
+                                     "body": "The invoice for {title} was marked paid."}}]},
         ]},
         {"name": "Knowledge", "slug": "knowledge", "icon": "book-open", "statuses": [
             "Draft", "Approved", "Deprecated",

@@ -1,6 +1,8 @@
 """Card CRUD routes. Scoped to a binder via /w/<slug>/b/<binder_slug>."""
 
+import calendar
 import datetime
+import uuid
 from typing import Any
 
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
@@ -100,6 +102,46 @@ def _parse_due(raw: str | None) -> datetime.date | None:
         return None
 
 
+_REPEAT_FREQS = ("daily", "weekly", "monthly", "yearly")
+_REPEAT_MAX = 60
+
+
+def _parse_repeat(form) -> tuple[str | None, int]:
+    """Return (frequency, count) or (None, 1) if no repeat is requested."""
+    freq = (form.get("repeat_freq") or "").strip().lower()
+    if freq not in _REPEAT_FREQS:
+        return None, 1
+    raw = form.get("repeat_count")
+    try:
+        count = int(raw) if raw else 1
+    except (TypeError, ValueError):
+        count = 1
+    count = max(1, min(_REPEAT_MAX, count))
+    if count < 2:
+        return None, 1
+    return freq, count
+
+
+def _add_months(d: datetime.date, months: int) -> datetime.date:
+    total = d.month - 1 + months
+    year = d.year + total // 12
+    month = total % 12 + 1
+    day = min(d.day, calendar.monthrange(year, month)[1])
+    return datetime.date(year, month, day)
+
+
+def _step_date(base: datetime.date, freq: str, i: int) -> datetime.date:
+    if freq == "daily":
+        return base + datetime.timedelta(days=i)
+    if freq == "weekly":
+        return base + datetime.timedelta(weeks=i)
+    if freq == "monthly":
+        return _add_months(base, i)
+    if freq == "yearly":
+        return _add_months(base, i * 12)
+    return base
+
+
 @bp.route("/new", methods=["POST"])
 def create() -> Any:
     user = current_user()
@@ -116,6 +158,10 @@ def create() -> Any:
     )
     assignee = _resolve_assignee(request.form.get("assignee_id"))
     due_date = _parse_due(request.form.get("due_date"))
+    description = request.form.get("description", "").strip()
+
+    freq, count = _parse_repeat(request.form)
+    batch_id = uuid.uuid4().hex if count > 1 else None
 
     # Append at the end of the chosen column.
     last_pos = (
@@ -124,26 +170,34 @@ def create() -> Any:
         .order_by(Card.position.desc())
         .first()
     )
-    position = (last_pos.position + 1) if last_pos else 0
+    next_position = (last_pos.position + 1) if last_pos else 0
 
-    card = Card.create(
-        binder=g.binder,
-        title=title,
-        description_md=request.form.get("description", "").strip(),
-        status=status,
-        assignee=assignee,
-        due_date=due_date,
-        created_by=user,
-        position=position,
-    )
-    record_activity(card, user, "created")
-    if assignee is not None and assignee != user:
+    first_card: Card | None = None
+    for i in range(count):
+        card_title = f"{title} {i + 1}/{count}" if count > 1 else title
+        card_due = _step_date(due_date, freq, i) if (due_date and freq) else due_date
+        card = Card.create(
+            binder=g.binder,
+            title=card_title,
+            description_md=description,
+            status=status,
+            assignee=assignee,
+            due_date=card_due,
+            created_by=user,
+            position=next_position + i,
+        )
+        record_activity(card, user, "created", batch_id=batch_id)
+        for err in apply_form(card, request.form):
+            flash(err, "error")
+        index_card(card)
+        fire_card_created(card, user)
+        if first_card is None:
+            first_card = card
+
+    if assignee is not None and assignee != user and first_card is not None:
         from services.notifications import notify
-        notify(assignee, "assignment", card, actor=user)
-    for err in apply_form(card, request.form):
-        flash(err, "error")
-    index_card(card)
-    fire_card_created(card, user)
+        notify(assignee, "assignment", first_card, actor=user)
+
     return redirect(_board_url())
 
 

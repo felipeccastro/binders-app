@@ -1254,6 +1254,33 @@ dialog::backdrop {
   font-size: 0.8125rem;
 }
 
+.repeat-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.repeat-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.repeat-count[hidden] { display: none; }
+.repeat-count-x { color: var(--muted); }
+.repeat-count-input {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 0.3125rem 0.5rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  width: 4rem;
+}
+.repeat-count-hint { color: var(--muted); }
+
 /* ── Settings: status list ───────────────────────────────── */
 
 .settings-section { margin-bottom: 2rem; }

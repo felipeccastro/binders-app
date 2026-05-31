@@ -292,7 +292,6 @@ def seed_acme_school() -> None:
                 fields={
                     "Amount": amount,
                     "Paid date": paid_d,
-                    "Recurrence": rec,
                     "Notes": notes,
                 },
             )
@@ -478,7 +477,6 @@ def seed_acme_saas() -> None:
                     "Amount": amount,
                     "Paid date": paid_d,
                     "Category": cat,
-                    "Recurrence": rec,
                     "Notes": notes,
                 },
             )

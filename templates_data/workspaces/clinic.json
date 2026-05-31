@@ -237,6 +237,20 @@
           "key": "notes",
           "type": "textarea"
         }
+      ],
+      "automations": [
+        {
+          "name": "Set new bill due date to 14 days out",
+          "trigger_type": "card_created",
+          "actions": [
+            {
+              "type": "set_due_offset",
+              "config": {
+                "days": 14
+              }
+            }
+          ]
+        }
       ]
     },
     {

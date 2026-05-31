@@ -161,6 +161,23 @@
           "expr": "DAYS({deadline}, TODAY())",
           "result_type": "number"
         }
+      ],
+      "automations": [
+        {
+          "name": "Set active engagement deadline 45 days out",
+          "trigger_type": "status_changed",
+          "trigger_config": {
+            "to_status": "Active"
+          },
+          "actions": [
+            {
+              "type": "set_due_offset",
+              "config": {
+                "days": 45
+              }
+            }
+          ]
+        }
       ]
     },
     {
@@ -223,46 +240,28 @@
           ]
         },
         {
-          "name": "Recurrence",
-          "key": "recurrence",
-          "type": "select",
-          "options": [
-            {
-              "value": "one_off",
-              "label": "One-off",
-              "color": "gray"
-            },
-            {
-              "value": "daily",
-              "label": "Daily",
-              "color": "blue"
-            },
-            {
-              "value": "weekly",
-              "label": "Weekly",
-              "color": "purple"
-            },
-            {
-              "value": "monthly",
-              "label": "Monthly",
-              "color": "green"
-            },
-            {
-              "value": "quarterly",
-              "label": "Quarterly",
-              "color": "orange"
-            },
-            {
-              "value": "yearly",
-              "label": "Yearly",
-              "color": "pink"
-            }
-          ]
-        },
-        {
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        }
+      ],
+      "automations": [
+        {
+          "name": "Send receipt note when invoice is paid",
+          "trigger_type": "status_changed",
+          "trigger_config": {
+            "to_status": "Paid"
+          },
+          "actions": [
+            {
+              "type": "send_email",
+              "config": {
+                "to": "assignee",
+                "subject": "Invoice paid: {title}",
+                "body": "The invoice for {title} was marked paid."
+              }
+            }
+          ]
         }
       ]
     },
