@@ -31,7 +31,7 @@
       {% endif %}
     </ul>
 
-    <form method="post" action="{{ url_for('imports.commit', slug=workspace.slug, token=token) }}"
+    <form method="post" data-turbo="false" action="{{ url_for('imports.commit', slug=workspace.slug, token=token) }}"
           class="import-actions">
       <a href="{{ url_for('imports.map_columns', slug=workspace.slug, token=token) }}"
          class="btn-cancel-task">Back to mapping</a>

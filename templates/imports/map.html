@@ -11,7 +11,7 @@
 </header>
 
 <div class="page-body import-page-body">
-  <form method="post" action="{{ url_for('imports.preview', slug=workspace.slug, token=token) }}">
+  <form method="post" data-turbo="false" action="{{ url_for('imports.preview', slug=workspace.slug, token=token) }}">
     <section class="import-section">
       <h2 class="section-title">Target binder</h2>
       {% if not target_binder %}

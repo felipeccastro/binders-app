@@ -20,7 +20,7 @@
       become fields. You'll review the mapping before anything gets created.
     </p>
 
-    <form method="post" enctype="multipart/form-data"
+    <form method="post" data-turbo="false" enctype="multipart/form-data"
           action="{{ url_for('imports.upload', slug=workspace.slug) }}"
           class="import-form">
       <div class="field">

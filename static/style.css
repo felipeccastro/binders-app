@@ -2,6 +2,18 @@
   navigation: auto;
 }
 
+/* Turbo sets aria-busy="true" on the elements it manages during a visit: on
+   <html> for the whole navigation, and on the submitted <form> while it's in
+   flight. oat.css turns any [aria-busy=true] into a centered ::before spinner
+   (meant for buttons and the like), so on <html> it became an in-flow band at
+   the top of the page, and on the card edit <form> it became a spinner in the
+   card body on save. We don't want a spinner on either — Turbo's own progress
+   bar is the navigation indicator — so suppress it on exactly the elements
+   Turbo auto-marks. oat's spinner on real elements (explicit aria-busy /
+   data-spinner) is untouched. (Unlayered, so it wins over oat's @layer rule.) */
+html[aria-busy]::before,
+form[aria-busy]::before { content: none; }
+
 :root {
   color-scheme: dark;
 

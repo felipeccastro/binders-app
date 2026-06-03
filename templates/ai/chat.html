@@ -245,8 +245,10 @@
   //    is restored from the back/forward cache (which can happen even
   //    with no-store on some browsers), force a reload so the thread is
   //    fresh.
-  window.addEventListener('pageshow', e => {
+  window.removeEventListener('pageshow', window.__bChatPageshow);
+  window.__bChatPageshow = e => {
     if (e.persisted) window.location.reload();
-  });
+  };
+  window.addEventListener('pageshow', window.__bChatPageshow);
 </script>
 {% endblock %}

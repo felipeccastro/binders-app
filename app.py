@@ -4,7 +4,7 @@ import json
 import os
 from typing import Any
 
-from flask import Flask, g, redirect, url_for
+from flask import Flask, g, redirect, request, url_for
 from peewee import DoesNotExist
 
 from models import db, init_db
@@ -104,6 +104,27 @@ def create_app() -> Flask:
             db.close()
 
     app.before_request(require_login_before_request)
+
+    @app.after_request
+    def _turbo_form_errors(resp: Any) -> Any:
+        # Turbo refuses to render a non-redirect 200 response to a mutating
+        # form submit ("Form responses must redirect to another location"),
+        # which would silently swallow our validation-error pages. Every
+        # successful mutating request in this app redirects (POST/redirect/GET),
+        # so the only 200 HTML responses to a non-GET request are exactly those
+        # re-rendered error pages — re-flag them 422 so Turbo renders them in
+        # place. JSON endpoints (e.g. card move) are untouched.
+        # The import wizard and public form-fill legitimately answer a POST
+        # with a 200 next step (not an error); their forms opt out of Turbo
+        # (data-turbo="false") and submit natively, so leave those 200s alone.
+        if (
+            request.method not in ("GET", "HEAD", "OPTIONS")
+            and resp.status_code == 200
+            and resp.mimetype == "text/html"
+            and request.blueprint not in ("imports", "forms_public")
+        ):
+            resp.status_code = 422
+        return resp
 
     @app.context_processor
     def inject_globals() -> dict[str, Any]:

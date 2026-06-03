@@ -227,12 +227,17 @@
     });
 
     // Keyboard: ⌘K / Ctrl-K opens; Esc closes (default for <dialog>).
-    document.addEventListener('keydown', e => {
+    // Turbo re-runs this script on every <body> swap, so document-level
+    // listeners are registered remove-then-add: exactly one stays live and it
+    // closes over the current page's palette rather than a detached one.
+    document.removeEventListener('keydown', window.__bPaletteKey);
+    window.__bPaletteKey = e => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         open();
       }
-    });
+    };
+    document.addEventListener('keydown', window.__bPaletteKey);
 
     // Search link in sidebar opens the palette on regular click (not modified).
     document.querySelectorAll('[data-palette-open]').forEach(el => {
@@ -310,12 +315,16 @@
     });
     cancelBtn.addEventListener('click', close);
 
-    document.addEventListener('click', e => {
+    // Remove-then-add so Turbo body swaps don't stack duplicate listeners
+    // (each would re-fire open() → showModal() on an already-open dialog).
+    document.removeEventListener('click', window.__bConfirmClick, true);
+    window.__bConfirmClick = e => {
       const btn = e.target.closest('[data-confirm]');
       if (!btn || btn.dataset.confirmed === '1') return;
       e.preventDefault();
       open(btn);
-    }, true);
+    };
+    document.addEventListener('click', window.__bConfirmClick, true);
   })();
 </script>
 
@@ -327,12 +336,14 @@
   (() => {
     const app = document.querySelector('[data-sidebar-layout]');
     if (!app) return;
-    document.addEventListener('click', e => {
+    document.removeEventListener('click', window.__bSidebarOutside);
+    window.__bSidebarOutside = e => {
       if (!app.hasAttribute('data-sidebar-open')) return;
       if (e.target.closest('[data-sidebar]')) return;       // click inside sidebar
       if (e.target.closest('[data-sidebar-toggle]')) return; // toggle handles itself
       app.removeAttribute('data-sidebar-open');
-    });
+    };
+    document.addEventListener('click', window.__bSidebarOutside);
   })();
 
   // Sidebar collapse: toggle a flag on .app and persist it. The CSS handles
@@ -357,11 +368,13 @@
   // already closes on Esc; this is the symmetric mouse behavior. The click
   // hits `dialog` itself only when the user clicks outside any child element,
   // i.e. on the backdrop padding area.
-  document.addEventListener('click', e => {
+  document.removeEventListener('click', window.__bDialogBackdrop);
+  window.__bDialogBackdrop = e => {
     const dlg = e.target.closest('dialog');
     if (!dlg || !dlg.open) return;
     if (e.target === dlg) dlg.close();
-  });
+  };
+  document.addEventListener('click', window.__bDialogBackdrop);
 
   // Card description editor: sync the contenteditable HTML into a hidden
   // <input name="description"> so it ships with the form POST, and keep the

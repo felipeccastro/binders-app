@@ -4,7 +4,7 @@
     <button class="dialog-close" type="button"
             commandfor="import-into-binder" command="close">✕</button>
   </div>
-  <form method="post" enctype="multipart/form-data"
+  <form method="post" data-turbo="false" enctype="multipart/form-data"
         action="{{ url_for('imports.upload', slug=workspace.slug) }}">
     <input type="hidden" name="target_binder" value="{{ binder.id }}">
     <div class="dialog-body">
