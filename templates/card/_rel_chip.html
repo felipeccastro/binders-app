@@ -1,0 +1,12 @@
+{# A single relation chip. Inputs: chip_card_id, chip_field_id,
+   chip_binder_slug, linked (the linked Card). Rendered both inline in
+   _fields.html and standalone by the link route (for fetch-based linking). #}
+<li class="rel-chip">
+  <a class="rel-chip-link"
+     href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=chip_binder_slug) }}?card={{ linked.id }}">
+    {{ linked.title }}
+  </a>
+  <button form="rel-unlink-{{ chip_card_id }}-{{ chip_field_id }}"
+          name="target_card_id" value="{{ linked.id }}"
+          type="submit" class="rel-chip-x" title="Unlink">✕</button>
+</li>

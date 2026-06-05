@@ -370,16 +370,26 @@ def link(card_id: int) -> Any:
     except DoesNotExist:
         abort(404)
 
+    # The picker links via fetch (see shell.html) to avoid a full-page reload
+    # that resets the modal scroll; respond with just the new chip fragment.
+    wants_fragment = request.headers.get("X-Requested-With") == "fetch"
+
     field = _resolve_relation_field(request.form.get("field_id"))
     if field is None:
+        if wants_fragment:
+            abort(422)
         flash("Unknown relation field.", "error")
         return redirect(_board_url() + f"?card={card.id}")
     target = _resolve_target_card(request.form.get("target_card_id"), field)
     if target is None:
+        if wants_fragment:
+            abort(422)
         flash("Couldn't link — target card not found.", "error")
         return redirect(_board_url() + f"?card={card.id}")
     link_row = add_link(card, target, field)
     if link_row is None:
+        if wants_fragment:
+            abort(422)
         flash("Couldn't create that link.", "error")
     else:
         record_activity(card, current_user(), "linked", {
@@ -388,6 +398,15 @@ def link(card_id: int) -> Any:
             "field_id": field.id,
             "field_name": field.name,
         })
+    if wants_fragment:
+        return render_template(
+            "card/_rel_chip.html",
+            workspace=g.workspace,
+            chip_card_id=card.id,
+            chip_field_id=field.id,
+            chip_binder_slug=target.binder.slug,
+            linked=target,
+        )
     return redirect(_board_url() + f"?card={card.id}")
 
 
@@ -397,13 +416,20 @@ def unlink(card_id: int) -> Any:
         card = Card.get((Card.id == card_id) & (Card.binder == g.binder))
     except DoesNotExist:
         abort(404)
+    # The chip's ✕ unlinks via fetch (see shell.html) to avoid a full reload.
+    wants_fragment = request.headers.get("X-Requested-With") == "fetch"
+
     field = _resolve_relation_field(request.form.get("field_id"))
     target_id = _parse_int(request.form.get("target_card_id"))
     if field is None or target_id is None:
+        if wants_fragment:
+            abort(422)
         return redirect(_board_url() + f"?card={card.id}")
     try:
         target = Card.get_by_id(target_id)
     except DoesNotExist:
+        if wants_fragment:
+            abort(422)
         return redirect(_board_url() + f"?card={card.id}")
     if remove_link(card, target, field):
         record_activity(card, current_user(), "unlinked", {
@@ -412,4 +438,6 @@ def unlink(card_id: int) -> Any:
             "field_id": field.id,
             "field_name": field.name,
         })
+    if wants_fragment:
+        return "", 204
     return redirect(_board_url() + f"?card={card.id}")

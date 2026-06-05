@@ -1,0 +1,35 @@
+- Permissions
+- Portals per user type
+- Forms - single public form
+- AI tools for creating/updating
+- Register page
+    - public form
+    - Canonical Binder - Clients
+- Help / support
+    - Canonical Binder - Support 
+- Billing
+    - Canonical Binder - Finance
+- Stripe setup
+- Landing Page
+- Performance test (large seed)
+- Postmark emails
+- Settings: change password
+- Settings: dark mode
+- Forgot password
+- Rate limiting
+- Terms of Service and Privacy Policy
+- Google Signup
+- Dev environment
+- Production environment
+- Postgres
+- Db Migrations
+- Save attachments to Postgres/Backblaze?
+- Offsite Backup Backblaze
+- Wire dev/app domains
+- Demo site
+    - Reset every hour
+
+Launch
+- Hacker News
+- Reddit
+- Product Hunt

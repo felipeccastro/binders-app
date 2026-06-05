@@ -107,17 +107,11 @@
           {% if rel_entry %}
             {% set candidates = link_candidates.get((card.id, f.id), []) %}
             <div class="rel-picker">
-              <ul class="rel-chips">
+              <ul class="rel-chips" id="rel-chips-{{ card.id }}-{{ f.id }}">
                 {% for linked in rel_entry.cards %}
-                  <li class="rel-chip">
-                    <a class="rel-chip-link"
-                       href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=rel_entry.binder.slug) }}?card={{ linked.id }}">
-                      {{ linked.title }}
-                    </a>
-                    <button form="rel-unlink-{{ card.id }}-{{ f.id }}"
-                            name="target_card_id" value="{{ linked.id }}"
-                            type="submit" class="rel-chip-x" title="Unlink">✕</button>
-                  </li>
+                  {% with chip_card_id=card.id, chip_field_id=f.id, chip_binder_slug=rel_entry.binder.slug %}
+                    {% include 'card/_rel_chip.html' %}
+                  {% endwith %}
                 {% endfor %}
                 {% if candidates %}
                   <li>

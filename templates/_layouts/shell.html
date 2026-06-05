@@ -417,6 +417,68 @@
     dlg.addEventListener('close', () => { search.value = ''; apply(); });
   });
 
+  // Relation link/unlink without a full-page reload. A plain submit would let
+  // Turbo swap the whole <body> and reopen the modal scrolled back to the top
+  // (the "flash"). Instead we POST via fetch and patch the chip list in place.
+  // Delegated (capture phase) so chips inserted later are handled too.
+  document.removeEventListener('click', window.__bRelLink, true);
+  window.__bRelLink = async (e) => {
+    const linkBtn = e.target.closest('.rel-pick-item');     // picker → add a chip
+    const unlinkBtn = e.target.closest('.rel-chip-x');      // chip ✕ → remove it
+    const btn = linkBtn || unlinkBtn;
+    if (!btn) return;
+    const form = document.getElementById(btn.getAttribute('form'));
+    if (!form) return;            // e.g. Configure-filter ✕ (no form) → leave alone
+    e.preventDefault();
+
+    const body = new FormData(form);
+    body.set('target_card_id', btn.value);
+    let resp;
+    try {
+      resp = await fetch(form.action, {
+        method: 'POST', body, headers: { 'X-Requested-With': 'fetch' },
+      });
+    } catch (_) { resp = null; }
+    if (!resp || !resp.ok) { form.requestSubmit(btn); return; }  // fall back to full submit
+
+    // form id is "rel-link-{c}-{f}" / "rel-unlink-{c}-{f}" → field key "{c}-{f}".
+    const key = form.id.replace(/^rel-(?:un)?link-/, '');
+    const chips = document.getElementById('rel-chips-' + key);
+    const dlg = document.getElementById('rel-pick-' + key);
+
+    if (linkBtn) {
+      const tpl = document.createElement('template');
+      tpl.innerHTML = (await resp.text()).trim();
+      const chip = tpl.content.firstElementChild;
+      if (chip && chips) {
+        const addLi = chips.querySelector('.rel-add-btn')?.closest('li');
+        chips.insertBefore(chip, addLi || null);
+      }
+      btn.closest('li')?.remove();      // drop from picker — can't link the same card twice
+      dlg?.close();
+    } else {
+      const chip = btn.closest('.rel-chip');
+      const title = chip?.querySelector('.rel-chip-link')?.textContent.trim() || '';
+      chip?.remove();
+      // Return the card to the picker so it can be re-linked without a reload.
+      const list = dlg?.querySelector('.rel-pick-list');
+      if (list && !list.querySelector('.rel-pick-item[value="' + btn.value + '"]')) {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.setAttribute('form', 'rel-link-' + key);
+        b.type = 'submit';
+        b.name = 'target_card_id';
+        b.value = btn.value;
+        b.className = 'rel-pick-item';
+        b.dataset.title = title.toLowerCase();
+        b.textContent = title;
+        li.appendChild(b);
+        list.appendChild(li);
+      }
+    }
+  };
+  document.addEventListener('click', window.__bRelLink, true);
+
   // Configure-board relation filter: keep chips + hidden inputs in sync with
   // the dialog's checkboxes. When the user toggles a checkbox, update the
   // matching picker container in the Configure form.

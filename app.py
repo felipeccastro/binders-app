@@ -117,11 +117,15 @@ def create_app() -> Flask:
         # The import wizard and public form-fill legitimately answer a POST
         # with a 200 next step (not an error); their forms opt out of Turbo
         # (data-turbo="false") and submit natively, so leave those 200s alone.
+        # Our own fetch()-driven requests (relation link/unlink) handle the
+        # response themselves and must keep their real 200 status — they never
+        # go through Turbo, so the redirect rule doesn't apply.
         if (
             request.method not in ("GET", "HEAD", "OPTIONS")
             and resp.status_code == 200
             and resp.mimetype == "text/html"
             and request.blueprint not in ("imports", "forms_public")
+            and request.headers.get("X-Requested-With") != "fetch"
         ):
             resp.status_code = 422
         return resp
