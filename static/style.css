@@ -548,6 +548,15 @@ dialog::backdrop {
   width: min(660px, 96vw);
   max-height: 90vh;
   padding: 0;
+  /* Close instantly. oat.css gives every <dialog> a .15s fade/scale transition
+     in BOTH directions and keeps it displayed for that .15s on close (display
+     allow-discrete). But by then [open] is gone, so the `display:flex` column
+     layout below no longer applies and the head/body/footer reflow into block
+     flow for ~150ms — the "flash of unstyled content" on close. Zeroing the
+     transition on the closed state removes that window. The [open] rule re-adds
+     it so the entrance animation is preserved (the browser reads the transition
+     from the after-change state, which on open is [open]). */
+  transition: none;
 }
 /* Only switch to flex layout when the dialog is actually open — otherwise we
    override the browser's default `display: none` on closed <dialog>, which
@@ -555,6 +564,12 @@ dialog::backdrop {
 .task-dialog[open] {
   display: flex;
   flex-direction: column;
+  transition: opacity .15s ease, transform .15s ease,
+              overlay .15s ease allow-discrete, display .15s ease allow-discrete;
+}
+/* Match the dialog: no lingering backdrop fade on close. */
+.task-dialog::backdrop {
+  transition: none;
 }
 
 .task-id-badge {

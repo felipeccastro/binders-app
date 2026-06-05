@@ -1,5 +1,8 @@
+. setup binders email
+. setup Github
 - Permissions
 - Portals per user type
+- Postmark emails
 - Forms - single public form
 - AI tools for creating/updating
 - Register page
@@ -12,7 +15,6 @@
 - Stripe setup
 - Landing Page
 - Performance test (large seed)
-- Postmark emails
 - Settings: change password
 - Settings: dark mode
 - Forgot password
@@ -28,6 +30,8 @@
 - Wire dev/app domains
 - Demo site
     - Reset every hour
+
+- Export backup to Sqlite instead of Backblaze?
 
 Launch
 - Hacker News
