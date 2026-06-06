@@ -14,6 +14,7 @@
     - Canonical Binder - Finance
 - Stripe setup
 - Landing Page
+- Security
 - Performance test (large seed)
 - Settings: change password
 - Settings: dark mode
