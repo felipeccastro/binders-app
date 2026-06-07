@@ -84,24 +84,33 @@
 {% endblock %}
 
 {% block dialogs %}
-{% if new_invite_url %}
-<dialog id="invite-created">
+{% if pending_invite %}
+<dialog id="invite-message">
   <div class="dialog-head">
-    <span class="dialog-title">Invite link ready</span>
-    <button class="dialog-close" commandfor="invite-created" command="close">✕</button>
+    <span class="dialog-title">Send invite to {{ pending_invite.email }}</span>
+    <button class="dialog-close" commandfor="invite-message" command="close">✕</button>
   </div>
-  <div class="dialog-body">
-    <p style="font-size:.875rem; color:var(--muted); margin:0 0 .75rem">
-      Share this link with the invitee. It can only be used once.
-    </p>
-    <code style="display:block; background:#f4f4f5; padding:.625rem .75rem;
-                 border-radius:6px; font-size:.8125rem; word-break:break-all;
-                 color:var(--text)">{{ new_invite_url }}</code>
-  </div>
-  <div class="dialog-foot">
-    <button commandfor="invite-created" command="close">Done</button>
-  </div>
+  <form method="post"
+        action="{{ url_for('members.send_invite', slug=workspace.slug, token=pending_invite.token) }}">
+    <div class="dialog-body">
+      <p style="font-size:.875rem; color:var(--muted); margin:0 0 .75rem">
+        Add a personal note — it'll appear in the invitation email along with
+        the join button.
+      </p>
+      <div class="field">
+        <label for="invite-msg">Message</label>
+        <textarea id="invite-msg" name="message" rows="7"
+                  style="width:100%; resize:vertical; font:inherit; line-height:1.5"
+                  >{{ default_message }}</textarea>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" commandfor="invite-message" command="close"
+              class="btn-cancel-task">Cancel</button>
+      <button type="submit">Send email</button>
+    </div>
+  </form>
 </dialog>
-<script>document.getElementById('invite-created').showModal();</script>
+<script>document.getElementById('invite-message').showModal();</script>
 {% endif %}
 {% endblock %}

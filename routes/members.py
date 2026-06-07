@@ -8,6 +8,7 @@ from peewee import DoesNotExist
 
 from models import Invite, User, WorkspaceMember
 from services.auth import current_user, load_workspace, requires
+from services.mailer import Mailer, MailerError
 
 
 bp = Blueprint("members", __name__, url_prefix="/w/<slug>/members")
@@ -29,10 +30,24 @@ def _add_slug(endpoint: str, values: dict[str, Any]) -> None:
         values["slug"] = g.workspace.slug
 
 
+def _invite_url(invite: Invite) -> str:
+    return request.host_url.rstrip("/") + url_for("auth.register", token=invite.token)
+
+
+def _default_invite_message(inviter: User, role: str) -> str:
+    return (
+        f"Hi,\n\n"
+        f"{inviter.name} has invited you to join the \"{g.workspace.name}\" "
+        f"workspace on Binders as {'an' if role == 'admin' else 'a'} {role}.\n\n"
+        f"Click the button below to accept and set up your account — looking "
+        f"forward to working together!"
+    )
+
+
 @bp.route("/", methods=["GET", "POST"])
 def show() -> Any:
     user = current_user()
-    new_invite_url = None
+    pending_invite = None  # set on POST → opens the "edit message" dialog
 
     if request.method == "POST":
         if g.workspace_role not in ("owner", "admin"):
@@ -45,17 +60,13 @@ def show() -> Any:
             flash("Email is required.", "error")
         else:
             token = secrets.token_urlsafe(32)
-            Invite.create(
+            pending_invite = Invite.create(
                 workspace=g.workspace,
                 email=email,
                 token=token,
                 role=role,
                 invited_by=user,
             )
-            new_invite_url = request.host_url.rstrip("/") + url_for(
-                "auth.register", token=token
-            )
-            flash(f"Invite created for {email}.", "success")
 
     members = list(
         WorkspaceMember.select()
@@ -75,6 +86,40 @@ def show() -> Any:
         workspace=g.workspace,
         members=members,
         invites=invites,
-        new_invite_url=new_invite_url,
+        pending_invite=pending_invite,
+        pending_invite_url=_invite_url(pending_invite) if pending_invite else None,
+        default_message=(
+            _default_invite_message(user, pending_invite.role)
+            if pending_invite
+            else None
+        ),
         role=g.workspace_role,
     )
+
+
+@bp.route("/invites/<token>/send", methods=["POST"])
+def send_invite(token: str) -> Any:
+    if g.workspace_role not in ("owner", "admin"):
+        abort(403)
+    try:
+        invite = Invite.get(
+            (Invite.token == token) & (Invite.workspace == g.workspace)
+        )
+    except DoesNotExist:
+        abort(404)
+
+    user = current_user()
+    message = request.form.get("message", "").strip()
+    try:
+        Mailer.send_invite(
+            invite=invite,
+            invite_url=_invite_url(invite),
+            message=message,
+            inviter=user,
+            workspace=g.workspace,
+        )
+        flash(f"Invite sent to {invite.email}.", "success")
+    except MailerError as e:
+        flash(f"Couldn't send the invite: {e}", "error")
+
+    return redirect(url_for("members.show"))
