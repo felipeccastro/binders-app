@@ -14,6 +14,12 @@
 html[aria-busy]::before,
 form[aria-busy]::before { content: none; }
 
+/* The HTML `hidden` attribute must always win. Several components (e.g.
+   .field-inline) set an explicit `display`, which — being an author rule —
+   overrides the UA's [hidden]{display:none} regardless of specificity, so a
+   `hidden` element would stay visible. This keeps `hidden` authoritative. */
+[hidden] { display: none !important; }
+
 :root {
   color-scheme: dark;
 

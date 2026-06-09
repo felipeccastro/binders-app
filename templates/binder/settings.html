@@ -482,6 +482,10 @@
 {% block page_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1/Sortable.min.js"></script>
 <script>
+  // Wrapped in an IIFE: Turbo re-evaluates <body> scripts on every visit, so a
+  // top-level `const` would throw "already declared" on the second navigation,
+  // aborting the whole script (including wireAutomation below).
+  (() => {
   const statusList = document.getElementById('status-list');
   if (statusList) {
     Sortable.create(statusList, {
@@ -594,5 +598,6 @@
     syncAction();
   }
   document.querySelectorAll('.automation-form').forEach(wireAutomation);
+  })();
 </script>
 {% endblock %}

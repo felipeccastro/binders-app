@@ -59,6 +59,9 @@
 
 {% block page_scripts %}
 <script>
+  // Wrapped in an IIFE: Turbo re-evaluates <body> scripts on every visit, so a
+  // top-level `const` would throw "already declared" on the second navigation.
+  (() => {
   // Disable the "new binder name" input when an existing binder is picked.
   const radios = document.querySelectorAll('input[name="target_binder"]');
   const newGroup = document.getElementById('new-binder-name');
@@ -68,5 +71,6 @@
   }
   radios.forEach(r => r.addEventListener('change', sync));
   sync();
+  })();
 </script>
 {% endblock %}

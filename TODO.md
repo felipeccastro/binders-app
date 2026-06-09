@@ -3,7 +3,7 @@
 . Permissions
 . Postmark emails
 . Forms - single public form
-- AI tools for creating/updating
+. AI tools for creating/updating
 - Register page
     - public form
     - Canonical Binder - Clients
