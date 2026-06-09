@@ -352,6 +352,10 @@ class ChatMessage(BaseModel):
     role = CharField()  # user | assistant | system
     content = TextField()
     citations_json = TextField(default="[]")  # list of card_ids surfaced as context
+    # When the assistant prepares a destructive write (currently only
+    # archiving a binder), the proposed action is stashed here as JSON and the
+    # chat renders an Apply/Cancel control. Empty string = no pending action.
+    pending_action_json = TextField(default="")
     created_at = DateTimeField(default=datetime.datetime.now)
 
 

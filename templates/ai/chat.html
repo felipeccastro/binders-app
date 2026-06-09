@@ -90,6 +90,23 @@
             {% if m.role == 'user' %}You{% else %}Assistant{% endif %}
           </div>
           <div class="chat-msg-body">{{ m.content | render_chat | safe }}</div>
+          {% if m.role == 'assistant' and m.pending_action_json %}
+            <div class="chat-msg-confirm">
+              <span class="chat-confirm-label">This change needs your confirmation.</span>
+              <div class="chat-confirm-actions">
+                <form method="post"
+                      action="{{ url_for('ai.confirm_action', thread_id=thread.id, message_id=m.id) }}"
+                      style="display:contents">
+                  <button type="submit" class="btn-save-task">Apply</button>
+                </form>
+                <form method="post"
+                      action="{{ url_for('ai.cancel_action', thread_id=thread.id, message_id=m.id) }}"
+                      style="display:contents">
+                  <button type="submit" class="btn-cancel-task">Cancel</button>
+                </form>
+              </div>
+            </div>
+          {% endif %}
           {% set cites = citations_by_msg.get(m.id, []) %}
           {% if m.role == 'assistant' and cites %}
             <div class="chat-msg-cites">

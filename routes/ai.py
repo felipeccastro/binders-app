@@ -19,6 +19,7 @@ from flask import (
 from peewee import DoesNotExist
 
 from models import Card, ChatMessage, ChatThread
+from services import ai_actions
 from services.ai import LLMError, health as ai_health, send_message
 from services.auth import current_user, load_workspace
 
@@ -150,4 +151,55 @@ def send(thread_id: int) -> Any:
         flash(str(e), "error")
     except ValueError:
         pass
+    return redirect(url_for("ai.thread", thread_id=th.id))
+
+
+def _pending_message(thread: ChatThread, message_id: int) -> ChatMessage:
+    try:
+        msg = ChatMessage.get(
+            (ChatMessage.id == message_id) & (ChatMessage.thread == thread)
+        )
+    except DoesNotExist:
+        abort(404)
+    return msg
+
+
+@bp.route("/<int:thread_id>/confirm/<int:message_id>", methods=["POST"])
+def confirm_action(thread_id: int, message_id: int) -> Any:
+    """Apply a destructive action the assistant queued (e.g. archive a binder)."""
+    th = _get_thread(thread_id)
+    msg = _pending_message(th, message_id)
+    if not msg.pending_action_json:
+        return redirect(url_for("ai.thread", thread_id=th.id))
+    try:
+        action = json.loads(msg.pending_action_json)
+    except json.JSONDecodeError:
+        action = None
+
+    result = ai_actions.execute_pending_action(
+        g.workspace, current_user(), getattr(g, "workspace_role", None), action or {}
+    )
+    # Clear the pending flag whether it succeeded or not — a failed confirm
+    # shouldn't leave the button dangling for a retry of a now-invalid action.
+    msg.pending_action_json = ""
+    msg.save()
+
+    if result.get("ok"):
+        ChatMessage.create(
+            thread=th, role="assistant",
+            content=f"Done — archived the **{result.get('archived')}** binder. "
+                    "It's hidden from the workspace but recoverable.",
+        )
+    else:
+        flash(result.get("error", "Couldn't apply that change."), "error")
+    return redirect(url_for("ai.thread", thread_id=th.id))
+
+
+@bp.route("/<int:thread_id>/cancel/<int:message_id>", methods=["POST"])
+def cancel_action(thread_id: int, message_id: int) -> Any:
+    """Dismiss a queued destructive action without applying it."""
+    th = _get_thread(thread_id)
+    msg = _pending_message(th, message_id)
+    msg.pending_action_json = ""
+    msg.save()
     return redirect(url_for("ai.thread", thread_id=th.id))

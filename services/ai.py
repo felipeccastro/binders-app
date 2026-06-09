@@ -34,6 +34,8 @@ except ImportError:
     _SSL_CTX = None
 
 from models import Binder, Card, CardLink, ChatMessage, ChatThread, FieldDef, FieldValue, Status, User
+from services import ai_actions
+from services.auth import membership
 from services.search import search as fts_search
 
 
@@ -289,6 +291,29 @@ Use the tools proactively. Examples:
   - "Anything for Iguassu Tours?" → search_cards("Iguassu Tours"), then get_card on hits as needed.
   - "Tell me more about [#42]." → get_card(42).
 
+You can also CHANGE the workspace with write tools. Use them when the user asks you to
+create or edit things:
+  - Binders:      create_binder, rename_binder
+  - Statuses:     create_status, update_status
+  - Fields:       create_field (text/textarea/number/date/select/multi_select/checkbox/relation/formula),
+                  update_field
+  - Forms:        create_form, update_form
+  - Automations:  create_automation, toggle_automation
+  - Card data:    create_card, update_card, link_cards, unlink_cards
+  - archive_binder: prepares a binder for archiving (needs the user to confirm).
+
+Write rules:
+- Creates and edits apply immediately. Confirm what you did, citing names/[#id]s.
+- archive_binder does NOT take effect right away — it queues the change and the user sees
+  an Apply/Cancel button. Tell them to click Apply. It's the only destructive action you have.
+- You CANNOT hard-delete fields, statuses, forms, automations, or cards. If asked, say so
+  and point the user to the binder's Settings page.
+- You CANNOT create or switch workspaces. Everything you write lands in THIS workspace.
+  If asked to make a workspace, point them to the "+ New Workspace" button.
+- If a write tool returns an "error", relay it plainly and adjust (e.g. ask for a missing
+  detail) rather than pretending it worked.
+- Prefer existing names: resolve binders/fields/statuses by name before creating duplicates.
+
 Rules:
 - Never claim a binder doesn't exist if it's listed in the WORKSPACE MAP.
 - Reference cards inline as [#id] (e.g. "[#42] is overdue") so the user can click through.
@@ -449,6 +474,122 @@ TOOLS_SCHEMA: list[dict] = [
         },
     },
 ]
+
+
+# ---------------------------------------------------------------------------
+# Write tools — mutate the current workspace. Implemented in services.ai_actions
+# and gated by the chat owner's role. See that module for the rules.
+# ---------------------------------------------------------------------------
+
+def _fn(name: str, description: str, properties: dict, required: list[str]) -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {"type": "object", "properties": properties, "required": required},
+        },
+    }
+
+
+_STR = {"type": "string"}
+_INT = {"type": "integer"}
+_BOOL = {"type": "boolean"}
+
+WRITE_TOOLS_SCHEMA: list[dict] = [
+    _fn("create_binder",
+        "Create a new binder in this workspace (seeded with Todo/In Progress/Done statuses and Board/Table/List views). Admin only.",
+        {"name": _STR, "icon": {**_STR, "description": "Optional icon name, e.g. 'folder'."}},
+        ["name"]),
+    _fn("rename_binder", "Rename an existing binder. Admin only.",
+        {"binder_name": _STR, "new_name": _STR}, ["binder_name", "new_name"]),
+    _fn("archive_binder",
+        "Prepare to archive a binder. Does NOT take effect immediately — it queues for the user to confirm with an Apply button. Reversible. Admin only.",
+        {"binder_name": _STR}, ["binder_name"]),
+    _fn("create_status",
+        "Add a status column to a binder. color ∈ gray/blue/green/orange/red/purple/pink; category ∈ open/in_progress/done/archived. Admin only.",
+        {"binder_name": _STR, "name": _STR, "color": _STR, "category": _STR},
+        ["binder_name", "name"]),
+    _fn("update_status", "Edit a status's name/color/category. Admin only.",
+        {"binder_name": _STR, "status_name": _STR, "new_name": _STR, "color": _STR, "category": _STR},
+        ["binder_name", "status_name"]),
+    _fn("create_field",
+        "Add a custom field to a binder. type ∈ text/textarea/number/date/select/multi_select/checkbox/relation/formula. "
+        "For select/multi_select pass options as a list of labels (optionally 'Label|color'). "
+        "For relation pass related_binder_name. For formula pass expr (and optional result_type). Admin only.",
+        {"binder_name": _STR, "name": _STR, "type": _STR,
+         "options": {"type": "array", "items": _STR},
+         "related_binder_name": _STR, "expr": _STR, "result_type": _STR, "required": _BOOL},
+        ["binder_name", "name", "type"]),
+    _fn("update_field",
+        "Edit a field's name/required flag, or replace a select/multi_select's options. Type can't change. Admin only.",
+        {"binder_name": _STR, "field_name": _STR, "new_name": _STR, "required": _BOOL,
+         "options": {"type": "array", "items": _STR}},
+        ["binder_name", "field_name"]),
+    _fn("create_form",
+        "Create a public form that creates cards in a binder. fields is an ordered list of "
+        "'title', 'description', or custom-field names. Admin only.",
+        {"binder_name": _STR, "name": _STR, "fields": {"type": "array", "items": _STR},
+         "intro": _STR, "success": _STR, "default_status_name": _STR},
+        ["binder_name", "name", "fields"]),
+    _fn("update_form", "Edit a form's name/intro/success/fields/default status. Admin only.",
+        {"binder_name": _STR, "form_name": _STR, "new_name": _STR,
+         "fields": {"type": "array", "items": _STR}, "intro": _STR, "success": _STR,
+         "default_status_name": _STR},
+        ["binder_name", "form_name"]),
+    _fn("create_automation",
+        "Create a 'when X (if cond) then Y' automation on a binder. "
+        "trigger_type ∈ card_created/status_changed/field_changed (status_changed→trigger_status_name, field_changed→trigger_field_name). "
+        "action_type ∈ set_status/set_field/set_due_offset/notify_assignee/send_email, with the matching action_* arg "
+        "(action_status_name, action_field_name+action_value, action_days, action_message, action_to+action_subject+action_body). "
+        "condition is an optional formula expression. Admin only.",
+        {"binder_name": _STR, "name": _STR, "trigger_type": _STR, "action_type": _STR,
+         "condition": _STR, "trigger_status_name": _STR, "trigger_field_name": _STR,
+         "action_status_name": _STR, "action_field_name": _STR, "action_value": _STR,
+         "action_days": _INT, "action_message": _STR, "action_to": _STR,
+         "action_subject": _STR, "action_body": _STR, "active": _BOOL},
+        ["binder_name", "name", "trigger_type", "action_type"]),
+    _fn("toggle_automation", "Enable or disable an automation. Admin only.",
+        {"binder_name": _STR, "automation_name": _STR, "active": _BOOL},
+        ["binder_name", "automation_name", "active"]),
+    _fn("create_card",
+        "Create a card in a binder. fields is a {field_name: value} object for custom fields "
+        "(use option LABELS for select). assignee can be a member name/email or 'me'. due_date is YYYY-MM-DD.",
+        {"binder_name": _STR, "title": _STR, "status_name": _STR, "assignee": _STR,
+         "due_date": _STR, "description": _STR, "fields": {"type": "object"}},
+        ["binder_name", "title"]),
+    _fn("update_card",
+        "Update a card by id (title/status/assignee/due_date/description and custom fields). "
+        "Pass an empty string for assignee/due_date to clear it.",
+        {"card_id": _INT, "title": _STR, "status_name": _STR, "assignee": _STR,
+         "due_date": _STR, "description": _STR, "fields": {"type": "object"}},
+        ["card_id"]),
+    _fn("link_cards", "Link one card to another through a relation field on the source card's binder.",
+        {"from_card_id": _INT, "field_name": _STR, "to_card_id": _INT},
+        ["from_card_id", "field_name", "to_card_id"]),
+    _fn("unlink_cards", "Remove a relation link between two cards.",
+        {"from_card_id": _INT, "field_name": _STR, "to_card_id": _INT},
+        ["from_card_id", "field_name", "to_card_id"]),
+]
+
+# Dispatch table: tool name → ai_actions function.
+_WRITE_DISPATCH: dict[str, Any] = {
+    "create_binder": ai_actions.create_binder,
+    "rename_binder": ai_actions.rename_binder,
+    "archive_binder": ai_actions.archive_binder,
+    "create_status": ai_actions.create_status,
+    "update_status": ai_actions.update_status,
+    "create_field": ai_actions.create_field,
+    "update_field": ai_actions.update_field,
+    "create_form": ai_actions.create_form,
+    "update_form": ai_actions.update_form,
+    "create_automation": ai_actions.create_automation,
+    "toggle_automation": ai_actions.toggle_automation,
+    "create_card": ai_actions.create_card,
+    "update_card": ai_actions.update_card,
+    "link_cards": ai_actions.link_cards,
+    "unlink_cards": ai_actions.unlink_cards,
+}
 
 
 MAX_TOOL_ROUNDTRIPS = 4  # cap the agent loop so a confused model can't burn budget
@@ -686,26 +827,39 @@ def _tool_search_cards(workspace, *, query: str, limit: int = 10) -> dict:
     return {"query": query, "hits": out}
 
 
-def _execute_tool(workspace, name: str, args: dict) -> tuple[dict, list[int]]:
-    """Run a tool and return (result, card_ids_touched). The touched ids feed
-    the citations chips on the assistant turn."""
+def _execute_tool(
+    workspace, actor, role, name: str, args: dict
+) -> tuple[dict, list[int], dict | None]:
+    """Run a tool and return (result, card_ids_touched, pending_action).
+
+    The touched ids feed the citation chips. pending_action is set only when a
+    write tool prepared a destructive change that needs user confirmation
+    (currently just archive_binder); the caller stashes it on the message."""
     try:
         if name == "list_cards_in_binder":
             result = _tool_list_cards_in_binder(workspace, **args)
-            ids = [c["id"] for c in result.get("cards", [])]
-            return result, ids
+            return result, [c["id"] for c in result.get("cards", [])], None
         if name == "get_card":
             result = _tool_get_card(workspace, **args)
-            ids = [result["id"]] if "id" in result else []
-            return result, ids
+            return result, ([result["id"]] if "id" in result else []), None
         if name == "search_cards":
             result = _tool_search_cards(workspace, **args)
-            ids = [h["id"] for h in result.get("hits", [])]
-            return result, ids
+            return result, [h["id"] for h in result.get("hits", [])], None
+
+        fn = _WRITE_DISPATCH.get(name)
+        if fn is not None:
+            result = fn(workspace, actor, role, **args)
+            # Pull a confirmation request out of the result so the model only
+            # sees a clean status message, not the raw descriptor.
+            pending = result.pop("pending_action", None) if isinstance(result, dict) else None
+            ids: list[int] = []
+            if isinstance(result, dict) and isinstance(result.get("card_id"), int):
+                ids = [result["card_id"]]
+            return result, ids, pending
     except TypeError as e:
         # Bad arguments from the model — return as a tool error so it can retry.
-        return {"error": f"Bad arguments to {name}: {e}"}, []
-    return {"error": f"Unknown tool: {name}"}, []
+        return {"error": f"Bad arguments to {name}: {e}"}, [], None
+    return {"error": f"Unknown tool: {name}"}, [], None
 
 
 # ---------------------------------------------------------------------------
@@ -713,16 +867,20 @@ def _execute_tool(workspace, name: str, args: dict) -> tuple[dict, list[int]]:
 # ---------------------------------------------------------------------------
 
 
-def _call_openai(messages: list[dict], *, workspace) -> tuple[str, list[int]]:
+def _call_openai(
+    messages: list[dict], *, workspace, actor, role
+) -> tuple[str, list[int], list[dict]]:
     """Run the OpenAI chat completion with tool calling enabled. Returns
-    (final_text, touched_card_ids). Loops up to MAX_TOOL_ROUNDTRIPS times so
-    the model can chain lookups, then forces a final answer."""
+    (final_text, touched_card_ids, pending_actions). Loops up to
+    MAX_TOOL_ROUNDTRIPS times so the model can chain lookups + writes, then
+    forces a final answer."""
     key = _openai_key()
     if not key:
         raise LLMError("OPENAI_API_KEY is not set.")
 
     convo = list(messages)
     touched_ids: list[int] = []
+    pending_actions: list[dict] = []
 
     for round_idx in range(MAX_TOOL_ROUNDTRIPS + 1):
         # On the final round, drop the tools so the model is forced to answer
@@ -734,7 +892,7 @@ def _call_openai(messages: list[dict], *, workspace) -> tuple[str, list[int]]:
             "max_tokens": 700,
         }
         if round_idx < MAX_TOOL_ROUNDTRIPS:
-            payload["tools"] = TOOLS_SCHEMA
+            payload["tools"] = TOOLS_SCHEMA + WRITE_TOOLS_SCHEMA
             payload["tool_choice"] = "auto"
 
         data = _http_json(
@@ -752,7 +910,7 @@ def _call_openai(messages: list[dict], *, workspace) -> tuple[str, list[int]]:
             text = (msg.get("content") or "").strip()
             if not text:
                 raise LLMError("OpenAI returned an empty response.")
-            return text, touched_ids
+            return text, touched_ids, pending_actions
 
         # Append the assistant turn (with tool_calls) verbatim — required by
         # the API so the follow-up "tool" messages have something to attach to.
@@ -770,8 +928,12 @@ def _call_openai(messages: list[dict], *, workspace) -> tuple[str, list[int]]:
                 args = json.loads(raw_args)
             except json.JSONDecodeError:
                 args = {}
-            result, ids = _execute_tool(workspace, name, args if isinstance(args, dict) else {})
+            result, ids, pending = _execute_tool(
+                workspace, actor, role, name, args if isinstance(args, dict) else {}
+            )
             touched_ids.extend(ids)
+            if pending:
+                pending_actions.append(pending)
             convo.append({
                 "role": "tool",
                 "tool_call_id": tc.get("id"),
@@ -781,12 +943,14 @@ def _call_openai(messages: list[dict], *, workspace) -> tuple[str, list[int]]:
     raise LLMError("Tool loop exceeded — the model never produced a final answer.")
 
 
-def _call_llm(messages: list[dict], *, workspace) -> tuple[str, list[int]]:
-    """Returns (text, extra_card_ids_touched_via_tools)."""
+def _call_llm(
+    messages: list[dict], *, workspace, actor, role
+) -> tuple[str, list[int], list[dict]]:
+    """Returns (text, extra_card_ids_touched_via_tools, pending_actions)."""
     if _openai_key():
-        return _call_openai(messages, workspace=workspace)
-    # Ollama path: no tool calls in v1, just text.
-    return _call_ollama(messages), []
+        return _call_openai(messages, workspace=workspace, actor=actor, role=role)
+    # Ollama path: no tool calls (read-only), just text.
+    return _call_ollama(messages), [], []
 
 
 def send_message(thread: ChatThread, user_text: str) -> tuple[ChatMessage, ChatMessage]:
@@ -801,8 +965,16 @@ def send_message(thread: ChatThread, user_text: str) -> tuple[ChatMessage, ChatM
     context_block, cited_ids = retrieve_context(thread.workspace, user_text)
     messages = _build_messages(thread, user_text, context_block)
 
+    # The acting user for any writes is the thread owner; their role in this
+    # workspace gates structural vs. card-level changes.
+    actor = thread.owner
+    member = membership(thread.workspace, actor) if actor else None
+    role = member.role if member else None
+
     try:
-        assistant_text, tool_touched = _call_llm(messages, workspace=thread.workspace)
+        assistant_text, tool_touched, pending_actions = _call_llm(
+            messages, workspace=thread.workspace, actor=actor, role=role
+        )
     except LLMError:
         # Don't leave the user's message dangling without a reply — but the
         # caller will surface the error to the UI. Drop the user msg so the
@@ -828,6 +1000,9 @@ def send_message(thread: ChatThread, user_text: str) -> tuple[ChatMessage, ChatM
         role="assistant",
         content=assistant_text,
         citations_json=json.dumps(combined[:20]),
+        # Stash any queued destructive action (currently archive_binder) so the
+        # chat can render an Apply/Cancel control. Keep just the first.
+        pending_action_json=json.dumps(pending_actions[0]) if pending_actions else "",
     )
 
     thread.updated_at = datetime.datetime.now()

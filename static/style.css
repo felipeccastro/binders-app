@@ -3319,6 +3319,20 @@ dialog::backdrop {
 }
 .chat-cite-chip:hover { color: var(--text); border-color: var(--border); }
 
+.chat-msg-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--elevated);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+}
+.chat-confirm-label { color: var(--muted-hi); font-size: 0.8rem; }
+.chat-confirm-actions { display: flex; gap: 0.4rem; margin-left: auto; }
+
 .chat-compose {
   border-top: 1px solid var(--border-soft);
   background: var(--surface);
