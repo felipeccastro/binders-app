@@ -13,9 +13,9 @@
 <header class="page-header">
   <div class="page-header-left">
     <a class="page-header-back"
-       href="{{ url_for('forms_admin.index', slug=workspace.slug, binder_slug=binder.slug) }}">‹ Forms</a>
+       href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=binder.slug) }}">‹ {{ binder.name }}</a>
     <h1 class="page-title">
-      {% if form %}Edit form{% else %}New form{% endif %}
+      {% if form %}{{ form.name }}{% else %}New form{% endif %}
     </h1>
   </div>
 </header>

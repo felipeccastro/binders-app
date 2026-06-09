@@ -185,22 +185,34 @@ def _workspace_users() -> list[User]:
     )
 
 
+def _intake_form() -> Form:
+    """The binder's single intake form, created on first access.
+
+    A binder has exactly one form. We find-or-create it lazily so that
+    clicking "Forms" lands straight on the form definition page.
+    """
+    form = (
+        Form.select()
+        .where((Form.binder == g.binder) & (Form.archived_at.is_null(True)))
+        .order_by(Form.created_at)
+        .first()
+    )
+    if form is not None:
+        return form
+    name = "Intake form"
+    return Form.create(
+        binder=g.binder,
+        slug=unique_form_slug(g.binder, name),
+        name=name,
+        fields_json=json.dumps([{"kind": "title"}, {"kind": "description"}]),
+        created_by=current_user(),
+    )
+
+
 @admin_bp.route("/", methods=["GET"])
 @requires("admin")
 def index() -> Any:
-    forms = list(
-        Form.select()
-        .where((Form.binder == g.binder) & (Form.archived_at.is_null(True)))
-        .order_by(Form.created_at.desc())
-    )
-    return render_template(
-        "forms/index.html",
-        user=current_user(),
-        workspace=g.workspace,
-        binder=g.binder,
-        role=g.workspace_role,
-        forms=forms,
-    )
+    return redirect(url_for("forms_admin.edit", form_id=_intake_form().id))
 
 
 def _form_edit_context(form: Form | None) -> dict[str, Any]:

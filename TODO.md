@@ -1,9 +1,8 @@
 . setup binders email
 . setup Github
-- Permissions
-- Portals per user type
-- Postmark emails
-- Forms - single public form
+. Permissions
+. Postmark emails
+. Forms - single public form
 - AI tools for creating/updating
 - Register page
     - public form
@@ -22,17 +21,16 @@
 - Rate limiting
 - Terms of Service and Privacy Policy
 - Google Signup
+- Limits per tier (AI chats, uploads, rows)
 - Dev environment
 - Production environment
 - Postgres
 - Db Migrations
-- Save attachments to Postgres/Backblaze?
 - Offsite Backup Backblaze
+- Save attachments to Postgres or Backblaze
 - Wire dev/app domains
 - Demo site
     - Reset every hour
-
-- Export backup to Sqlite instead of Backblaze?
 
 Launch
 - Hacker News
