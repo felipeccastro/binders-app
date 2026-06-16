@@ -4,8 +4,13 @@ Two backends:
   - OpenAI cloud (default when OPENAI_API_KEY is set). Fast, no local
     resources, costs per-token. Configurable via OPENAI_MODEL (default
     gpt-4o-mini) and OPENAI_BASE_URL.
-  - Local Ollama (fallback). Free, runs on the user's machine.
-    Configurable via OLLAMA_HOST / OLLAMA_MODEL.
+  - Local Ollama (used when OPENAI_API_KEY is empty). Free, runs on the
+    user's machine. Configurable via OLLAMA_HOST / OLLAMA_MODEL (default
+    gemma4, which supports function calling).
+
+Both backends run the same tool-calling agent loop (_agent_loop), so the
+read drill-in tools and the write actions work regardless of which is active.
+A model without tool support simply answers in text and stays read-only.
 
 RAG: every user turn is run through the existing SQLite FTS5 index
 (services/search.py) and prefixed with a WORKSPACE MAP of all binders.
@@ -58,7 +63,7 @@ OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
-OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "mistral:latest")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma4")
 
 
 class LLMError(RuntimeError):
@@ -372,25 +377,41 @@ def _http_json(
         raise LLMError(f"LLM error: {e}")
 
 
-def _call_ollama(messages: list[dict]) -> str:
-    data = _http_json(
-        OLLAMA_HOST + "/api/chat",
-        payload={
-            "model": OLLAMA_MODEL,
-            "messages": messages,
-            "stream": False,
-            "keep_alive": KEEP_ALIVE,
-            "options": {"temperature": 0.3, "num_predict": 400},
-        },
-    )
-    msg = (data.get("message") or {}).get("content", "").strip()
-    if not msg:
-        raise LLMError("Ollama returned an empty response.")
-    return msg
+def _parse_tool_args(raw: Any) -> dict:
+    """Normalize a tool call's arguments. OpenAI sends a JSON *string*; Ollama
+    sends an already-decoded object. Anything malformed or empty → {}."""
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        try:
+            val = json.loads(raw or "{}")
+        except json.JSONDecodeError:
+            return {}
+        return val if isinstance(val, dict) else {}
+    return {}
+
+
+def _post_ollama(convo: list[dict], *, tools: list[dict] | None) -> dict:
+    """One round-trip to Ollama's /api/chat. Returns the raw `message` dict,
+    which may carry `tool_calls`. Ollama speaks the same OpenAI-style tool
+    schema, so the same TOOLS_SCHEMA drives both backends. Capable models
+    (e.g. gemma4) emit tool_calls; models without tool support just answer in
+    text, degrading gracefully to the old read-only behaviour."""
+    payload: dict = {
+        "model": OLLAMA_MODEL,
+        "messages": convo,
+        "stream": False,
+        "keep_alive": KEEP_ALIVE,
+        "options": {"temperature": 0.3, "num_predict": 700},
+    }
+    if tools:
+        payload["tools"] = tools
+    data = _http_json(OLLAMA_HOST + "/api/chat", payload=payload)
+    return data.get("message") or {}
 
 
 # ---------------------------------------------------------------------------
-# Tools (OpenAI function calling)
+# Tools (function calling — shared by both backends)
 # ---------------------------------------------------------------------------
 #
 # The initial WORKSPACE MAP + RELEVANT CARDS retrieval is enough for broad
@@ -863,57 +884,66 @@ def _execute_tool(
 
 
 # ---------------------------------------------------------------------------
-# OpenAI agent loop
+# Agent loop (shared by both backends)
 # ---------------------------------------------------------------------------
 
 
-def _call_openai(
-    messages: list[dict], *, workspace, actor, role
-) -> tuple[str, list[int], list[dict]]:
-    """Run the OpenAI chat completion with tool calling enabled. Returns
-    (final_text, touched_card_ids, pending_actions). Loops up to
-    MAX_TOOL_ROUNDTRIPS times so the model can chain lookups + writes, then
-    forces a final answer."""
-    key = _openai_key()
-    if not key:
-        raise LLMError("OPENAI_API_KEY is not set.")
+def _post_openai(convo: list[dict], *, tools: list[dict] | None, key: str) -> dict:
+    """One round-trip to OpenAI's /chat/completions. Returns the assistant
+    `message` dict, which may carry `tool_calls`."""
+    payload: dict = {
+        "model": OPENAI_MODEL,
+        "messages": convo,
+        "temperature": 0.3,
+        "max_tokens": 700,
+    }
+    if tools:
+        payload["tools"] = tools
+        payload["tool_choice"] = "auto"
+    data = _http_json(
+        OPENAI_BASE_URL + "/chat/completions",
+        payload=payload,
+        headers={"Authorization": f"Bearer {key}"},
+    )
+    choices = data.get("choices") or []
+    if not choices:
+        raise LLMError(f"OpenAI returned no choices: {data}")
+    return choices[0].get("message") or {}
 
+
+def _agent_loop(
+    messages: list[dict], *, backend: str, workspace, actor, role, key: str | None = None
+) -> tuple[str, list[int], list[dict]]:
+    """Backend-agnostic tool-calling loop. OpenAI and Ollama both speak the
+    same chat+tools shape, so we share one loop and only swap the transport.
+    Returns (final_text, touched_card_ids, pending_actions). Loops up to
+    MAX_TOOL_ROUNDTRIPS times so the model can chain lookups + writes, then
+    drops the tools to force a final answer."""
     convo = list(messages)
     touched_ids: list[int] = []
     pending_actions: list[dict] = []
+    all_tools = TOOLS_SCHEMA + WRITE_TOOLS_SCHEMA
 
     for round_idx in range(MAX_TOOL_ROUNDTRIPS + 1):
         # On the final round, drop the tools so the model is forced to answer
         # from what it already gathered instead of looping forever.
-        payload: dict = {
-            "model": OPENAI_MODEL,
-            "messages": convo,
-            "temperature": 0.3,
-            "max_tokens": 700,
-        }
-        if round_idx < MAX_TOOL_ROUNDTRIPS:
-            payload["tools"] = TOOLS_SCHEMA + WRITE_TOOLS_SCHEMA
-            payload["tool_choice"] = "auto"
+        tools = all_tools if round_idx < MAX_TOOL_ROUNDTRIPS else None
 
-        data = _http_json(
-            OPENAI_BASE_URL + "/chat/completions",
-            payload=payload,
-            headers={"Authorization": f"Bearer {key}"},
-        )
-        choices = data.get("choices") or []
-        if not choices:
-            raise LLMError(f"OpenAI returned no choices: {data}")
-        msg = choices[0].get("message") or {}
+        if backend == "openai":
+            msg = _post_openai(convo, tools=tools, key=key or "")
+        else:
+            msg = _post_ollama(convo, tools=tools)
+
         tool_calls = msg.get("tool_calls") or []
-
         if not tool_calls:
             text = (msg.get("content") or "").strip()
             if not text:
-                raise LLMError("OpenAI returned an empty response.")
+                raise LLMError(f"{backend} returned an empty response.")
             return text, touched_ids, pending_actions
 
-        # Append the assistant turn (with tool_calls) verbatim — required by
-        # the API so the follow-up "tool" messages have something to attach to.
+        # Echo the assistant turn (with tool_calls) verbatim — OpenAI requires
+        # it so the follow-up "tool" messages have something to attach to, and
+        # Ollama round-trips its own shape happily.
         convo.append({
             "role": "assistant",
             "content": msg.get("content") or "",
@@ -923,22 +953,22 @@ def _call_openai(
         for tc in tool_calls:
             fn = tc.get("function") or {}
             name = fn.get("name", "")
-            raw_args = fn.get("arguments") or "{}"
-            try:
-                args = json.loads(raw_args)
-            except json.JSONDecodeError:
-                args = {}
-            result, ids, pending = _execute_tool(
-                workspace, actor, role, name, args if isinstance(args, dict) else {}
-            )
+            args = _parse_tool_args(fn.get("arguments"))
+            result, ids, pending = _execute_tool(workspace, actor, role, name, args)
             touched_ids.extend(ids)
             if pending:
                 pending_actions.append(pending)
-            convo.append({
+            tool_msg: dict = {
                 "role": "tool",
-                "tool_call_id": tc.get("id"),
                 "content": json.dumps(result, ensure_ascii=False),
-            })
+            }
+            # OpenAI matches tool results by id; Ollama has no id and matches by
+            # name/order — set whichever the backend handed back.
+            if tc.get("id"):
+                tool_msg["tool_call_id"] = tc["id"]
+            else:
+                tool_msg["tool_name"] = name
+            convo.append(tool_msg)
 
     raise LLMError("Tool loop exceeded — the model never produced a final answer.")
 
@@ -946,11 +976,15 @@ def _call_openai(
 def _call_llm(
     messages: list[dict], *, workspace, actor, role
 ) -> tuple[str, list[int], list[dict]]:
-    """Returns (text, extra_card_ids_touched_via_tools, pending_actions)."""
-    if _openai_key():
-        return _call_openai(messages, workspace=workspace, actor=actor, role=role)
-    # Ollama path: no tool calls (read-only), just text.
-    return _call_ollama(messages), [], []
+    """Returns (text, extra_card_ids_touched_via_tools, pending_actions).
+    Both backends run the same tool-calling agent loop; the active one is
+    chosen by the presence of OPENAI_API_KEY (see backend())."""
+    key = _openai_key()
+    if key:
+        return _agent_loop(
+            messages, backend="openai", workspace=workspace, actor=actor, role=role, key=key
+        )
+    return _agent_loop(messages, backend="ollama", workspace=workspace, actor=actor, role=role)
 
 
 def send_message(thread: ChatThread, user_text: str) -> tuple[ChatMessage, ChatMessage]:
