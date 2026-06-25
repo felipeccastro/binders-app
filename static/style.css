@@ -720,6 +720,19 @@ dialog::backdrop {
   gap: 0.625rem;
 }
 
+.task-dialog-delete {
+  display: flex;
+  justify-content: flex-start;
+  padding: 1.25rem 1.75rem 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.autosave-status {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
 .btn-delete-task {
   background: rgba(248, 113, 113, 0.08);
   border: 1px solid rgba(248, 113, 113, 0.35);

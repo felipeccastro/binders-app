@@ -8,6 +8,7 @@
     <div class="dialog-head-left">
       <span class="task-id-badge">{{ binder.name[:3] | upper }}-{{ '%03d' % card.id }}</span>
       <span class="dialog-title">Edit card</span>
+      <span class="autosave-status" data-autosave-status aria-live="polite"></span>
     </div>
     <button class="dialog-close" commandfor="edit-card-{{ card.id }}" command="close">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -20,7 +21,7 @@
   <div class="task-dialog-scroll">
     <form id="edit-card-form-{{ card.id }}" method="post"
           action="{{ url_for('card.update', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
-          data-card-form>
+          data-card-form data-autosave>
       <div class="task-dialog-body">
         <input class="task-title-input" type="text" name="title"
                value="{{ card.title }}" required placeholder="Card title">
@@ -179,19 +180,13 @@
         </ol>
       </div>
     {% endif %}
-  </div>
 
-  <div class="task-dialog-foot">
-    <form method="post"
-          action="{{ url_for('card.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
-          onsubmit="return confirm('Delete this card?')">
-      <button type="submit" class="btn-delete-task">Delete</button>
-    </form>
-    <div class="task-dialog-foot-right">
-      <button type="button" class="btn-cancel-task"
-              commandfor="edit-card-{{ card.id }}" command="close">Cancel</button>
-      <button type="submit" class="btn-save-task"
-              form="edit-card-form-{{ card.id }}">Save</button>
+    <div class="task-dialog-delete">
+      <form method="post"
+            action="{{ url_for('card.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+            onsubmit="return confirm('Delete this card?')">
+        <button type="submit" class="btn-delete-task">Delete card</button>
+      </form>
     </div>
   </div>
 </dialog>

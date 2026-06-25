@@ -398,6 +398,57 @@
     sync();
   });
 
+  // Card auto-save: every field change POSTs the form via fetch (no full-page
+  // reload), so the modal stays put and scrolled. The server replies 204 to a
+  // fetch request. When the dialog closes after a save, reload once so the
+  // board behind it reflects the changes (status moves, retitles, etc.).
+  document.querySelectorAll('[data-card-form][data-autosave]').forEach(form => {
+    const dialog = form.closest('dialog');
+    const status = dialog?.querySelector('[data-autosave-status]');
+    let dirtySinceOpen = false;
+    let timer = null;
+
+    const setStatus = (text) => { if (status) status.textContent = text; };
+
+    const save = async () => {
+      clearTimeout(timer);
+      timer = null;
+      if (!form.reportValidity()) return;   // e.g. blank required title
+      setStatus('Saving…');
+      let resp;
+      try {
+        resp = await fetch(form.action, {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { 'X-Requested-With': 'fetch' },
+        });
+      } catch (_) { resp = null; }
+      if (resp && resp.ok) {
+        dirtySinceOpen = true;
+        setStatus('Saved');
+      } else {
+        setStatus('Save failed');
+      }
+    };
+
+    const saveSoon = () => { clearTimeout(timer); timer = setTimeout(save, 700); };
+
+    // Typing (title, description, text fields) debounces; discrete pickers
+    // (radios, dates, selects, checkboxes) save immediately.
+    form.addEventListener('input', saveSoon);
+    form.addEventListener('change', save);
+
+    // On dismiss: flush any pending edit, then reload once so the board behind
+    // the modal reflects the changes (status moves, retitles, etc.).
+    dialog?.addEventListener('close', () => {
+      if (timer) {
+        save().finally(() => window.location.reload());
+      } else if (dirtySinceOpen) {
+        window.location.reload();
+      }
+    });
+  });
+
   // Relation picker dialog: filter the candidate list as the user types.
   // Works for both [data-rel-pick] (single-pick card field) and
   // [data-rel-filter-dialog] (multi-select Configure filter).

@@ -4,6 +4,7 @@
 . Postmark emails
 . Forms - single public form
 . AI tools for creating/updating
+. auto update cards
 - Register page
     - public form
     - Canonical Binder - Clients
@@ -13,12 +14,12 @@
     - Canonical Binder - Finance
 - Stripe setup
 - Landing Page
-- Security
 - Performance test (large seed)
 - Settings: change password
 - Settings: dark mode
 - Forgot password
 - Rate limiting
+- Security
 - Terms of Service and Privacy Policy
 - Google Signup
 - Limits per tier (AI chats, uploads, rows)

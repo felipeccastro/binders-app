@@ -267,6 +267,10 @@ def update(card_id: int) -> Any:
     index_card(card)
     if status_changed_now:
         fire_status_changed(card, user, old_status_id, card.status_id)
+    # Fields auto-save via fetch (see shell.html); a 204 lets the modal stay
+    # open without a full-page reload. Non-fetch submits still redirect.
+    if request.headers.get("X-Requested-With") == "fetch":
+        return "", 204
     return redirect(_board_url())
 
 
