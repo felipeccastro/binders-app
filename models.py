@@ -1,21 +1,57 @@
 import datetime
+import os
 import re
 
 from peewee import (
     AutoField,
     BooleanField,
     CharField,
+    DatabaseProxy,
     DateField,
     DateTimeField,
     FloatField,
     ForeignKeyField,
     IntegerField,
     Model,
+    PostgresqlDatabase,
     SqliteDatabase,
     TextField,
 )
 
-db = SqliteDatabase("app.db", pragmas={"journal_mode": "wal", "foreign_keys": 1})
+# The concrete database is chosen at startup from the environment (see
+# make_database / init_database). Models bind to this proxy so the choice can
+# be deferred until after .env is loaded.
+db = DatabaseProxy()
+
+
+def make_database():
+    """Build the concrete database from the environment.
+
+    Postgres when DATABASE_URL is a postgres:// URL; otherwise a local SQLite
+    file (default app.db, overridable via SQLITE_PATH). This is the single
+    switch the rest of the app keys off — set DATABASE_URL to run on Postgres.
+    """
+    url = (os.environ.get("DATABASE_URL") or "").strip()
+    if url and url.split("://", 1)[0] in ("postgres", "postgresql"):
+        from playhouse.db_url import connect
+
+        return connect(url)
+    sqlite_path = os.environ.get("SQLITE_PATH", "app.db")
+    return SqliteDatabase(
+        sqlite_path, pragmas={"journal_mode": "wal", "foreign_keys": 1}
+    )
+
+
+def init_database():
+    """Bind the proxy to the concrete backend. Idempotent."""
+    if db.obj is None:
+        db.initialize(make_database())
+    return db.obj
+
+
+def is_postgres() -> bool:
+    """True when the live connection is Postgres (affects FTS strategy)."""
+    return isinstance(db.obj, PostgresqlDatabase)
 
 
 class BaseModel(Model):
@@ -620,58 +656,58 @@ def _migrate_v0_to_binders() -> None:
     db.execute_sql("DROP TABLE task")
 
 
+ALL_MODELS = [
+    User,
+    Workspace,
+    WorkspaceMember,
+    Binder,
+    Status,
+    Card,
+    FieldDef,
+    FieldValue,
+    CardLink,
+    Activity,
+    Comment,
+    Attachment,
+    Notification,
+    Dashboard,
+    View,
+    Form,
+    Invite,
+    PasswordReset,
+    ChatThread,
+    ChatMessage,
+    Automation,
+]
+
+MIGRATIONS_DIR = os.path.join(os.path.dirname(__file__), "migrations")
+
+
+def run_migrations() -> None:
+    """Apply all pending schema migrations, then run startup data backfills.
+
+    Schema (tables + the search index) is owned by peewee-migrate under
+    migrations/. The steps after it are idempotent data fixups, not schema.
+    """
+    init_database()
+    from peewee_migrate import Router
+
+    router = Router(db.obj, migrate_dir=MIGRATIONS_DIR)
+    router.run()
+
+    # One-shot data migration for the very first (pre-binders) SQLite schema.
+    # Postgres deployments are always fresh, so this never applies there.
+    if not is_postgres() and _legacy_task_is_v0():
+        with db.atomic():
+            _migrate_v0_to_binders()
+
+    _backfill_default_views()
+    _backfill_search_index_if_empty()
+
+
+# Backwards-compatible alias: older entry points called init_db().
 def init_db() -> None:
-    with db:
-        needs_migration = _legacy_task_is_v0()
-        db.create_tables(
-            [
-                User,
-                Workspace,
-                WorkspaceMember,
-                Binder,
-                Status,
-                Card,
-                FieldDef,
-                FieldValue,
-                CardLink,
-                Activity,
-                Comment,
-                Attachment,
-                Notification,
-                Dashboard,
-                View,
-                Form,
-                Invite,
-                PasswordReset,
-                ChatThread,
-                ChatMessage,
-                Automation,
-            ],
-            safe=True,
-        )
-        if needs_migration:
-            with db.atomic():
-                _migrate_v0_to_binders()
-        _backfill_default_views()
-        _ensure_search_index()
-        _backfill_search_index_if_empty()
-
-
-def _ensure_search_index() -> None:
-    """Create the FTS5 virtual table for the workspace-scoped search."""
-    db.execute_sql(
-        """
-        CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
-            title,
-            description,
-            comments,
-            workspace_id UNINDEXED,
-            binder_id    UNINDEXED,
-            card_id      UNINDEXED,
-            tokenize='porter unicode61'
-        )
-        """
-    )
+    run_migrations()
 
 
 def _backfill_search_index_if_empty() -> None:

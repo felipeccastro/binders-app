@@ -8,3 +8,8 @@ apscheduler>=3.10
 certifi>=2024.0
 # Renders assistant chat replies (lists, code, **bold**, etc.) to HTML.
 markdown>=3.5
+# Schema migrations (the `pw_migrate` CLI and the Router used at startup).
+peewee-migrate>=1.14
+# Postgres driver, used when DATABASE_URL is a postgres:// URL. SQLite needs no
+# extra driver; this is only required to run on Postgres.
+psycopg2-binary>=2.9

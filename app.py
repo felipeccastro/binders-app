@@ -9,7 +9,7 @@ from typing import Any
 from flask import Flask, abort, g, redirect, request, session, url_for
 from peewee import DoesNotExist
 
-from models import db, init_db
+from models import db, init_database, run_migrations
 from routes import (
     ai,
     attachments,
@@ -90,6 +90,10 @@ def _load_dotenv() -> None:
 
 def create_app() -> Flask:
     _load_dotenv()
+    # Bind the DB proxy to Postgres or SQLite based on the now-loaded env, so
+    # every entry point (python app.py, flask run, gunicorn) has a live
+    # connection. Schema is applied separately via run_migrations().
+    init_database()
     app = Flask(__name__, static_url_path="/assets")
     app.secret_key = os.environ.get(
         "SECRET_KEY", "binders-dev-secret-change-in-production"
@@ -227,7 +231,7 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    init_db()
+    run_migrations()
     # Only start apscheduler once (the Flask reloader spawns a child).
     if os.environ.get("WERKZEUG_RUN_MAIN") == "true" or not app.debug:
         start_scheduler()

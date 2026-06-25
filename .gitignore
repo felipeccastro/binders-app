@@ -13,4 +13,7 @@ venv/
 .env
 .env.local
 
+# Project-local Postgres cluster created by `make db-start` (no-Docker mode).
+.pgdata/
+
 .DS_Store
