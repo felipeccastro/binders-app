@@ -28,7 +28,9 @@ from models import (
     unique_binder_slug,
     unique_workspace_slug,
 )
+from services import google_oauth
 from services.auth import public, user_workspaces
+from services.google_oauth import GoogleOAuthError
 from services.mailer import Mailer, MailerError
 from services.ratelimit import RateLimiter, client_ip
 from services.templates import apply_template, get_template, list_templates
@@ -78,7 +80,9 @@ def login() -> Any:
             return render_template("auth/login.html")
         try:
             user = User.get(User.email == email)
-            if check_password_hash(user.password, password):
+            # An empty password means this is a Google-only account with no
+            # local password set; never let it authenticate by password.
+            if user.password and check_password_hash(user.password, password):
                 session.clear()
                 session["user_id"] = user.id
                 return redirect(_default_landing(user))
@@ -264,6 +268,86 @@ def register(token: str) -> Any:
         return redirect(_default_landing(user))
 
     return render_template("auth/register.html", invite=invite)
+
+
+# ---------------------------------------------------------------------------
+# Google sign-in
+# ---------------------------------------------------------------------------
+
+
+def _google_redirect_uri() -> str:
+    # Must exactly match an Authorized redirect URI in the Google OAuth client.
+    return public_url("auth.google_callback")
+
+
+@bp.route("/auth/google")
+@public
+def google_start() -> Any:
+    if not google_oauth.is_configured():
+        flash("Google sign-in isn't available right now.", "error")
+        return redirect(url_for("auth.login"))
+    # Opaque state echoed back by Google; guards the callback against CSRF.
+    state = secrets.token_urlsafe(24)
+    session["google_oauth_state"] = state
+    return redirect(
+        google_oauth.build_auth_url(
+            redirect_uri=_google_redirect_uri(), state=state
+        )
+    )
+
+
+@bp.route("/auth/google/callback")
+@public
+def google_callback() -> Any:
+    if not google_oauth.is_configured():
+        return redirect(url_for("auth.login"))
+
+    expected = session.pop("google_oauth_state", None)
+    if request.args.get("error"):
+        flash("Google sign-in was cancelled.", "error")
+        return redirect(url_for("auth.login"))
+
+    state = request.args.get("state")
+    code = request.args.get("code")
+    if not code or not state or state != expected:
+        flash("Google sign-in failed — please try again.", "error")
+        return redirect(url_for("auth.login"))
+
+    try:
+        tokens = google_oauth.exchange_code(
+            code=code, redirect_uri=_google_redirect_uri()
+        )
+        info = google_oauth.fetch_userinfo(tokens.get("access_token", ""))
+    except GoogleOAuthError as e:
+        flash(f"Couldn't sign in with Google: {e}", "error")
+        return redirect(url_for("auth.login"))
+
+    email = (info.get("email") or "").strip().lower()
+    verified = info.get("email_verified")
+    is_verified = verified is True or str(verified).lower() == "true"
+    if not email or not is_verified:
+        flash("Your Google account doesn't have a verified email.", "error")
+        return redirect(url_for("auth.login"))
+    name = (info.get("name") or "").strip() or email.split("@")[0]
+
+    created = False
+    try:
+        user = User.get(User.email == email)
+    except DoesNotExist:
+        # Open signup: a brand-new account linked to this Google email. It has
+        # no local password ("" sentinel) — they sign in with Google until they
+        # set one in Settings (or via the reset flow), after which either method
+        # works for the same account.
+        user = User.create(name=name, email=email, password="")
+        created = True
+
+    session.clear()
+    session["user_id"] = user.id
+    if created or not user_workspaces(user):
+        # No workspace yet → take them straight to creating their first one
+        # (the first-run /setup page is reserved for the very first user).
+        return redirect(url_for("auth.new_workspace"))
+    return redirect(_default_landing(user))
 
 
 # ---------------------------------------------------------------------------

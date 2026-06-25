@@ -56,22 +56,35 @@ def show() -> Any:
     user = current_user()
 
     if request.method == "POST":
-        current = request.form.get("current_password", "")
+        had_password = user.has_password
         new = request.form.get("new_password", "")
         confirm = request.form.get("confirm_password", "")
 
-        if not check_password_hash(user.password, current):
-            flash("Your current password is incorrect.", "error")
-        elif (err := _password_error(new)):
-            flash(err, "error")
-        elif new != confirm:
-            flash("Those passwords don't match.", "error")
-        elif new == current:
-            flash("Your new password must be different from your current one.", "error")
+        error = None
+        if had_password:
+            # Existing local password → must prove the current one.
+            current = request.form.get("current_password", "")
+            if not check_password_hash(user.password, current):
+                error = "Your current password is incorrect."
+            elif new == current:
+                error = "Your new password must be different from your current one."
+        # Google-only accounts (no local password) skip that check and just set one.
+        if error is None:
+            error = _password_error(new)
+        if error is None and new != confirm:
+            error = "Those passwords don't match."
+
+        if error:
+            flash(error, "error")
         else:
             user.password = generate_password_hash(new)
             user.save()
-            flash("Your password has been updated.", "success")
+            flash(
+                "Your password has been updated."
+                if had_password
+                else "Password set — you can now sign in with email or with Google.",
+                "success",
+            )
         # POST/redirect/GET so a refresh doesn't resubmit the form.
         return redirect(url_for("settings.show", slug=g.workspace.slug))
 

@@ -32,8 +32,16 @@ class User(BaseModel):
     id = AutoField()
     email = CharField(unique=True)
     name = CharField()
+    # A werkzeug password hash, or "" for accounts created via an external
+    # identity provider (Google) that have not set a local password yet.
+    # Same account, two ways in: email match links them — see has_password.
     password = CharField()
     created_at = DateTimeField(default=datetime.datetime.now)
+
+    @property
+    def has_password(self) -> bool:
+        """True if this account can sign in with an email + password."""
+        return bool(self.password)
 
 
 # ---------------------------------------------------------------------------

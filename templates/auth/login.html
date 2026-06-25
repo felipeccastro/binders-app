@@ -16,6 +16,8 @@
       <div class="alert {{ category }}">{{ message }}</div>
     {% endfor %}
 
+    {% include 'auth/_google_button.html' %}
+
     <form method="post" action="{{ url_for('auth.login') }}">
       <div class="field">
         <label for="email">Email</label>

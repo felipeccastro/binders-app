@@ -169,6 +169,7 @@ def create_app() -> Flask:
     @app.context_processor
     def inject_globals() -> dict[str, Any]:
         from models import Binder
+        from services import google_oauth
 
         user = current_user()
         spaces = user_workspaces(user) if user else []
@@ -191,6 +192,7 @@ def create_app() -> Flask:
             "role": getattr(g, "workspace_role", None),
             "user": user,
             "unread_count": n_unread,
+            "google_enabled": google_oauth.is_configured(),
         }
 
     app.register_blueprint(auth.bp)
