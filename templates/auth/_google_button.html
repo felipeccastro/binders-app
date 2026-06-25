@@ -1,6 +1,8 @@
-{# Google sign-in button + "or" divider. Rendered only when GOOGLE_CLIENT_ID/
-   SECRET are configured (google_enabled, set in app.py's context processor).
-   It's a plain GET link to the OAuth start route — no form/CSRF needed. #}
+{# Google sign-in button, plus an "or" divider when a form follows it. Rendered
+   only when GOOGLE_CLIENT_ID/SECRET are configured (google_enabled, set in
+   app.py's context processor). It's a plain GET link to the OAuth start route —
+   no form/CSRF needed. Set `google_divider = false` before including to omit
+   the divider (e.g. on a Google-only page with no email/password form). #}
 {% if google_enabled %}
   <a class="btn-google" href="{{ url_for('auth.google_start') }}" data-turbo="false">
     <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
@@ -11,5 +13,7 @@
     </svg>
     Continue with Google
   </a>
-  <div class="auth-divider"><span>or</span></div>
+  {% if google_divider | default(true) %}
+    <div class="auth-divider"><span>or</span></div>
+  {% endif %}
 {% endif %}

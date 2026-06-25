@@ -225,7 +225,9 @@ def create_app() -> Flask:
             return render_template("landing.html")
         spaces = user_workspaces(user)
         if not spaces:
-            return redirect(url_for("auth.setup"))
+            # Logged in but no workspace yet → create one (not /setup, which is
+            # now the public sign-up page).
+            return redirect(url_for("auth.new_workspace"))
         return redirect(url_for("workspace.dashboard", slug=spaces[0].slug))
 
     return app

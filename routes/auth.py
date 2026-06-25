@@ -103,14 +103,17 @@ def logout() -> Any:
 @bp.route("/setup", methods=["GET", "POST"])
 @public
 def setup() -> Any:
-    """First-run: create initial user + workspace.
+    """Account creation entry point (linked from the landing page).
 
-    Once any user exists, this redirects to login (the workspace-create
-    UI for additional workspaces will live under /w/new and is out of
-    Phase 1 scope).
+    First run (no users yet): the full create-account + create-workspace form,
+    plus "Continue with Google".
+
+    Once users exist: email/password sign-up is invite-only, so the open
+    self-serve path is Google. Render the sign-up page (Google + log-in link)
+    rather than bouncing to login, so "Get started" lands somewhere real.
     """
     if User.select().count() > 0:
-        return redirect(url_for("auth.login"))
+        return render_template("auth/signup.html")
 
     if request.method == "POST":
         name = request.form.get("name", "").strip()

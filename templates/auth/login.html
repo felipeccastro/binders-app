@@ -36,6 +36,11 @@
     </form>
 
     <p class="auth-foot">
+      New to Binders?
+      <a class="auth-link" href="{{ url_for('auth.setup') }}">Create an account</a>
+    </p>
+
+    <p class="auth-foot" style="margin-top: .5rem">
       <a class="auth-link" href="{{ url_for('legal.terms') }}">Terms</a>
       <span class="legal-foot-sep">·</span>
       <a class="auth-link" href="{{ url_for('legal.privacy') }}">Privacy</a>

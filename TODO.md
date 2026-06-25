@@ -14,6 +14,11 @@
 . Google Signup
 . Documentation
 
+. Postgres (different port from default)
+. Peewee Migrations
+
+- Landing Page
+
 - Register page
     - public form
     - Canonical Binder - Clients
@@ -23,10 +28,8 @@
     - Canonical Binder - Finance
 - Stripe setup
 
-- Postgres
-- Db Migrations
+- AI landing page creator
 
-- Landing Page
 - Performance test (large seed)
 - Limits per tier (AI chats, uploads, rows)
 
@@ -35,6 +38,9 @@
 - Offsite Backup Backblaze
 - Save attachments to Postgres or Backblaze
 - Wire dev/app domains
+
+
+
 - Demo site
     - Reset every hour
 

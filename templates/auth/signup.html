@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Sign up — Binders{% endblock %}
+{% block body %}
+<div class="auth-wrap">
+  <div class="auth-card">
+
+    <div class="auth-brand">
+      <div class="logo-mark">B</div>
+      <span class="auth-brand-name">Binders</span>
+    </div>
+
+    <h1 class="auth-heading">Get started</h1>
+    <p class="auth-sub">Create your Binders account and workspace.</p>
+
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="alert {{ category }}">{{ message }}</div>
+    {% endfor %}
+
+    {% if google_enabled %}
+      {% set google_divider = false %}
+      {% include 'auth/_google_button.html' %}
+      <p class="auth-sub" style="margin: 1.25rem 0 0; font-size: .85rem">
+        Sign up with Google to create your account instantly. Signing up by
+        email is available through a workspace invitation.
+      </p>
+    {% else %}
+      <div class="alert">
+        Sign-up is currently by invitation only. If you have an invite link,
+        open it to create your account.
+      </div>
+    {% endif %}
+
+    <p class="auth-foot">
+      Already have an account?
+      <a class="auth-link" href="{{ url_for('auth.login') }}">Log in</a>
+    </p>
+    <p class="auth-foot" style="margin-top: .5rem">
+      By continuing you agree to our
+      <a class="auth-link" href="{{ url_for('legal.terms') }}">Terms of Service</a>
+      and
+      <a class="auth-link" href="{{ url_for('legal.privacy') }}">Privacy Policy</a>.
+    </p>
+
+  </div>
+</div>
+{% endblock %}
