@@ -82,7 +82,7 @@
               <ul class="att-list">
                 {% for a in attachments_list %}
                   <li class="att-row">
-                    <a class="att-link" href="{{ url_for('static', filename=a.stored_path) }}" target="_blank">
+                    <a class="att-link" href="{{ url_for('attachments.download', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id, attachment_id=a.id) }}">
                       {{ a.filename }}
                     </a>
                     <span class="att-meta">{{ (a.size / 1024) | round(1) }} KB</span>

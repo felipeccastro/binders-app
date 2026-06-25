@@ -331,6 +331,22 @@ class Invite(BaseModel):
     created_at = DateTimeField(default=datetime.datetime.now)
 
 
+class PasswordReset(BaseModel):
+    """A single-use, time-limited token for resetting a user's password.
+
+    A token is valid only while `used` is false and `expires_at` is in the
+    future. Requesting a new reset invalidates any earlier unused tokens for
+    the same user, so only the most recent link works.
+    """
+
+    id = AutoField()
+    user = ForeignKeyField(User, backref="password_resets", on_delete="CASCADE")
+    token = CharField(unique=True)
+    expires_at = DateTimeField()
+    used = BooleanField(default=False)
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+
 # ---------------------------------------------------------------------------
 # AI chat
 # ---------------------------------------------------------------------------
@@ -618,6 +634,7 @@ def init_db() -> None:
                 View,
                 Form,
                 Invite,
+                PasswordReset,
                 ChatThread,
                 ChatMessage,
                 Automation,

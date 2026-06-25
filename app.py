@@ -1,10 +1,12 @@
 """Binders — Flask app factory and entrypoint."""
 
 import json
+import hmac
 import os
+import secrets
 from typing import Any
 
-from flask import Flask, g, redirect, request, url_for
+from flask import Flask, abort, g, redirect, request, session, url_for
 from peewee import DoesNotExist
 
 from models import db, init_db
@@ -87,17 +89,49 @@ def _load_dotenv() -> None:
 
 def create_app() -> Flask:
     _load_dotenv()
-    app = Flask(__name__)
+    app = Flask(__name__, static_url_path="/assets")
     app.secret_key = os.environ.get(
         "SECRET_KEY", "binders-dev-secret-change-in-production"
     )
     app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB
+    app.config["UPLOAD_FOLDER"] = os.environ.get(
+        "UPLOAD_FOLDER", os.path.join(app.instance_path, "uploads")
+    )
     app.jinja_env.filters["fromjson"] = _fromjson
     app.jinja_env.filters["render_chat"] = _render_chat
+
+    def _csrf_token() -> str:
+        token = session.get("_csrf_token")
+        if not token:
+            token = secrets.token_urlsafe(32)
+            session["_csrf_token"] = token
+        return token
+
+    app.jinja_env.globals["csrf_token"] = _csrf_token
 
     @app.before_request
     def _open_db() -> None:
         db.connect(reuse_if_open=True)
+
+    @app.before_request
+    def _block_static_uploads() -> None:
+        if request.endpoint == "static" and request.path.startswith("/assets/uploads/"):
+            abort(404)
+        return None
+
+    @app.before_request
+    def _csrf_protect() -> None:
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return None
+        expected = _csrf_token()
+        supplied = (
+            request.form.get("_csrf_token")
+            or request.headers.get("X-CSRF-Token")
+            or ""
+        )
+        if not hmac.compare_digest(expected, supplied):
+            abort(400)
+        return None
 
     @app.teardown_request
     def _close_db(_exc: Any) -> None:

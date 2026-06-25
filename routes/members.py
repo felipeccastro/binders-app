@@ -9,6 +9,7 @@ from peewee import DoesNotExist
 from models import Invite, User, WorkspaceMember
 from services.auth import current_user, load_workspace, requires
 from services.mailer import Mailer, MailerError
+from services.urls import public_url
 
 
 bp = Blueprint("members", __name__, url_prefix="/w/<slug>/members")
@@ -31,7 +32,7 @@ def _add_slug(endpoint: str, values: dict[str, Any]) -> None:
 
 
 def _invite_url(invite: Invite) -> str:
-    return request.host_url.rstrip("/") + url_for("auth.register", token=invite.token)
+    return public_url("auth.register", token=invite.token)
 
 
 def _default_invite_message(inviter: User, role: str) -> str:
@@ -86,6 +87,7 @@ def show() -> Any:
         workspace=g.workspace,
         members=members,
         invites=invites,
+        invite_urls={inv.id: _invite_url(inv) for inv in invites},
         pending_invite=pending_invite,
         pending_invite_url=_invite_url(pending_invite) if pending_invite else None,
         default_message=(

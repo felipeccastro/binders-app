@@ -1,5 +1,7 @@
-"""Auth routes: login, logout, first-run setup, invite-register."""
+"""Auth routes: login, logout, first-run setup, invite-register, password reset."""
 
+import datetime
+import secrets
 from typing import Any
 
 from flask import (
@@ -17,6 +19,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from models import (
     Binder,
     Invite,
+    PasswordReset,
     User,
     Workspace,
     WorkspaceMember,
@@ -26,10 +29,31 @@ from models import (
     unique_workspace_slug,
 )
 from services.auth import public, user_workspaces
+from services.mailer import Mailer, MailerError
+from services.ratelimit import RateLimiter, client_ip
 from services.templates import apply_template, get_template, list_templates
+from services.urls import public_url
 
 
 bp = Blueprint("auth", __name__)
+
+# Password-reset request throttling (process-local). Per IP guards the endpoint
+# from being hammered; per email keeps one address from being mail-bombed even
+# from rotating IPs.
+_RESET_TTL_MINUTES = 30
+_MIN_PASSWORD_LEN = 8
+_reset_ip_limit = RateLimiter(max_hits=5, window_seconds=900)     # 5 / 15 min / IP
+_reset_email_limit = RateLimiter(max_hits=3, window_seconds=900)  # 3 / 15 min / email
+_login_ip_limit = RateLimiter(max_hits=10, window_seconds=900)    # 10 / 15 min / IP
+_login_email_limit = RateLimiter(max_hits=5, window_seconds=900)  # 5 / 15 min / email
+
+
+def _password_error(password: str) -> str | None:
+    if len(password) < _MIN_PASSWORD_LEN:
+        return f"Password must be at least {_MIN_PASSWORD_LEN} characters."
+    if not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        return "Password must include at least one letter and one number."
+    return None
 
 
 def _default_landing(user: User) -> str:
@@ -49,9 +73,13 @@ def login() -> Any:
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        if _login_ip_limit.hit(client_ip()) or _login_email_limit.hit(email or "unknown"):
+            flash("Too many sign-in attempts. Please wait a few minutes and try again.", "error")
+            return render_template("auth/login.html")
         try:
             user = User.get(User.email == email)
             if check_password_hash(user.password, password):
+                session.clear()
                 session["user_id"] = user.id
                 return redirect(_default_landing(user))
         except DoesNotExist:
@@ -89,6 +117,12 @@ def setup() -> Any:
 
         if not all([name, email, password, org]):
             flash("All fields are required.", "error")
+            return render_template(
+                "auth/setup.html", templates=list_templates()
+            )
+        err = _password_error(password)
+        if err:
+            flash(err, "error")
             return render_template(
                 "auth/setup.html", templates=list_templates()
             )
@@ -130,6 +164,7 @@ def setup() -> Any:
             seed_default_statuses(binder)
             seed_default_views(binder)
 
+        session.clear()
         session["user_id"] = user.id
         return redirect(url_for("workspace.show", slug=workspace.slug))
 
@@ -201,6 +236,10 @@ def register(token: str) -> Any:
         if not name or not password:
             flash("Name and password are required.", "error")
             return render_template("auth/register.html", invite=invite)
+        err = _password_error(password)
+        if err:
+            flash(err, "error")
+            return render_template("auth/register.html", invite=invite)
 
         try:
             user = User.create(
@@ -220,7 +259,118 @@ def register(token: str) -> Any:
             )
         invite.accepted = True
         invite.save()
+        session.clear()
         session["user_id"] = user.id
         return redirect(_default_landing(user))
 
     return render_template("auth/register.html", invite=invite)
+
+
+# ---------------------------------------------------------------------------
+# Password reset
+# ---------------------------------------------------------------------------
+
+
+def _issue_reset(user: User) -> None:
+    """Invalidate the user's outstanding reset tokens, mint a fresh one, and
+    email the link. Mailer failures are logged, never surfaced (surfacing them
+    would leak that the account exists)."""
+    PasswordReset.update(used=True).where(
+        (PasswordReset.user == user) & (PasswordReset.used == False)  # noqa: E712
+    ).execute()
+    token = secrets.token_urlsafe(32)
+    PasswordReset.create(
+        user=user,
+        token=token,
+        expires_at=datetime.datetime.now()
+        + datetime.timedelta(minutes=_RESET_TTL_MINUTES),
+    )
+    reset_url = public_url("auth.reset_password", token=token)
+    try:
+        Mailer.send_password_reset(
+            user=user, reset_url=reset_url, ttl_minutes=_RESET_TTL_MINUTES
+        )
+    except MailerError as e:
+        print(f"[forgot-password] couldn't email reset link to {user.email}: {e}")
+
+
+def _valid_reset(token: str) -> PasswordReset | None:
+    """Return the matching unused, unexpired reset token, or None."""
+    try:
+        reset = PasswordReset.get(
+            (PasswordReset.token == token) & (PasswordReset.used == False)  # noqa: E712
+        )
+    except DoesNotExist:
+        return None
+    if reset.expires_at < datetime.datetime.now():
+        return None
+    return reset
+
+
+@bp.route("/forgot-password", methods=["GET", "POST"])
+@public
+def forgot_password() -> Any:
+    if request.method == "POST":
+        # Throttle the endpoint per IP first; only then per target email.
+        if _reset_ip_limit.hit(client_ip()):
+            flash(
+                "Too many requests. Please wait a few minutes and try again.",
+                "error",
+            )
+            return render_template("auth/forgot_password.html")
+
+        email = request.form.get("email", "").strip().lower()
+        if email and not _reset_email_limit.hit(email):
+            try:
+                user = User.get(User.email == email)
+            except DoesNotExist:
+                user = None
+            if user is not None:
+                _issue_reset(user)
+
+        # Always the same response, whether or not the address is registered,
+        # so the form can't be used to discover which emails have accounts.
+        flash(
+            "If an account exists for that email, we've sent a link to reset "
+            "your password.",
+            "success",
+        )
+        return render_template("auth/forgot_password.html")
+
+    return render_template("auth/forgot_password.html")
+
+
+@bp.route("/reset-password/<token>", methods=["GET", "POST"])
+@public
+def reset_password(token: str) -> Any:
+    reset = _valid_reset(token)
+    if reset is None:
+        flash("This password reset link is invalid or has expired.", "error")
+        return redirect(url_for("auth.forgot_password"))
+
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm", "")
+
+        err = _password_error(password)
+        if err:
+            flash(err, "error")
+            return render_template("auth/reset_password.html", token=token)
+        if password != confirm:
+            flash("Those passwords don't match.", "error")
+            return render_template("auth/reset_password.html", token=token)
+
+        user = reset.user
+        user.password = generate_password_hash(password)
+        user.save()
+        # Consume this token and retire any other outstanding ones.
+        PasswordReset.update(used=True).where(
+            (PasswordReset.user == user) & (PasswordReset.used == False)  # noqa: E712
+        ).execute()
+        # Drop any existing session so the reset takes effect from a clean
+        # sign-in with the new password.
+        session.clear()
+        flash("Your password has been updated. Please sign in.", "success")
+        return redirect(url_for("auth.login"))
+
+    return render_template("auth/reset_password.html", token=token)

@@ -280,6 +280,8 @@ body {
 .theme-option svg { opacity: 0.7; }
 .theme-option[aria-checked="true"] svg { opacity: 1; }
 
+.password-form { max-width: 360px; }
+
 .avatar {
   width: 26px;
   height: 26px;
@@ -568,6 +570,30 @@ main {
   color: var(--muted-hi);
   margin: 0 0 1.375rem;
 }
+
+.auth-link {
+  color: var(--indigo);
+  text-decoration: none;
+  font-weight: 500;
+}
+.auth-link:hover { text-decoration: underline; }
+
+.auth-foot {
+  margin-top: 1.25rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Label + helper link sharing a row (e.g. "Password   Forgot password?"). */
+.field-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.field-label-row label { margin-bottom: 0; }
+.field-label-row .auth-link { font-size: 0.8125rem; font-weight: 500; }
 
 /* ── Flash alerts ─────────────────────────────────────────── */
 

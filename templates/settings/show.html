@@ -8,6 +8,10 @@
 </header>
 
 <div class="page-body">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="alert {{ category }}">{{ message }}</div>
+  {% endfor %}
+
   <h2 class="section-title">Appearance</h2>
   <div class="card">
     <div class="setting-row">
@@ -36,6 +40,33 @@
         </button>
       </div>
     </div>
+  </div>
+
+  <h2 class="section-title"  style="margin-top: 1.25rem">Account</h2>
+  <div class="card">
+    <div class="setting-text" style="margin-bottom: 1.25rem">
+      <div class="setting-name">Change password</div>
+      <div class="setting-desc">Enter your current password, then choose a new one.</div>
+    </div>
+    <form method="post" action="{{ url_for('settings.show', slug=workspace.slug) }}"
+          class="password-form">
+      <div class="field">
+        <label for="current_password">Current password</label>
+        <input type="password" id="current_password" name="current_password"
+               placeholder="••••••••" required autocomplete="current-password">
+      </div>
+      <div class="field">
+        <label for="new_password">New password</label>
+        <input type="password" id="new_password" name="new_password"
+               placeholder="••••••••" required minlength="8" autocomplete="new-password">
+      </div>
+      <div class="field" style="margin-bottom: 1.25rem">
+        <label for="confirm_password">Confirm new password</label>
+        <input type="password" id="confirm_password" name="confirm_password"
+               placeholder="••••••••" required minlength="8" autocomplete="new-password">
+      </div>
+      <button type="submit">Update password</button>
+    </form>
   </div>
 </div>
 

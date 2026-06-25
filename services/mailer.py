@@ -64,7 +64,7 @@ class Mailer:
         token = cls._token()
         if not token:
             raise MailerError(
-                "Email isn't configured — set POSTMARK_KEY in your .env."
+                "Email isn't configured — set POSTMARK_API_KEY in your .env."
             )
         
         payload: dict[str, str] = {
@@ -128,6 +128,20 @@ class Mailer:
             invite=invite,
         )
         return cls.send(to=invite.email, subject=subject, html_body=html_body)
+
+    @classmethod
+    def send_password_reset(cls, *, user, reset_url: str, ttl_minutes: int) -> dict:
+        """Render and send a password-reset link email."""
+        subject = f"Reset your {cls.APP_NAME} password"
+        html_body = render_template(
+            "email/reset_password.html",
+            app_name=cls.APP_NAME,
+            preheader=f"Reset your {cls.APP_NAME} password.",
+            user=user,
+            reset_url=reset_url,
+            ttl_minutes=ttl_minutes,
+        )
+        return cls.send(to=user.email, subject=subject, html_body=html_body)
 
     @staticmethod
     def _html_to_text(html: str) -> str:

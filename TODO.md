@@ -5,10 +5,10 @@
 . Forms - single public form
 . AI tools for creating/updating
 . auto update cards
-- Settings: change password
-- Settings: dark mode
-- Forgot password
-- Rate limiting
+. Settings: dark mode
+. Forgot password
+. Rate limiting
+. Settings: change password
 - Security
 - Terms of Service and Privacy Policy
 - Google Signup

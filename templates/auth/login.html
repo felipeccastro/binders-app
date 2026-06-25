@@ -23,7 +23,10 @@
                required autocomplete="email">
       </div>
       <div class="field" style="margin-bottom: 1.25rem">
-        <label for="password">Password</label>
+        <div class="field-label-row">
+          <label for="password">Password</label>
+          <a class="auth-link" href="{{ url_for('auth.forgot_password') }}">Forgot password?</a>
+        </div>
         <input type="password" id="password" name="password" placeholder="••••••••"
                required autocomplete="current-password">
       </div>

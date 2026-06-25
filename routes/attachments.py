@@ -7,7 +7,17 @@ import os
 import secrets
 from typing import Any
 
-from flask import Blueprint, abort, current_app, flash, g, redirect, request, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    g,
+    redirect,
+    request,
+    send_file,
+    url_for,
+)
 from peewee import DoesNotExist
 from werkzeug.utils import secure_filename
 
@@ -57,7 +67,7 @@ def _board_url(card_id: int) -> str:
 
 def _upload_dir(card: Card) -> str:
     root = os.path.join(
-        current_app.static_folder, "uploads",
+        current_app.config["UPLOAD_FOLDER"],
         str(card.binder.workspace_id), str(card.id),
     )
     os.makedirs(root, exist_ok=True)
@@ -66,11 +76,42 @@ def _upload_dir(card: Card) -> str:
 
 def _relpath(card: Card, stored_name: str) -> str:
     return os.path.join(
-        "uploads",
         str(card.binder.workspace_id),
         str(card.id),
         stored_name,
     )
+
+
+_ACTIVE_EXTENSIONS = {
+    ".css",
+    ".htm",
+    ".html",
+    ".js",
+    ".mjs",
+    ".svg",
+    ".xhtml",
+    ".xml",
+}
+
+
+def _is_allowed_upload(filename: str) -> bool:
+    _, ext = os.path.splitext(filename.lower())
+    return ext not in _ACTIVE_EXTENSIONS
+
+
+def _stored_abs_path(att: Attachment) -> str:
+    stored = att.stored_path.replace("\\", "/")
+    if stored.startswith("uploads/"):
+        # Legacy attachments were stored under static/uploads. Keep them
+        # readable through the authenticated download route.
+        root = os.path.abspath(current_app.static_folder)
+        candidate = os.path.abspath(os.path.join(root, stored))
+    else:
+        root = os.path.abspath(current_app.config["UPLOAD_FOLDER"])
+        candidate = os.path.abspath(os.path.join(root, stored))
+    if not candidate.startswith(root + os.sep):
+        abort(404)
+    return candidate
 
 
 @bp.route("/upload", methods=["POST"])
@@ -85,7 +126,10 @@ def upload(card_id: int) -> Any:
         return redirect(_board_url(card.id))
 
     base = secure_filename(file.filename) or "file"
-    stored_name = f"{secrets.token_hex(4)}_{base}"
+    if not _is_allowed_upload(base):
+        flash("That file type can't be uploaded.", "error")
+        return redirect(_board_url(card.id))
+    stored_name = f"{secrets.token_hex(16)}_{base}"
     abs_dir = _upload_dir(card)
     abs_path = os.path.join(abs_dir, stored_name)
     file.save(abs_path)
@@ -106,6 +150,28 @@ def upload(card_id: int) -> Any:
     return redirect(_board_url(card.id))
 
 
+@bp.route("/<int:attachment_id>/download", methods=["GET"])
+def download(card_id: int, attachment_id: int) -> Any:
+    try:
+        att = Attachment.get(
+            (Attachment.id == attachment_id) & (Attachment.card == card_id)
+        )
+    except DoesNotExist:
+        abort(404)
+    if att.card.binder_id != g.binder.id:
+        abort(404)
+    abs_path = _stored_abs_path(att)
+    if not os.path.exists(abs_path):
+        abort(404)
+    return send_file(
+        abs_path,
+        as_attachment=True,
+        download_name=att.filename,
+        mimetype=att.mime or "application/octet-stream",
+        max_age=0,
+    )
+
+
 @bp.route("/<int:attachment_id>/delete", methods=["POST"])
 def delete(card_id: int, attachment_id: int) -> Any:
     try:
@@ -118,7 +184,7 @@ def delete(card_id: int, attachment_id: int) -> Any:
     role = g.workspace_role
     if att.uploaded_by_id != (user.id if user else None) and role not in ("owner", "admin"):
         abort(403)
-    abs_path = os.path.join(current_app.static_folder, att.stored_path)
+    abs_path = _stored_abs_path(att)
     try:
         os.unlink(abs_path)
     except OSError:
