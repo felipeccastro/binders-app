@@ -3,9 +3,9 @@
 # Postgres is OPTIONAL and Docker is OPTIONAL. `make db-start` uses Docker if
 # its daemon is running, otherwise a project-local cluster managed by pg_ctl
 # (no Docker), otherwise it prints how to get one. Either way it listens on a
-# NON-standard port (5433) matching DATABASE_URL in .env, so it never clashes
-# with a system Postgres on 5432. You can also skip Postgres entirely and run
-# on SQLite by leaving DATABASE_URL unset.
+# NON-standard port (5433) matching BINDERS_DATABASE_URL in .env, so it never
+# clashes with a system Postgres on 5432. You can also skip Postgres entirely
+# and run on SQLite by leaving BINDERS_DATABASE_URL unset.
 #
 # Override any setting inline, e.g.:  make db-start DB_MODE=local PG_PORT=5444
 

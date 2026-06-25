@@ -6,7 +6,7 @@
 #            cluster managed by pg_ctl (no Docker needed), else print guidance.
 #   stop / restart / status / logs / shell / destroy
 #
-# All settings match DATABASE_URL in .env and can be overridden via env vars:
+# All settings match BINDERS_DATABASE_URL in .env and can be overridden via env vars:
 #   PG_PORT(5433) PG_USER(binders) PG_PASSWORD(binders) PG_DB(binders)
 #   PG_CONTAINER  PG_IMAGE  PG_VOLUME   PGDATA_DIR(.pgdata)
 # Force a backend with DB_MODE=docker|local (default: auto-detect).
@@ -53,7 +53,7 @@ No database backend is available to start.
   • Local PG    Install a Postgres SERVER (the 'postgres' binary), e.g.
                 'brew install postgresql@17' and ensure its bin/ is on PATH,
                 then 'make db-start' runs a project-local cluster on ${PG_PORT}.
-  • SQLite      No server needed: comment out DATABASE_URL in .env and run
+  • SQLite      No server needed: leave BINDERS_DATABASE_URL unset and run
                 'python app.py' (uses app.db).
 
 Or force a backend with DB_MODE=docker|local.

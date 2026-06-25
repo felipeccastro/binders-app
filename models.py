@@ -27,11 +27,13 @@ db = DatabaseProxy()
 def make_database():
     """Build the concrete database from the environment.
 
-    Postgres when DATABASE_URL is a postgres:// URL; otherwise a local SQLite
-    file (default app.db, overridable via SQLITE_PATH). This is the single
-    switch the rest of the app keys off — set DATABASE_URL to run on Postgres.
+    Postgres when BINDERS_DATABASE_URL is a postgres:// URL; otherwise a local
+    SQLite file (default app.db, overridable via SQLITE_PATH). The variable is
+    namespaced on purpose: a bare DATABASE_URL is very commonly exported
+    globally for some other project, and inheriting it here would silently
+    point Binders at the wrong database. Set BINDERS_DATABASE_URL to opt in.
     """
-    url = (os.environ.get("DATABASE_URL") or "").strip()
+    url = (os.environ.get("BINDERS_DATABASE_URL") or "").strip()
     if url and url.split("://", 1)[0] in ("postgres", "postgresql"):
         from playhouse.db_url import connect
 
