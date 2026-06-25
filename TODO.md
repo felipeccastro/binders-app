@@ -11,9 +11,8 @@
 . Settings: change password
 . Security
 . Terms of Service and Privacy Policy
-- Google Signup
-- Postgres
-- Db Migrations
+. Google Signup
+. Documentation
 
 - Register page
     - public form
@@ -23,9 +22,14 @@
 - Billing
     - Canonical Binder - Finance
 - Stripe setup
+
+- Postgres
+- Db Migrations
+
 - Landing Page
 - Performance test (large seed)
 - Limits per tier (AI chats, uploads, rows)
+
 - Dev environment
 - Production environment
 - Offsite Backup Backblaze
