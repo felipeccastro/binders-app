@@ -166,8 +166,11 @@
 
     <div class="sidebar-foot">
       <div class="user-row">
-        <div class="avatar">{{ user.name[0] | upper }}</div>
-        <span class="user-name">{{ user.name }}</span>
+        <a class="user-link {% if nav_active == 'settings' %}active{% endif %}"
+           href="{{ url_for('settings.show', slug=workspace.slug) }}" title="Settings">
+          <div class="avatar">{{ user.name[0] | upper }}</div>
+          <span class="user-name">{{ user.name }}</span>
+        </a>
         <form method="post" action="{{ url_for('auth.logout') }}" style="display:contents">
           <button class="logout-btn" title="Sign out">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"

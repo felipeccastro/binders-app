@@ -41,6 +41,27 @@ form[aria-busy]::before { content: none; }
   --sidebar-w: 220px;
 }
 
+/* Light theme. Activated by data-theme="light" on <html> (set before paint in
+   base.html from the localStorage 'binders:theme' preference). Overrides the
+   core palette variables; components that reference these vars flip with it. */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --page-bg:      #ffffff;
+  --surface:      #f7f7f8;
+  --elevated:     #efeff1;
+  --border:       #d4d4d8;
+  --border-soft:  #e4e4e7;
+  --text:         #18181b;
+  --muted:        #71717a;
+  --muted-hi:     #52525b;
+  --indigo:       #4f46e5;
+  --indigo-bg:    #4f46e5;
+  --amber:        #b45309;
+  --emerald:      #047857;
+  --red:          #dc2626;
+}
+
 /* ── Layout ─────────────────────────────────────────────── */
 
 body {
@@ -184,6 +205,80 @@ body {
   padding: 0.375rem 0.375rem;
   border-radius: 6px;
 }
+
+.user-link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+  margin: -0.375rem -0.25rem -0.375rem -0.375rem;
+  padding: 0.375rem 0.25rem 0.375rem 0.375rem;
+  border-radius: 6px;
+  text-decoration: none;
+  transition: background 0.1s;
+}
+
+.user-link:hover  { background: var(--elevated); }
+.user-link.active { background: var(--elevated); }
+.user-link:hover .user-name,
+.user-link.active .user-name { color: var(--text); }
+
+/* ── Settings ─────────────────────────────────────────────── */
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.setting-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.setting-desc {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  margin-top: 0.125rem;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  background: var(--page-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 3px;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.theme-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  background: none;
+  border: none;
+  color: var(--muted-hi);
+  padding: 0.375rem 0.75rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: background 0.12s, color 0.12s;
+}
+
+.theme-option:hover { color: var(--text); }
+
+.theme-option[aria-checked="true"] {
+  background: var(--elevated);
+  color: var(--text);
+}
+
+.theme-option svg { opacity: 0.7; }
+.theme-option[aria-checked="true"] svg { opacity: 1; }
 
 .avatar {
   width: 26px;

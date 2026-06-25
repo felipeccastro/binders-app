@@ -21,6 +21,7 @@ from routes import (
     members,
     notifications,
     search,
+    settings,
     workspace,
 )
 from services.notifications import unread_count
@@ -162,6 +163,7 @@ def create_app() -> Flask:
     app.register_blueprint(binder.bp)
     app.register_blueprint(card.bp)
     app.register_blueprint(members.bp)
+    app.register_blueprint(settings.bp)
     app.register_blueprint(imports.bp)
     app.register_blueprint(exports.bp)
     app.register_blueprint(comments.bp)

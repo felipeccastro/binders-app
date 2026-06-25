@@ -22,12 +22,31 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Binders">
   <meta name="theme-color" content="#0a0a0b">
-  {# Pin the dark canvas before any stylesheet loads so the browser never
-     paints its default white canvas between page navigations. This must come
-     before any external <link rel="stylesheet">, which are render-blocking. #}
+  {# Apply the saved theme to <html> before any stylesheet loads, so the page
+     paints in the right palette from the first frame (no light↔dark flash).
+     The preference is client-only (localStorage 'binders:theme'); defaults to
+     dark. The Settings page toggles it live. Must stay inline and synchronous
+     and run before the render-blocking stylesheets below. #}
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('binders:theme');
+        if (t !== 'light' && t !== 'dark') t = 'dark';
+        var root = document.documentElement;
+        root.setAttribute('data-theme', t);
+        root.style.colorScheme = t;
+        root.style.background = (t === 'light') ? '#ffffff' : '#0a0a0b';
+      } catch (e) {}
+    })();
+  </script>
+  {# Pin the canvas before any stylesheet loads so the browser never paints its
+     default white canvas between page navigations. This must come before any
+     external <link rel="stylesheet">, which are render-blocking. #}
   <style>
     :root { color-scheme: dark; }
     html, body { background: #0a0a0b; }
+    :root[data-theme="light"] { color-scheme: light; }
+    :root[data-theme="light"], :root[data-theme="light"] body { background: #ffffff; }
     @view-transition { navigation: auto; }
   </style>
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/oat.min.css') }}">
