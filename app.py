@@ -20,6 +20,7 @@ from routes import (
     exports,
     forms,
     imports,
+    legal,
     members,
     notifications,
     search,
@@ -198,6 +199,7 @@ def create_app() -> Flask:
     app.register_blueprint(card.bp)
     app.register_blueprint(members.bp)
     app.register_blueprint(settings.bp)
+    app.register_blueprint(legal.bp)
     app.register_blueprint(imports.bp)
     app.register_blueprint(exports.bp)
     app.register_blueprint(comments.bp)

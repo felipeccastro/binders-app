@@ -9,8 +9,8 @@
 . Forgot password
 . Rate limiting
 . Settings: change password
-- Security
-- Terms of Service and Privacy Policy
+. Security
+. Terms of Service and Privacy Policy
 - Google Signup
 - Postgres
 - Db Migrations

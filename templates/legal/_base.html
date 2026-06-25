@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block body %}
+<div class="legal-wrap">
+  <div class="legal-page">
+
+    <div class="auth-brand legal-brand">
+      <div class="logo-mark">B</div>
+      <span class="auth-brand-name">Binders</span>
+    </div>
+
+    <h1 class="legal-title">{% block legal_title %}{% endblock %}</h1>
+    <p class="legal-meta">Effective {{ effective_date }}</p>
+
+    <div class="legal-body">
+      {% block legal_body %}{% endblock %}
+    </div>
+
+    <div class="legal-foot">
+      <a class="auth-link" href="{{ url_for('legal.terms') }}">Terms of Service</a>
+      <span class="legal-foot-sep">·</span>
+      <a class="auth-link" href="{{ url_for('legal.privacy') }}">Privacy Policy</a>
+      <span class="legal-foot-sep">·</span>
+      <a class="auth-link" href="{{ url_for('auth.login') }}">Sign in</a>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

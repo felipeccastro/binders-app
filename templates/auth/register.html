@@ -35,6 +35,13 @@
       <button type="submit" style="width: 100%">Create account</button>
     </form>
 
+    <p class="auth-foot">
+      By creating an account you agree to our
+      <a class="auth-link" href="{{ url_for('legal.terms') }}">Terms of Service</a>
+      and
+      <a class="auth-link" href="{{ url_for('legal.privacy') }}">Privacy Policy</a>.
+    </p>
+
   </div>
 </div>
 {% endblock %}

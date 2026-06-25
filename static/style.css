@@ -595,6 +595,66 @@ main {
 .field-label-row label { margin-bottom: 0; }
 .field-label-row .auth-link { font-size: 0.8125rem; font-weight: 500; }
 
+/* ── Legal pages (Terms / Privacy) ────────────────────────── */
+
+.legal-wrap {
+  min-height: 100vh;
+  background: var(--page-bg);
+  padding: 3rem 1rem 4rem;
+  display: flex;
+  justify-content: center;
+}
+
+.legal-page {
+  width: 100%;
+  max-width: 720px;
+}
+
+.legal-brand { margin-bottom: 2rem; }
+
+.legal-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 0.25rem;
+}
+
+.legal-meta {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  margin: 0 0 2rem;
+}
+
+.legal-body {
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  color: var(--muted-hi);
+}
+
+.legal-body h2 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--text);
+  margin: 2rem 0 0.5rem;
+}
+
+.legal-body p { margin: 0 0 1rem; }
+
+.legal-body ul {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+}
+.legal-body li { margin-bottom: 0.375rem; }
+
+.legal-foot {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-soft);
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.legal-foot-sep { margin: 0 0.5rem; color: var(--border); }
+
 /* ── Flash alerts ─────────────────────────────────────────── */
 
 .alert {

@@ -68,6 +68,13 @@
       <button type="submit" style="width: 100%">Create workspace</button>
     </form>
 
+    <p class="auth-foot">
+      By creating a workspace you agree to our
+      <a class="auth-link" href="{{ url_for('legal.terms') }}">Terms of Service</a>
+      and
+      <a class="auth-link" href="{{ url_for('legal.privacy') }}">Privacy Policy</a>.
+    </p>
+
   </div>
 </div>
 {% endblock %}

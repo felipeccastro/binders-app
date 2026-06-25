@@ -33,6 +33,12 @@
       <button type="submit" style="width: 100%">Sign in</button>
     </form>
 
+    <p class="auth-foot">
+      <a class="auth-link" href="{{ url_for('legal.terms') }}">Terms</a>
+      <span class="legal-foot-sep">·</span>
+      <a class="auth-link" href="{{ url_for('legal.privacy') }}">Privacy</a>
+    </p>
+
   </div>
 </div>
 {% endblock %}
