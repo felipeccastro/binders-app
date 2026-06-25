@@ -81,14 +81,17 @@ including multi-sheet workbooks.
 
 ## Built for real operational work.
 
-* custom views
-* notifications
-* dashboards
-* recurring workflows
+* board, table, and list views with saved filters
+* custom fields, including formula and rollup fields
+* an AI assistant that can answer questions and make changes for you
+* automations (trigger → condition → action)
+* dashboards and notifications
+* recurring cards
 * public intake forms
-* activity history
+* comments with @mentions, attachments, and activity history
 * relationships across binders
-* localized for Brazil and Spanish-speaking teams
+* full-text search and a ⌘K command palette
+* locale- and currency-aware workspaces
 
 Everything stays lightweight and understandable.
 

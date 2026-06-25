@@ -1,0 +1,336 @@
+{% extends 'base.html' %}
+{% block title %}Binders — the lightweight system of record for small businesses{% endblock %}
+
+{% block head %}
+<style>
+  /* Scoped to .lp-* so it never collides with the app shell. Colors come from
+     the shared palette variables (style.css :root), so the page follows the
+     dark/light theme automatically. */
+  html { scroll-behavior: smooth; }
+
+  .lp {
+    --lp-accent: var(--indigo);
+    --lp-grad: linear-gradient(135deg, #818cf8 0%, #a855f7 55%, #ec4899 100%);
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  .lp * { box-sizing: border-box; }
+  .lp a { color: inherit; text-decoration: none; }
+  .lp-wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.5rem; }
+
+  /* ── Nav ── */
+  .lp-nav {
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: blur(12px);
+    background: color-mix(in srgb, var(--page-bg) 78%, transparent);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .lp-nav-inner { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .lp-brand { display: flex; align-items: center; gap: .6rem; font-weight: 800; font-size: 1.15rem; letter-spacing: -.02em; }
+  .lp-logo {
+    width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+    background: var(--lp-grad); color: #fff; font-weight: 800; font-size: 1rem;
+    box-shadow: 0 4px 14px rgba(129,140,248,.45);
+  }
+  .lp-nav-links { display: flex; align-items: center; gap: .5rem; }
+
+  .lp-btn {
+    display: inline-flex; align-items: center; gap: .5rem; justify-content: center;
+    padding: .6rem 1.15rem; border-radius: 10px; font-weight: 600; font-size: .95rem;
+    border: 1px solid transparent; cursor: pointer; transition: transform .08s ease, opacity .12s, background .12s, border-color .12s;
+    white-space: nowrap;
+  }
+  .lp-btn:active { transform: translateY(1px); }
+  .lp-btn-primary { background: var(--lp-grad); color: #fff; box-shadow: 0 6px 20px rgba(129,140,248,.35); }
+  .lp-btn-primary:hover { opacity: .93; }
+  .lp-btn-ghost { color: var(--muted-hi); border-color: var(--border); background: color-mix(in srgb, var(--surface) 60%, transparent); }
+  .lp-btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+  .lp-btn-lg { padding: .85rem 1.6rem; font-size: 1.02rem; border-radius: 12px; }
+
+  /* ── Hero ── */
+  .lp-hero { position: relative; overflow: hidden; padding: 5.5rem 0 4rem; }
+  .lp-hero::before {
+    content: ""; position: absolute; inset: -30% 0 auto 0; height: 720px; z-index: -1;
+    background:
+      radial-gradient(60% 60% at 20% 0%, rgba(129,140,248,.22), transparent 70%),
+      radial-gradient(50% 50% at 85% 10%, rgba(236,72,153,.16), transparent 70%);
+    pointer-events: none;
+  }
+  .lp-hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 3rem; align-items: center; }
+  .lp-eyebrow {
+    display: inline-flex; align-items: center; gap: .5rem; font-size: .82rem; font-weight: 600;
+    color: var(--muted-hi); border: 1px solid var(--border); background: var(--surface);
+    padding: .35rem .75rem; border-radius: 999px; margin-bottom: 1.25rem;
+  }
+  .lp-eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
+  .lp-h1 { font-size: clamp(2.3rem, 4.6vw, 3.6rem); line-height: 1.05; letter-spacing: -.03em; font-weight: 800; margin: 0 0 1.1rem; }
+  .lp-grad-text { background: var(--lp-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lp-lede { font-size: 1.18rem; color: var(--muted-hi); max-width: 34ch; margin: 0 0 1.9rem; }
+  .lp-cta-row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+  .lp-cta-note { font-size: .85rem; color: var(--muted); margin-top: 1rem; }
+
+  /* ── Hero product mock ── */
+  .lp-mock {
+    border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
+    box-shadow: 0 24px 70px rgba(0,0,0,.45); overflow: hidden;
+  }
+  .lp-mock-bar { display: flex; align-items: center; gap: .4rem; padding: .7rem .9rem; border-bottom: 1px solid var(--border-soft); }
+  .lp-mock-bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--border); display: inline-block; }
+  .lp-mock-bar span { margin-left: .6rem; font-size: .78rem; color: var(--muted); }
+  .lp-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7rem; padding: .9rem; }
+  .lp-col-title { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 .55rem; display: flex; align-items: center; gap: .4rem; }
+  .lp-card {
+    background: var(--elevated); border: 1px solid var(--border-soft); border-radius: 10px;
+    padding: .6rem .65rem; margin-bottom: .55rem; font-size: .8rem;
+  }
+  .lp-card b { display: block; font-weight: 600; margin-bottom: .35rem; font-size: .82rem; }
+  .lp-chip { display: inline-block; font-size: .66rem; padding: .12rem .45rem; border-radius: 6px; background: rgba(129,140,248,.16); color: var(--indigo); }
+  .lp-sdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .s-blue { background: #60a5fa; } .s-amber { background: var(--amber); } .s-green { background: var(--emerald); }
+
+  /* ── Sections ── */
+  .lp-section { padding: 4.5rem 0; }
+  .lp-section.alt { background: var(--surface); border-block: 1px solid var(--border-soft); }
+  .lp-kicker { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--indigo); margin: 0 0 .7rem; }
+  .lp-h2 { font-size: clamp(1.7rem, 3vw, 2.4rem); letter-spacing: -.02em; font-weight: 800; margin: 0 0 1rem; line-height: 1.12; }
+  .lp-sub { font-size: 1.08rem; color: var(--muted-hi); max-width: 60ch; }
+  .lp-center { text-align: center; margin: 0 auto; }
+
+  /* problem split */
+  .lp-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; align-items: center; }
+  .lp-list { list-style: none; padding: 0; margin: 1.25rem 0 0; display: grid; gap: .6rem; }
+  .lp-list li { display: flex; align-items: center; gap: .6rem; color: var(--muted-hi); }
+  .lp-list .x { color: var(--red); flex: 0 0 auto; }
+  .lp-list .k { color: var(--emerald); flex: 0 0 auto; }
+
+  /* feature grid */
+  .lp-features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem; margin-top: 2.5rem; }
+  .lp-feature {
+    border: 1px solid var(--border); background: var(--page-bg); border-radius: 14px; padding: 1.4rem;
+    transition: transform .12s ease, border-color .12s;
+  }
+  .lp-feature:hover { transform: translateY(-3px); border-color: var(--indigo); }
+  .lp-ficon {
+    width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; margin-bottom: .9rem;
+    background: rgba(129,140,248,.14); color: var(--indigo);
+  }
+  .lp-feature h3 { margin: 0 0 .4rem; font-size: 1.05rem; font-weight: 700; }
+  .lp-feature p { margin: 0; color: var(--muted); font-size: .93rem; }
+
+  /* relations / connected */
+  .lp-connect { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.5rem; }
+  .lp-node {
+    border: 1px dashed var(--border); border-radius: 999px; padding: .5rem 1rem; font-size: .9rem; color: var(--muted-hi);
+    display: inline-flex; align-items: center; gap: .5rem; background: var(--page-bg);
+  }
+  .lp-node.center { border-style: solid; border-color: var(--indigo); color: var(--text); font-weight: 600; background: rgba(129,140,248,.1); }
+
+  /* final cta */
+  .lp-final { text-align: center; padding: 5rem 0; position: relative; overflow: hidden; }
+  .lp-final::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: radial-gradient(60% 120% at 50% 0%, rgba(129,140,248,.18), transparent 65%);
+  }
+
+  /* footer */
+  .lp-footer { border-top: 1px solid var(--border-soft); padding: 2.5rem 0; color: var(--muted); font-size: .9rem; }
+  .lp-footer-inner { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+  .lp-footer-links { display: flex; gap: 1.25rem; flex-wrap: wrap; }
+  .lp-footer-links a:hover { color: var(--text); }
+
+  @media (max-width: 860px) {
+    .lp-hero-grid, .lp-split { grid-template-columns: 1fr; }
+    .lp-mock { order: -1; }
+    .lp-features { grid-template-columns: 1fr 1fr; }
+    .lp-nav .lp-hide-sm { display: none; }
+  }
+  @media (max-width: 560px) {
+    .lp-features { grid-template-columns: 1fr; }
+    .lp-board { grid-template-columns: 1fr 1fr; }
+    .lp-board .lp-col:nth-child(3) { display: none; }
+  }
+</style>
+{% endblock %}
+
+{% block body %}
+{% set signup_url = url_for('auth.setup') %}
+{% set login_url = url_for('auth.login') %}
+<div class="lp">
+
+  <!-- Nav -->
+  <header class="lp-nav">
+    <div class="lp-wrap lp-nav-inner">
+      <a class="lp-brand" href="{{ url_for('home') }}">
+        <span class="lp-logo">B</span> Binders
+      </a>
+      <nav class="lp-nav-links">
+        <a class="lp-btn lp-btn-ghost lp-hide-sm" href="#features">Features</a>
+        <a class="lp-btn lp-btn-ghost" href="{{ login_url }}">Log in</a>
+        <a class="lp-btn lp-btn-primary" href="{{ signup_url }}">Get started</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="lp-hero">
+    <div class="lp-wrap lp-hero-grid">
+      <div>
+        <span class="lp-eyebrow"><span class="dot"></span> The lightweight system of record for small businesses</span>
+        <h1 class="lp-h1">Run your business on <span class="lp-grad-text">connected boards</span>, not scattered spreadsheets.</h1>
+        <p class="lp-lede">Track clients, support, billing, onboarding, and operations in boards that stay simple as your business grows.</p>
+        <div class="lp-cta-row">
+          <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Get started free</a>
+          <a class="lp-btn lp-btn-ghost lp-btn-lg" href="{{ login_url }}">Log in</a>
+        </div>
+        <p class="lp-cta-note">Start from a template or import a spreadsheet — no setup, no workflow engineering.</p>
+      </div>
+
+      <!-- Product mock -->
+      <div class="lp-mock" aria-hidden="true">
+        <div class="lp-mock-bar"><i></i><i></i><i></i><span>Clients · Board view</span></div>
+        <div class="lp-board">
+          <div class="lp-col">
+            <p class="lp-col-title"><span class="lp-sdot s-blue"></span> Onboarding</p>
+            <div class="lp-card"><b>Acme Studio</b><span class="lp-chip">2 invoices</span></div>
+            <div class="lp-card"><b>Northwind Co</b><span class="lp-chip">kickoff</span></div>
+          </div>
+          <div class="lp-col">
+            <p class="lp-col-title"><span class="lp-sdot s-amber"></span> Active</p>
+            <div class="lp-card"><b>Globex LLC</b><span class="lp-chip">3 tickets</span></div>
+            <div class="lp-card"><b>Initech</b><span class="lp-chip">renewal</span></div>
+          </div>
+          <div class="lp-col">
+            <p class="lp-col-title"><span class="lp-sdot s-green"></span> Retained</p>
+            <div class="lp-card"><b>Umbrella Inc</b><span class="lp-chip">$12k MRR</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Problem -->
+  <section class="lp-section alt">
+    <div class="lp-wrap lp-split">
+      <div>
+        <p class="lp-kicker">The fragmentation problem</p>
+        <h2 class="lp-h2">Your operations live in five disconnected places.</h2>
+        <p class="lp-sub">It works… until it doesn’t. Binders turns that operational chaos into one connected workspace — without enterprise software or a migration project.</p>
+      </div>
+      <ul class="lp-list">
+        <li><span class="x">✕</span> A board for work</li>
+        <li><span class="x">✕</span> A spreadsheet for billing</li>
+        <li><span class="x">✕</span> Another spreadsheet for clients</li>
+        <li><span class="x">✕</span> Support messages somewhere else</li>
+        <li><span class="x">✕</span> Onboarding docs scattered around</li>
+        <li><span class="k">✓</span> <strong style="color:var(--text)">One connected workspace in Binders</strong></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Connected records -->
+  <section class="lp-section">
+    <div class="lp-wrap">
+      <p class="lp-kicker">Connected by design</p>
+      <h2 class="lp-h2">Boards become operational records.</h2>
+      <p class="lp-sub">Relate cards across binders so a single client connects to everything around it — no duplicated cards, no disconnected spreadsheets. Roll up linked data with formula and rollup fields.</p>
+      <div class="lp-connect">
+        <span class="lp-node center">Client: Acme Studio</span>
+        <span class="lp-node">→ Invoices</span>
+        <span class="lp-node">→ Onboarding</span>
+        <span class="lp-node">→ Support tickets</span>
+        <span class="lp-node">→ Feature requests</span>
+        <span class="lp-node">→ Internal tasks</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="lp-section alt" id="features">
+    <div class="lp-wrap">
+      <div class="lp-center" style="max-width:720px">
+        <p class="lp-kicker">Built for real operational work</p>
+        <h2 class="lp-h2">Everything you need, nothing you don’t.</h2>
+        <p class="lp-sub lp-center">Powerful where it counts, lightweight everywhere else.</p>
+      </div>
+      <div class="lp-features">
+        <div class="lp-feature">
+          <div class="lp-ficon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+          </div>
+          <h3>Board, table & list views</h3>
+          <p>See the same data as a kanban board, a spreadsheet-style table, or a grouped list — with saved filters and sorting.</p>
+        </div>
+        <div class="lp-feature">
+          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v4H4z"/><path d="M4 12h10v8H4z"/><path d="M18 12h2v8h-2z"/></svg></div>
+          <h3>Custom fields & rollups</h3>
+          <p>Text, dates, selects, relations, and computed formula & rollup fields that aggregate across linked cards.</p>
+        </div>
+        <div class="lp-feature">
+          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 1 3 3v1a6 6 0 0 1 6 6 9 9 0 0 1-9 9 9 9 0 0 1-9-9 6 6 0 0 1 6-6V5a3 3 0 0 1 3-3z"/></svg></div>
+          <h3>AI assistant</h3>
+          <p>Ask questions about your workspace and let it create or update cards, fields, and automations — via OpenAI or a local model.</p>
+        </div>
+        <div class="lp-feature">
+          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M8 16l3-4 3 2 4-6"/></svg></div>
+          <h3>Dashboards & automations</h3>
+          <p>Per-user dashboards, plus trigger → condition → action rules to move work forward automatically.</p>
+        </div>
+        <div class="lp-feature">
+          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div>
+          <h3>Spreadsheet import & export</h3>
+          <p>Upload CSV or Excel — including multi-sheet workbooks — and Binders builds the cards, fields, and structure. Export anytime.</p>
+        </div>
+        <div class="lp-feature">
+          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+          <h3>Forms, comments & files</h3>
+          <p>Public intake forms create cards automatically; collaborate with @mentions, attachments, activity history, and notifications.</p>
+        </div>
+      </div>
+      <div class="lp-center" style="margin-top:2rem">
+        <span class="lp-node">Recurring cards</span>
+        <span class="lp-node">Full-text search & ⌘K palette</span>
+        <span class="lp-node">Roles & invites</span>
+        <span class="lp-node">Locale & currency aware</span>
+        <span class="lp-node">Dark & light mode</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stays light -->
+  <section class="lp-section">
+    <div class="lp-wrap lp-center" style="max-width:720px">
+      <p class="lp-kicker">Software that stays light</p>
+      <h2 class="lp-h2">The simplicity of Trello. The structure of an operational system.</h2>
+      <p class="lp-sub lp-center">Start with a board and grow gradually — without ever turning into bloated ERP software.</p>
+    </div>
+  </section>
+
+  <!-- Final CTA -->
+  <section class="lp-final">
+    <div class="lp-wrap">
+      <h2 class="lp-h2">Bring your operations together today.</h2>
+      <p class="lp-sub lp-center" style="margin-bottom:1.8rem">Create your workspace in a minute. Start from a template or import a spreadsheet.</p>
+      <div class="lp-cta-row" style="justify-content:center">
+        <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Get started free</a>
+        <a class="lp-btn lp-btn-ghost lp-btn-lg" href="{{ login_url }}">Log in</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="lp-footer">
+    <div class="lp-wrap lp-footer-inner">
+      <div class="lp-brand" style="font-size:1rem"><span class="lp-logo" style="width:24px;height:24px;font-size:.85rem">B</span> Binders</div>
+      <nav class="lp-footer-links">
+        <a href="#features">Features</a>
+        <a href="{{ login_url }}">Log in</a>
+        <a href="{{ signup_url }}">Get started</a>
+        <a href="{{ url_for('legal.terms') }}">Terms</a>
+        <a href="{{ url_for('legal.privacy') }}">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+
+</div>
+{% endblock %}

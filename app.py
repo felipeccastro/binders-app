@@ -6,7 +6,7 @@ import os
 import secrets
 from typing import Any
 
-from flask import Flask, abort, g, redirect, request, session, url_for
+from flask import Flask, abort, g, redirect, render_template, request, session, url_for
 from peewee import DoesNotExist
 
 from models import db, init_database, run_migrations
@@ -29,7 +29,7 @@ from routes import (
 )
 from services.notifications import unread_count
 from services.scheduler import start_scheduler
-from services.auth import current_user, require_login_before_request, user_workspaces
+from services.auth import current_user, public, require_login_before_request, user_workspaces
 
 
 def _fromjson(raw: str | None) -> Any:
@@ -217,9 +217,13 @@ def create_app() -> Flask:
     app.register_blueprint(forms.admin_bp)
 
     @app.route("/")
+    @public
     def home() -> Any:
         user = current_user()
-        spaces = user_workspaces(user) if user else []
+        if user is None:
+            # Public marketing landing page for logged-out visitors.
+            return render_template("landing.html")
+        spaces = user_workspaces(user)
         if not spaces:
             return redirect(url_for("auth.setup"))
         return redirect(url_for("workspace.dashboard", slug=spaces[0].slug))
