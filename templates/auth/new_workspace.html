@@ -17,9 +17,17 @@
     {% endfor %}
 
     <form method="post" action="{{ url_for('auth.new_workspace') }}">
-      <div class="field" style="margin-bottom: 1.25rem">
+      <div class="field" style="margin-bottom: 1rem">
         <label for="org">Workspace name</label>
-        <input type="text" id="org" name="org" placeholder="Acme Inc." required>
+        <input type="text" id="org" name="org" placeholder="Acme Inc."
+               value="{{ org or '' }}" required>
+      </div>
+
+      <div class="field" style="margin-bottom: 1.25rem">
+        <label for="slug">Workspace URL</label>
+        <input type="text" id="slug" name="slug" placeholder="acme-inc"
+               value="{{ slug or '' }}" autocapitalize="off" autocorrect="off"
+               spellcheck="false">
       </div>
 
       <label class="setup-label">Starting template</label>
@@ -27,7 +35,7 @@
         {% for t in templates %}
           <label class="template-card">
             <input type="radio" name="template" value="{{ t.slug }}"
-                   {% if loop.first %}checked{% endif %}>
+                   {% if t.slug == 'blank' %}checked{% endif %}>
             <div class="template-card-body">
               <div class="template-card-name">{{ t.name }}</div>
               <div class="template-card-desc">{{ t.description }}</div>
@@ -51,4 +59,23 @@
 
   </div>
 </div>
+
+<script>
+  // Mirror the workspace name into the URL slug until the user edits the slug
+  // by hand. slugify() matches the server-side rule in models.slugify so the
+  // preview can't drift from what actually gets saved.
+  (function () {
+    var nameEl = document.getElementById('org');
+    var slugEl = document.getElementById('slug');
+    if (!nameEl || !slugEl) return;
+    var edited = slugEl.value.trim() !== '';
+    function slugify(s) {
+      return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    }
+    slugEl.addEventListener('input', function () { edited = true; });
+    nameEl.addEventListener('input', function () {
+      if (!edited) slugEl.value = slugify(nameEl.value);
+    });
+  })();
+</script>
 {% endblock %}

@@ -25,6 +25,7 @@ from models import (
     WorkspaceMember,
     seed_default_statuses,
     seed_default_views,
+    slugify,
     unique_binder_slug,
     unique_workspace_slug,
 )
@@ -187,15 +188,33 @@ def new_workspace() -> Any:
 
     if request.method == "POST":
         org = request.form.get("org", "").strip()
+        slug_input = request.form.get("slug", "").strip()
         template_slug = request.form.get("template", "blank")
         if not org:
             flash("Workspace name is required.", "error")
             return render_template(
-                "auth/new_workspace.html", templates=list_templates()
+                "auth/new_workspace.html", templates=list_templates(), org=org
+            )
+
+        # The slug is the workspace's globally-unique URL key. Honour an
+        # explicit slug, otherwise derive it from the name; either way reject a
+        # collision rather than silently appending a suffix, so the user knows
+        # the name they picked is taken.
+        slug = slugify(slug_input or org)
+        if Workspace.select().where(Workspace.slug == slug).exists():
+            flash(
+                "That workspace name is already in use. Please choose another.",
+                "error",
+            )
+            return render_template(
+                "auth/new_workspace.html",
+                templates=list_templates(),
+                org=org,
+                slug=slug_input,
             )
 
         workspace = Workspace.create(
-            slug=unique_workspace_slug(org),
+            slug=slug,
             name=org,
             owner=user,
         )
