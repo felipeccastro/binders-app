@@ -16,6 +16,7 @@
     {% endif %}
   </div>
   <form method="post" action="{{ url_for('ai.new_thread') }}" style="display:contents">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <button class="btn-save-task btn-new-card" type="submit" aria-label="New chat">
       <svg class="btn-new-card-icon" viewBox="0 0 24 24" fill="none"
            stroke="currentColor" stroke-width="2.5" stroke-linecap="round">

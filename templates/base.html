@@ -46,8 +46,7 @@
       var token = meta && meta.getAttribute('content');
       if (!token) return;
 
-      document.addEventListener('submit', function (event) {
-        var form = event.target;
+      function stamp(form) {
         if (!form || !form.method || form.method.toLowerCase() === 'get') return;
         if (!form.querySelector('input[name="_csrf_token"]')) {
           var input = document.createElement('input');
@@ -56,6 +55,24 @@
           input.value = token;
           form.appendChild(input);
         }
+      }
+
+      // Stamp the token into every POST form up front, on initial load and on
+      // each Turbo body swap. Submit-time injection alone proved unreliable on
+      // some mobile browsers, where a native form POST reached the server with
+      // no token (400). Having the hidden field already in the DOM means the
+      // token is sent however the form is submitted.
+      function stampAll() {
+        var forms = document.querySelectorAll('form');
+        for (var i = 0; i < forms.length; i++) stamp(forms[i]);
+      }
+      document.addEventListener('DOMContentLoaded', stampAll);
+      document.addEventListener('turbo:load', stampAll);
+      document.addEventListener('turbo:render', stampAll);
+
+      // Fallback for forms created dynamically after load.
+      document.addEventListener('submit', function (event) {
+        stamp(event.target);
       }, true);
 
       var nativeFetch = window.fetch;
