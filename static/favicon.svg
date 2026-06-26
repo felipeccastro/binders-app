@@ -1,19 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#6366f1"/>
-      <stop offset="100%" stop-color="#312e81"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Tile -->
-  <rect width="32" height="32" rx="7.5" fill="url(#bg)"/>
-
-  <!-- Lowercase "b" -->
-  <g fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
-    <!-- stem -->
-    <path d="M10.6 6.5 V25.5"/>
-    <!-- bowl -->
-    <circle cx="16.4" cy="19.4" r="5.9"/>
-  </g>
+  <!-- Rounded indigo tile + bold uppercase "B", matching the in-app logo-mark
+       (system-ui 800 white on --indigo-bg). -->
+  <rect width="32" height="32" rx="7.5" fill="#4f46e5"/>
+  <text x="16" y="16.5" fill="#fff"
+        font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+        font-size="21" font-weight="800"
+        text-anchor="middle" dominant-baseline="central">B</text>
 </svg>
