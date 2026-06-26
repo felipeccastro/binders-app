@@ -18,6 +18,18 @@ def public(f: F) -> F:
     return f
 
 
+def login_user(user: User) -> None:
+    """Establish an authenticated session for `user`.
+
+    Marks the session permanent so it honours PERMANENT_SESSION_LIFETIME
+    (7 days) instead of expiring when the browser closes. Clears any prior
+    session state first to avoid fixation.
+    """
+    session.clear()
+    session.permanent = True
+    session["user_id"] = user.id
+
+
 def current_user() -> User | None:
     uid = session.get("user_id")
     if uid is None:

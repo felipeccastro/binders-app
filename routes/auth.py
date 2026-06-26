@@ -29,7 +29,7 @@ from models import (
     unique_workspace_slug,
 )
 from services import google_oauth
-from services.auth import public, user_workspaces
+from services.auth import login_user, public, user_workspaces
 from services.google_oauth import GoogleOAuthError
 from services.mailer import Mailer, MailerError
 from services.ratelimit import RateLimiter, client_ip
@@ -83,8 +83,7 @@ def login() -> Any:
             # An empty password means this is a Google-only account with no
             # local password set; never let it authenticate by password.
             if user.password and check_password_hash(user.password, password):
-                session.clear()
-                session["user_id"] = user.id
+                login_user(user)
                 return redirect(_default_landing(user))
         except DoesNotExist:
             pass
@@ -171,8 +170,7 @@ def setup() -> Any:
             seed_default_statuses(binder)
             seed_default_views(binder)
 
-        session.clear()
-        session["user_id"] = user.id
+        login_user(user)
         return redirect(url_for("workspace.show", slug=workspace.slug))
 
     return render_template("auth/setup.html", templates=list_templates())
@@ -266,8 +264,7 @@ def register(token: str) -> Any:
             )
         invite.accepted = True
         invite.save()
-        session.clear()
-        session["user_id"] = user.id
+        login_user(user)
         return redirect(_default_landing(user))
 
     return render_template("auth/register.html", invite=invite)
@@ -344,8 +341,7 @@ def google_callback() -> Any:
         user = User.create(name=name, email=email, password="")
         created = True
 
-    session.clear()
-    session["user_id"] = user.id
+    login_user(user)
     if created or not user_workspaces(user):
         # No workspace yet → take them straight to creating their first one
         # (the first-run /setup page is reserved for the very first user).

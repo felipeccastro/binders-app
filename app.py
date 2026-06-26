@@ -1,5 +1,6 @@
 """Binders — Flask app factory and entrypoint."""
 
+import datetime
 import json
 import hmac
 import os
@@ -99,6 +100,10 @@ def create_app() -> Flask:
         "SECRET_KEY", "binders-dev-secret-change-in-production"
     )
     app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB
+    # Keep users signed in for 7 days. Sessions are only persisted this long when
+    # marked permanent (see services.auth.login_user); without this they default
+    # to browser-session cookies that vanish when the browser closes.
+    app.config["PERMANENT_SESSION_LIFETIME"] = datetime.timedelta(days=7)
     app.config["UPLOAD_FOLDER"] = os.environ.get(
         "UPLOAD_FOLDER", os.path.join(app.instance_path, "uploads")
     )
