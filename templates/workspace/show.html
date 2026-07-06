@@ -109,7 +109,6 @@
 
 {% block page_scripts %}
 {% if role in ('owner', 'admin') and binders %}
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1/Sortable.min.js"></script>
 <script>
   // Wrapped in an IIFE: Turbo re-evaluates <body> scripts on every visit, so a
   // top-level `const` would throw "already declared" on the second navigation.

@@ -115,6 +115,13 @@
      would re-run it per navigation and stack duplicate observers/listeners. #}
   <script src="{{ url_for('static', filename='vendor/turbo.min.js') }}" defer></script>
   <script src="{{ url_for('static', filename='vendor/oat.min.js') }}" defer></script>
+  {# Sortable must live in <head>, not <body>. Board/settings/workspace pages
+     init drag-and-drop from an inline body script; under a Turbo body swap
+     Turbo runs that inline init synchronously while a body-level external
+     <script src> loads asynchronously, so Sortable would be undefined
+     ("Sortable is not defined"). Loaded here it's defined before any body
+     init on the first full load and persists across every Turbo navigation. #}
+  <script src="{{ url_for('static', filename='vendor/sortable.min.js') }}"></script>
   {% block head %}{% endblock %}
 </head>
 <body>

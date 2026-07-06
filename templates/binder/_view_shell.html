@@ -132,7 +132,6 @@
 
 {% block page_scripts %}
 <script type="application/json" id="mention-users">{{ users | map(attribute='name') | list | tojson }}</script>
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1/Sortable.min.js"></script>
 <script>
   // Click a card preview → open its edit dialog (drag-vs-click guard).
   document.querySelectorAll('[data-card-open]').forEach(el => {
