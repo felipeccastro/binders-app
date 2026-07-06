@@ -1,5 +1,6 @@
 """Auth + workspace context helpers."""
 
+import secrets
 from functools import wraps
 from typing import Any, Callable
 
@@ -24,10 +25,19 @@ def login_user(user: User) -> None:
     Marks the session permanent so it honours PERMANENT_SESSION_LIFETIME
     (7 days) instead of expiring when the browser closes. Clears any prior
     session state first to avoid fixation.
+
+    Seeds the CSRF token here, in this single request, so the freshly cleared
+    session already carries one before the browser starts navigating. Otherwise
+    the token is minted lazily on first template render (app._csrf_token), and
+    Turbo's concurrent page loads + link prefetches each hit a token-less
+    session at once, mint *different* tokens, and race to set the cookie — the
+    page ends up stamped with one token while the surviving cookie holds
+    another, so the next POST fails CSRF with a 400.
     """
     session.clear()
     session.permanent = True
     session["user_id"] = user.id
+    session["_csrf_token"] = secrets.token_urlsafe(32)
 
 
 def current_user() -> User | None:
