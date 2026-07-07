@@ -24,9 +24,10 @@
 . update favico to B
 . import create fields on demand
 
+. AI landing page creator
+
 - Performance test (large seed)
     - open one card per page instead of load all
-- Limits per tier (AI chats, uploads, rows)
 
 - Register page
     - public form
@@ -37,7 +38,7 @@
     - Canonical Binder - Finance
 - Stripe setup
 
-- AI landing page creator
+- Limits per tier (AI chats, uploads, rows)
 
 - Production environment
 - Offsite Backup Backblaze
