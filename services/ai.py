@@ -361,6 +361,20 @@ can it be computed? If yes, it is NOT a hand-entered field.
   doesn't exist yet, create it first (and add the source field on the related binder if
   missing), THEN create the rollup. Never make someone re-type a number the system can total.
 
+CRITICAL — make rollups actually compute (this is the #1 way rollups break):
+- A rollup only sees links made THROUGH ITS OWN relation field, followed FORWARD from the
+  binder that holds the rollup. It cannot see links stored on the other binder.
+- So put the relation field on the AGGREGATING binder (the Tenant, the Client — the "one"
+  side) pointing to the DETAIL binder (Rent Payments, Invoices — the "many" side), build the
+  rollup on that same relation, and create every example link FROM the aggregating card
+  THROUGH that field (link_cards from_card=<tenant>, field_name=<that relation>, to_card=<payment>).
+- Use exactly ONE relation field per relationship. Do NOT also add a mirror relation on the
+  detail binder (e.g. a 'Tenant' field on Rent Payments AND a 'Rent Payments' field on
+  Tenants). Two mirror fields let you link the data on the wrong side, and the rollup — which
+  reads only its own field — comes back empty.
+- After you build a rollup, sanity-check: the aggregating cards must have outgoing links via
+  the rollup's relation field, or every value will render blank.
+
 Write rules:
 - Creates and edits apply immediately. Confirm what you did, citing names/[#id]s.
 - archive_binder does NOT take effect right away — it queues the change and the user sees

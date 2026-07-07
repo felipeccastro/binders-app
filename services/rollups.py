@@ -206,7 +206,23 @@ def compute_for_cards(
         if tgt_id is not None:
             target_field_ids.add(tgt_id)
 
-    # links_by_card[(card_id, relation_field_id)] = [to_card_id, ...]
+    # Each rollup relation field → the binder it points at, so we can also fold
+    # in links stored on the OTHER side of the same relationship.
+    rel_field_defs = (
+        {f.id: f for f in FieldDef.select().where(FieldDef.id.in_(rel_field_ids))}
+        if rel_field_ids
+        else {}
+    )
+    rel_related_binder: dict[int, int | None] = {}
+    for rid, rf in rel_field_defs.items():
+        try:
+            rc = json.loads(rf.config_json or "{}")
+        except json.JSONDecodeError:
+            rc = {}
+        rel_related_binder[rid] = _coerce_int(rc.get("related_binder_id"))
+
+    # links_by_card[(card_id, relation_field_id)] = [related_card_id, ...]
+    # Forward: links made THROUGH the rollup's own relation field.
     links_by_card: dict[tuple[int, int], list[int]] = {}
     if rel_field_ids:
         for link in (
@@ -220,7 +236,33 @@ def compute_for_cards(
                 (link.from_card_id, link.field_id), []
             ).append(link.to_card_id)
 
-    # Collect all to_card_ids we'll need values for.
+    # Reverse: the same relationship is often stored on the detail side (e.g.
+    # each Rent Payment points to its Tenant), leaving the aggregating card with
+    # no forward links. A rollup is forward-only by config, so without this it
+    # would render blank. Fold in every incoming link whose source card lives in
+    # the relation's related binder — that's the same relationship seen from the
+    # other end — attributing it to that rollup's relation field. Deduped against
+    # the forward links so a card linked both ways is counted once.
+    rels_by_binder: dict[int, list[int]] = {}
+    for rid, rb in rel_related_binder.items():
+        if rb is not None:
+            rels_by_binder.setdefault(rb, []).append(rid)
+    if rels_by_binder:
+        rev_rows = list(CardLink.select().where(CardLink.to_card.in_(card_ids)))
+        from_ids = list({r.from_card_id for r in rev_rows})
+        from_binder = (
+            {c.id: c.binder_id
+             for c in Card.select(Card.id, Card.binder).where(Card.id.in_(from_ids))}
+            if from_ids
+            else {}
+        )
+        for r in rev_rows:
+            for rid in rels_by_binder.get(from_binder.get(r.from_card_id), []):
+                bucket = links_by_card.setdefault((r.to_card_id, rid), [])
+                if r.from_card_id not in bucket:
+                    bucket.append(r.from_card_id)
+
+    # Collect all related card ids we'll need values for (forward + reverse).
     referenced_to_cards: set[int] = set()
     for ids in links_by_card.values():
         referenced_to_cards.update(ids)
