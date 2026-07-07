@@ -41,26 +41,28 @@
         </p>
       </div>
 
-      <label class="setup-label">Starting template</label>
-      <div class="template-grid">
-        {% for t in templates %}
-          <label class="template-card">
-            <input type="radio" name="template" value="{{ t.slug }}"
-                   {% if t.slug == 'blank' %}checked{% endif %}>
-            <div class="template-card-body">
-              <div class="template-card-name">{{ t.name }}</div>
-              <div class="template-card-desc">{{ t.description }}</div>
-              {% if t.binders %}
-                <div class="template-card-binders">
-                  {% for b in t.binders %}
-                    <span class="template-binder-chip">{{ b.name }}</span>
-                  {% endfor %}
-                </div>
-              {% endif %}
-            </div>
-          </label>
-        {% endfor %}
-      </div>
+      <details class="template-details">
+        <summary class="setup-label" style="cursor:pointer">Or start from a template</summary>
+        <div class="template-grid" style="margin-top:.75rem">
+          {% for t in templates %}
+            <label class="template-card">
+              <input type="radio" name="template" value="{{ t.slug }}"
+                     {% if t.slug == 'blank' %}checked{% endif %}>
+              <div class="template-card-body">
+                <div class="template-card-name">{{ t.name }}</div>
+                <div class="template-card-desc">{{ t.description }}</div>
+                {% if t.binders %}
+                  <div class="template-card-binders">
+                    {% for b in t.binders %}
+                      <span class="template-binder-chip">{{ b.name }}</span>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              </div>
+            </label>
+          {% endfor %}
+        </div>
+      </details>
 
       <div style="margin-top: 1.25rem; display: flex; gap: 0.5rem; justify-content: flex-end">
         <a class="btn-cancel-task" href="{{ url_for('home') }}">Cancel</a>

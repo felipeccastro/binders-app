@@ -70,25 +70,38 @@ def _default_landing(user: User) -> str:
 def _seed_from_description(workspace: Workspace, user: User, description: str):
     """Prompt-first onboarding: hand the user's description to the AI assistant
     so it builds out the workspace (binders, fields, relations, rollups, example
-    cards) in a fresh chat thread. Returns the ChatThread on success, or None if
-    the assistant is unavailable — the caller falls back to a starter binder.
+    cards) in a fresh chat thread. Returns the ChatThread when the assistant
+    actually built at least one binder, else None so the caller can fall back to
+    a starter binder and tell the user.
 
-    Kept resilient: a failed build must never block account creation, so any
-    backend error is swallowed and reported as 'no thread'."""
-    from models import ChatThread
+    Success is judged by what got created, not by the absence of an error: a
+    weak/misconfigured backend can answer with plain text (no tool calls) and
+    leave the workspace empty, and a backend that drops mid-build can still have
+    created a few binders before dying. Both cases are handled by counting
+    binders after the run. Any backend error is swallowed — a builder hiccup
+    must never block account creation."""
+    from models import Binder, ChatThread
     from services.ai import LLMError, send_message
 
     thread = ChatThread.create(workspace=workspace, owner=user)
     try:
         send_message(thread, description)
     except LLMError:
-        thread.delete_instance(recursive=True)
-        return None
+        pass
     except Exception as e:  # never let a builder hiccup 500 the signup
         print(f"[onboarding] AI workspace build failed: {e}")
-        thread.delete_instance(recursive=True)
-        return None
-    return thread
+
+    built = (
+        Binder.select()
+        .where((Binder.workspace == workspace) & (Binder.archived_at.is_null(True)))
+        .count()
+    )
+    if built:
+        return thread
+    # Nothing got built — discard the empty thread; the caller seeds a starter
+    # binder and flashes a note so the user isn't stranded on an empty workspace.
+    thread.delete_instance(recursive=True)
+    return None
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -188,8 +201,9 @@ def setup() -> Any:
                     url_for("ai.thread", slug=workspace.slug, thread_id=thread.id)
                 )
             flash(
-                "The AI assistant is unavailable right now, so we set you up with a "
-                "starter binder — you can ask it to build your workspace anytime.",
+                "We couldn't build your workspace automatically just now, so we set "
+                "you up with a starter binder — open the assistant and describe what "
+                "you'd like to track to build it out.",
                 "error",
             )
 
@@ -268,8 +282,9 @@ def new_workspace() -> Any:
                     url_for("ai.thread", slug=workspace.slug, thread_id=thread.id)
                 )
             flash(
-                "The AI assistant is unavailable right now, so we set you up with a "
-                "starter binder — you can ask it to build your workspace anytime.",
+                "We couldn't build your workspace automatically just now, so we set "
+                "you up with a starter binder — open the assistant and describe what "
+                "you'd like to track to build it out.",
                 "error",
             )
 
