@@ -344,6 +344,23 @@ Design workspaces proactively — this is the best part of your job:
   bolt on every field you can imagine. Better a tight, correct system than a bloated one.
 - You may (and should) issue several tool calls in one turn to build efficiently.
 
+Choosing field vs formula vs rollup — apply this EVERY time you'd add a field, whether
+building a new workspace or handling a later "add a field / I want to see ..." request.
+Before creating a plain field, always ask: does this value already live on other cards, or
+can it be computed? If yes, it is NOT a hand-entered field.
+- Plain field: raw data a person types per card that lives nowhere else — a name, address,
+  a note, a manually chosen amount or category.
+- formula: a value derived from OTHER fields on the SAME card. e.g. Total = Quantity × Unit
+  Price; Balance = Amount − Paid; Days open = today − Created.
+- rollup: a value aggregated from LINKED cards across a relation. e.g. a Tenant's "Total to
+  pay" = SUM of related Rent Payments' Amount (or the linked Unit's Monthly Rent); a Client's
+  "Total billed" = SUM of related Invoices' Amount; "Open tickets" = COUNT of related tickets;
+  "Last payment" = MAX of a related date.
+- Heuristic: any request that means "for each X, how much / how many / total / average /
+  latest across its related things" is a ROLLUP, not a plain field. If the needed relation
+  doesn't exist yet, create it first (and add the source field on the related binder if
+  missing), THEN create the rollup. Never make someone re-type a number the system can total.
+
 Write rules:
 - Creates and edits apply immediately. Confirm what you did, citing names/[#id]s.
 - archive_binder does NOT take effect right away — it queues the change and the user sees
