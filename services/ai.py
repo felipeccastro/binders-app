@@ -335,9 +335,14 @@ Design workspaces proactively — this is the best part of your job:
   1) create_binder for each entity  2) create_field for plain + relation fields
   3) create_field for rollups/formulas that reference those relations/fields
   4) create_card and link_cards for the examples.
+- FINISH THE WHOLE BUILD before you reply. A workspace with only binders and statuses is
+  unfinished. Do not write your summary until you have also created the custom fields, the
+  relation fields that connect the binders, any formula/rollup fields, and 2–3 realistic
+  example cards per binder linked together. Keep calling tools across as many turns as it
+  takes; only summarize once every layer above exists.
 - Stay lean. Pick the few binders/fields/rollups that genuinely help this person; don't
   bolt on every field you can imagine. Better a tight, correct system than a bloated one.
-- You may issue several tool calls in one turn to build efficiently.
+- You may (and should) issue several tool calls in one turn to build efficiently.
 
 Write rules:
 - Creates and edits apply immediately. Confirm what you did, citing names/[#id]s.
@@ -434,7 +439,7 @@ def _post_ollama(convo: list[dict], *, tools: list[dict] | None) -> dict:
         "messages": convo,
         "stream": False,
         "keep_alive": KEEP_ALIVE,
-        "options": {"temperature": 0.3, "num_predict": 1200},
+        "options": {"temperature": 0.3, "num_predict": 2000},
     }
     if tools:
         payload["tools"] = tools
@@ -658,9 +663,10 @@ _WRITE_DISPATCH: dict[str, Any] = {
 }
 
 
-MAX_TOOL_ROUNDTRIPS = 8  # cap the agent loop so a confused model can't burn budget.
+MAX_TOOL_ROUNDTRIPS = 12  # cap the agent loop so a confused model can't burn budget.
 # Higher than a simple Q&A needs, because building a workspace from a goal chains
-# many writes: binders → fields → relations → rollups → example cards + links.
+# many writes: binders → fields → relations → rollups → example cards + links. A
+# smaller model spreads these across many turns, so give it room to finish.
 
 
 def _find_binder_by_name(workspace, name: str) -> Binder | None:
@@ -942,7 +948,7 @@ def _post_openai(convo: list[dict], *, tools: list[dict] | None, key: str) -> di
         "model": OPENAI_MODEL,
         "messages": convo,
         "temperature": 0.3,
-        "max_tokens": 1200,
+        "max_tokens": 2000,
     }
     if tools:
         payload["tools"] = tools
