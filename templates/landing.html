@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Binders — the lightweight system of record for teams of any size{% endblock %}
+{% block title %}Binders — the AI workspace that builds itself around your work{% endblock %}
 
 {% block head %}
 <style>
@@ -89,6 +89,17 @@
   .lp-sdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .s-blue { background: #60a5fa; } .s-amber { background: var(--amber); } .s-green { background: var(--emerald); }
 
+  /* AI prompt line inside the hero mock — the "watch it build itself" moment */
+  .lp-prompt {
+    display: flex; align-items: center; gap: .55rem; margin: .9rem .9rem 0;
+    padding: .6rem .75rem; border-radius: 10px; font-size: .82rem;
+    background: rgba(129,140,248,.1); border: 1px solid rgba(129,140,248,.3);
+  }
+  .lp-prompt .lp-spark { flex: 0 0 auto; color: var(--indigo); }
+  .lp-prompt .lp-typed { color: var(--text); font-weight: 500; }
+  .lp-prompt .lp-built { margin-left: auto; flex: 0 0 auto; font-size: .68rem; font-weight: 600;
+    color: var(--emerald); display: inline-flex; align-items: center; gap: .3rem; }
+
   /* ── Sections ── */
   .lp-section { padding: 4.5rem 0; }
   .lp-section.alt { background: var(--surface); border-block: 1px solid var(--border-soft); }
@@ -176,19 +187,24 @@
   <section class="lp-hero">
     <div class="lp-wrap lp-hero-grid">
       <div>
-        <span class="lp-eyebrow"><span class="dot"></span> The lightweight system of record for teams of any size</span>
-        <h1 class="lp-h1">Run your team on <span class="lp-grad-text">connected boards</span>, not scattered spreadsheets.</h1>
-        <p class="lp-lede">Track clients, support, billing, onboarding, and operations in boards that stay simple as your team grows.</p>
+        <span class="lp-eyebrow"><span class="dot"></span> The AI workspace that adapts to how you work</span>
+        <h1 class="lp-h1">Describe your work. <span class="lp-grad-text">Watch Binders build it.</span></h1>
+        <p class="lp-lede">No fixed fields, no rigid categories. Tell Binders what you do and it shapes the boards, fields, and connections around it — your clients, cases, inventory, whatever you actually run on.</p>
         <div class="lp-cta-row">
-          <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Get started free</a>
+          <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Build your workspace</a>
           <a class="lp-btn lp-btn-ghost lp-btn-lg" href="{{ login_url }}">Log in</a>
         </div>
-        <p class="lp-cta-note">Start from a template or import a spreadsheet — no setup, no workflow engineering.</p>
+        <p class="lp-cta-note">Start from a prompt, a template, or a spreadsheet — no setup, no workflow engineering.</p>
       </div>
 
       <!-- Product mock -->
       <div class="lp-mock" aria-hidden="true">
-        <div class="lp-mock-bar"><i></i><i></i><i></i><span>Clients · Board view</span></div>
+        <div class="lp-mock-bar"><i></i><i></i><i></i><span>New workspace · from a prompt</span></div>
+        <div class="lp-prompt">
+          <svg class="lp-spark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+          <span class="lp-typed">"Track my clients, their onboarding, and billing"</span>
+          <span class="lp-built"><span class="lp-sdot s-green"></span> built</span>
+        </div>
         <div class="lp-board">
           <div class="lp-col">
             <p class="lp-col-title"><span class="lp-sdot s-blue"></span> Onboarding</p>
@@ -213,9 +229,9 @@
   <section class="lp-section alt">
     <div class="lp-wrap lp-split">
       <div>
-        <p class="lp-kicker">The fragmentation problem</p>
-        <h2 class="lp-h2">Your operations live in five disconnected places.</h2>
-        <p class="lp-sub">It works… until it doesn’t. Binders turns that operational chaos into one connected workspace — without enterprise software or a migration project.</p>
+        <p class="lp-kicker">Why nothing fits</p>
+        <h2 class="lp-h2">Every tool makes you work its way.</h2>
+        <p class="lp-sub">Each app forces its own shape onto your work, so it ends up scattered across five places that don’t connect. Binders flips it around — it molds to what you do and pulls the scatter into one workspace, without enterprise software or a migration project.</p>
       </div>
       <ul class="lp-list">
         <li><span class="x">✕</span> A board for work</li>
@@ -231,16 +247,16 @@
   <!-- Connected records -->
   <section class="lp-section">
     <div class="lp-wrap">
-      <p class="lp-kicker">Connected by design</p>
-      <h2 class="lp-h2">Boards become operational records.</h2>
-      <p class="lp-sub">Relate cards across binders so a single client connects to everything around it — no duplicated cards, no disconnected spreadsheets. Roll up linked data with formula and rollup fields.</p>
+      <p class="lp-kicker">One workspace, every role</p>
+      <h2 class="lp-h2">Everyone sees their own view of the same work.</h2>
+      <p class="lp-sub">Give each person a view built for their role — filtered boards, personal dashboards, and the right permissions — while the whole team works off the same connected data. No exports, no copies, no version drift.</p>
       <div class="lp-connect">
-        <span class="lp-node center">Client: Acme Studio</span>
-        <span class="lp-node">→ Invoices</span>
-        <span class="lp-node">→ Onboarding</span>
-        <span class="lp-node">→ Support tickets</span>
-        <span class="lp-node">→ Feature requests</span>
-        <span class="lp-node">→ Internal tasks</span>
+        <span class="lp-node center">One shared workspace</span>
+        <span class="lp-node">Sales → pipeline</span>
+        <span class="lp-node">Support → tickets</span>
+        <span class="lp-node">Finance → billing</span>
+        <span class="lp-node">Ops → delivery board</span>
+        <span class="lp-node">Leadership → dashboards</span>
       </div>
     </div>
   </section>
@@ -249,7 +265,7 @@
   <section class="lp-section alt" id="features">
     <div class="lp-wrap">
       <div class="lp-center" style="max-width:720px">
-        <p class="lp-kicker">Built for real operational work</p>
+        <p class="lp-kicker">Bends to fit your work</p>
         <h2 class="lp-h2">Everything you need, nothing you don’t.</h2>
         <p class="lp-sub lp-center">Powerful where it counts, lightweight everywhere else.</p>
       </div>
@@ -268,8 +284,8 @@
         </div>
         <div class="lp-feature">
           <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 1 3 3v1a6 6 0 0 1 6 6 9 9 0 0 1-9 9 9 9 0 0 1-9-9 6 6 0 0 1 6-6V5a3 3 0 0 1 3-3z"/></svg></div>
-          <h3>AI assistant</h3>
-          <p>Ask questions about your workspace and let it create or update cards, fields, and automations — via OpenAI or a local model.</p>
+          <h3>AI that builds for you</h3>
+          <p>Describe what you need and it creates the boards, cards, fields, and automations — or ask it anything about your workspace. Runs on OpenAI or a local model.</p>
         </div>
         <div class="lp-feature">
           <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M8 16l3-4 3 2 4-6"/></svg></div>
@@ -301,18 +317,18 @@
   <section class="lp-section">
     <div class="lp-wrap lp-center" style="max-width:720px">
       <p class="lp-kicker">Software that stays light</p>
-      <h2 class="lp-h2">The simplicity of Trello. The structure of an operational system.</h2>
-      <p class="lp-sub lp-center">Start with a board and grow gradually — without ever turning into bloated ERP software.</p>
+      <h2 class="lp-h2">The simplicity of Trello. The structure of a real system.</h2>
+      <p class="lp-sub lp-center">Start with one board and let it grow into whatever your work needs — without ever turning into bloated ERP software.</p>
     </div>
   </section>
 
   <!-- Final CTA -->
   <section class="lp-final">
     <div class="lp-wrap">
-      <h2 class="lp-h2">Bring your operations together today.</h2>
-      <p class="lp-sub lp-center" style="margin-bottom:1.8rem">Create your workspace in a minute. Start from a template or import a spreadsheet.</p>
+      <h2 class="lp-h2">Build your workspace in a minute.</h2>
+      <p class="lp-sub lp-center" style="margin-bottom:1.8rem">Describe what you do, start from a template, or import a spreadsheet — and watch it come together.</p>
       <div class="lp-cta-row" style="justify-content:center">
-        <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Get started free</a>
+        <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Build your workspace</a>
         <a class="lp-btn lp-btn-ghost lp-btn-lg" href="{{ login_url }}">Log in</a>
       </div>
     </div>
