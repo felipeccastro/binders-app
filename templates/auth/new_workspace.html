@@ -10,7 +10,7 @@
     </div>
 
     <h1 class="auth-heading">New workspace</h1>
-    <p class="auth-sub">Pick a starting template — you can change anything later.</p>
+    <p class="auth-sub">Describe what you want to manage and let AI build it — or pick a template. You can change anything later.</p>
 
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <div class="alert {{ category }}">{{ message }}</div>
@@ -28,6 +28,17 @@
         <input type="text" id="slug" name="slug" placeholder="acme-inc"
                value="{{ slug or '' }}" autocapitalize="off" autocorrect="off"
                spellcheck="false">
+      </div>
+
+      <div class="field" style="margin-bottom: 1.25rem">
+        <label for="describe">Describe what you want to manage</label>
+        <textarea id="describe" name="describe" rows="3"
+                  placeholder="e.g. I manage rental properties — track units, tenants, and rent payments."
+                  style="width:100%; resize:vertical"></textarea>
+        <p class="auth-sub" style="margin:.45rem 0 0; font-size:.85rem">
+          The AI assistant builds the binders, fields, relations, and rollups for you.
+          Leave this blank to start from a template instead.
+        </p>
       </div>
 
       <label class="setup-label">Starting template</label>
@@ -75,6 +86,18 @@
     slugEl.addEventListener('input', function () { edited = true; });
     nameEl.addEventListener('input', function () {
       if (!edited) slugEl.value = slugify(nameEl.value);
+    });
+  })();
+
+  // An AI-built workspace takes a few seconds; show progress on submit.
+  (function () {
+    var form = document.querySelector('form[action$="/workspaces/new"]') || document.querySelector('form');
+    var desc = document.getElementById('describe');
+    if (!form || !desc) return;
+    form.addEventListener('submit', function () {
+      if (desc.value.trim() === '') return;
+      var btn = form.querySelector('button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = 'Building your workspace…'; }
     });
   })();
 </script>

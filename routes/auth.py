@@ -67,6 +67,30 @@ def _default_landing(user: User) -> str:
     return url_for("workspace.dashboard", slug=spaces[0].slug)
 
 
+def _seed_from_description(workspace: Workspace, user: User, description: str):
+    """Prompt-first onboarding: hand the user's description to the AI assistant
+    so it builds out the workspace (binders, fields, relations, rollups, example
+    cards) in a fresh chat thread. Returns the ChatThread on success, or None if
+    the assistant is unavailable — the caller falls back to a starter binder.
+
+    Kept resilient: a failed build must never block account creation, so any
+    backend error is swallowed and reported as 'no thread'."""
+    from models import ChatThread
+    from services.ai import LLMError, send_message
+
+    thread = ChatThread.create(workspace=workspace, owner=user)
+    try:
+        send_message(thread, description)
+    except LLMError:
+        thread.delete_instance(recursive=True)
+        return None
+    except Exception as e:  # never let a builder hiccup 500 the signup
+        print(f"[onboarding] AI workspace build failed: {e}")
+        thread.delete_instance(recursive=True)
+        return None
+    return thread
+
+
 @bp.route("/login", methods=["GET", "POST"])
 @public
 def login() -> Any:
@@ -121,6 +145,7 @@ def setup() -> Any:
         password = request.form.get("password", "")
         org = request.form.get("org", "").strip()
         template_slug = request.form.get("template", "blank")
+        describe = request.form.get("describe", "").strip()
 
         if not all([name, email, password, org]):
             flash("All fields are required.", "error")
@@ -152,14 +177,30 @@ def setup() -> Any:
             owner=user,
         )
         WorkspaceMember.create(workspace=workspace, user=user, role="owner")
+        login_user(user)
+
+        # Prompt-first path: if they described what they want to manage, let the
+        # AI build the workspace and drop them into the chat to watch it happen.
+        if describe:
+            thread = _seed_from_description(workspace, user, describe)
+            if thread is not None:
+                return redirect(
+                    url_for("ai.thread", slug=workspace.slug, thread_id=thread.id)
+                )
+            flash(
+                "The AI assistant is unavailable right now, so we set you up with a "
+                "starter binder — you can ask it to build your workspace anytime.",
+                "error",
+            )
 
         applied = False
-        if template_slug and template_slug != "blank":
+        if not describe and template_slug and template_slug != "blank":
             binders_created, _ = apply_template(workspace, template_slug, user)
             applied = binders_created > 0
 
         if not applied:
-            # Fallback for blank or invalid template: seed a starter binder.
+            # Fallback for blank/invalid template or an unavailable assistant:
+            # seed a starter binder so the workspace isn't empty.
             binder = Binder.create(
                 workspace=workspace,
                 slug=unique_binder_slug(workspace, "Tasks"),
@@ -171,7 +212,6 @@ def setup() -> Any:
             seed_default_statuses(binder)
             seed_default_views(binder)
 
-        login_user(user)
         return redirect(url_for("workspace.show", slug=workspace.slug))
 
     return render_template("auth/setup.html", templates=list_templates())
@@ -190,6 +230,7 @@ def new_workspace() -> Any:
         org = request.form.get("org", "").strip()
         slug_input = request.form.get("slug", "").strip()
         template_slug = request.form.get("template", "blank")
+        describe = request.form.get("describe", "").strip()
         if not org:
             flash("Workspace name is required.", "error")
             return render_template(
@@ -220,8 +261,20 @@ def new_workspace() -> Any:
         )
         WorkspaceMember.create(workspace=workspace, user=user, role="owner")
 
+        if describe:
+            thread = _seed_from_description(workspace, user, describe)
+            if thread is not None:
+                return redirect(
+                    url_for("ai.thread", slug=workspace.slug, thread_id=thread.id)
+                )
+            flash(
+                "The AI assistant is unavailable right now, so we set you up with a "
+                "starter binder — you can ask it to build your workspace anytime.",
+                "error",
+            )
+
         applied = False
-        if template_slug and template_slug != "blank":
+        if not describe and template_slug and template_slug != "blank":
             binders_created, _ = apply_template(workspace, template_slug, user)
             applied = binders_created > 0
 

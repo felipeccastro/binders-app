@@ -10,7 +10,7 @@
     </div>
 
     <h1 class="auth-heading">Create your workspace</h1>
-    <p class="auth-sub">Set up the first account and pick a starting template.</p>
+    <p class="auth-sub">Set up the first account, then describe what you want to manage — or pick a template.</p>
 
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <div class="alert {{ category }}">{{ message }}</div>
@@ -44,6 +44,15 @@
         </div>
 
         <div class="setup-col">
+          <label class="setup-label" for="describe">Describe what you want to manage</label>
+          <textarea id="describe" name="describe" rows="3"
+                    placeholder="e.g. I run a design agency — I want to track clients, their projects, and invoices."
+                    style="width:100%; resize:vertical"></textarea>
+          <p class="auth-sub" style="margin:.45rem 0 1.25rem; font-size:.85rem">
+            The AI assistant builds the binders, fields, relations, and rollups for you —
+            then you land in a chat to refine it. Or pick a starting template instead.
+          </p>
+
           <label class="setup-label">Starting template</label>
           <div class="template-grid">
             {% for t in templates %}
@@ -69,6 +78,21 @@
 
       <button type="submit" style="width: 100%">Create workspace</button>
     </form>
+
+    <script>
+      // When the user described a workspace, the submit kicks off an AI build
+      // that can take several seconds. Reflect that so they don't re-click.
+      (function () {
+        var form = document.querySelector('form[action$="/setup"]') || document.querySelector('form');
+        var desc = document.getElementById('describe');
+        if (!form || !desc) return;
+        form.addEventListener('submit', function () {
+          if (desc.value.trim() === '') return;
+          var btn = form.querySelector('button[type="submit"]');
+          if (btn) { btn.disabled = true; btn.textContent = 'Building your workspace…'; }
+        });
+      })();
+    </script>
 
     <p class="auth-foot">
       By creating a workspace you agree to our

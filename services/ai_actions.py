@@ -57,19 +57,25 @@ from services.fields import (
 from services.forms import unique_form_slug
 from services.formulas import VALID_RESULT_TYPES as FORMULA_RESULT_TYPES
 from services.formulas import validate as validate_formula
-from services.relations import add_link, related_binder_id, relation_fields_for_binder, remove_link
+from services.relations import (
+    add_link,
+    related_binder,
+    related_binder_id,
+    relation_fields_for_binder,
+    remove_link,
+)
+from services import rollups
 from services.search import index_card
 
 # Mirror the constants the web routes validate against.
 COLORS = {"gray", "blue", "green", "orange", "red", "purple", "pink"}
 CATEGORIES = {"open", "in_progress", "done", "archived"}
 
-# Field types the assistant can create. Rollups need relation+target field ids
-# that are awkward to resolve by name, so we steer the user to Settings for
-# those; everything else is fair game.
+# Field types the assistant can create. Rollups reference a relation field plus
+# a target field on the related binder — we resolve both by name below.
 CREATABLE_FIELD_TYPES = (
     "text", "textarea", "number", "date", "select", "multi_select",
-    "checkbox", "relation", "formula",
+    "checkbox", "relation", "formula", "rollup",
 )
 
 
@@ -292,9 +298,69 @@ def _options_text(options: Any) -> str:
     return ""
 
 
+def _build_rollup_cfg(
+    binder: Binder,
+    cfg: dict[str, Any],
+    relation_field_name: str | None,
+    target_field_name: str | None,
+    aggregation: str | None,
+    result_type: str | None,
+) -> str | None:
+    """Populate `cfg` for a rollup field, resolving the relation + target fields
+    by name. Returns an error string or None. Mirrors routes/binder.py's
+    _rollup_target_fields / _validate_rollup so chat and Settings agree on what
+    is valid."""
+    agg = (aggregation or "").strip().lower()
+    if agg not in rollups.VALID_AGGREGATIONS:
+        return (
+            "Rollups need an aggregation ∈ "
+            + "/".join(rollups.VALID_AGGREGATIONS)
+            + " (count needs no target; the rest aggregate a target field)."
+        )
+
+    rel_fields = relation_fields_for_binder(binder)
+    rel = _find_in(rel_fields, relation_field_name or "")
+    if rel is None:
+        return (
+            "Rollups aggregate across a relation — create a relation field on "
+            f"{binder.name!r} first, then pass its name as relation_field_name."
+        )
+
+    # Valid targets: non-computed, non-relation fields on the related binder.
+    target_binder = related_binder(rel)
+    valid_targets = [
+        f for f in FieldDef.select().where(FieldDef.binder == target_binder)
+        if f.type not in ("formula", "rollup", "relation")
+    ] if target_binder is not None else []
+
+    target_field_id = None
+    if agg != "count":
+        tgt = _find_in(valid_targets, target_field_name or "")
+        if tgt is None:
+            avail = ", ".join(f.name for f in valid_targets) or "(none)"
+            return (
+                f"{agg.upper()} rollups need a target_field_name on the related "
+                f"binder. Available: {avail}."
+            )
+        target_field_id = tgt.id
+
+    cfg["relation_field_id"] = rel.id
+    cfg["target_field_id"] = target_field_id
+    cfg["aggregation"] = agg
+    cfg["result_type"] = result_type if result_type in rollups.VALID_RESULT_TYPES else "auto"
+
+    verr = rollups.validate_config(cfg, rel_fields, {rel.id: valid_targets})
+    if verr:
+        return f"Rollup error: {verr}"
+    return None
+
+
 def create_field(workspace, actor, role, *, binder_name: str, name: str, type: str,
                  options: Any = None, related_binder_name: str | None = None,
                  expr: str | None = None, result_type: str | None = None,
+                 relation_field_name: str | None = None,
+                 target_field_name: str | None = None,
+                 aggregation: str | None = None,
                  required: bool = False) -> dict:
     if err := _need(role, "admin"):
         return {"error": err}
@@ -304,8 +370,6 @@ def create_field(workspace, actor, role, *, binder_name: str, name: str, type: s
     name = (name or "").strip()
     if not name:
         return {"error": "Field name is required."}
-    if type == "rollup":
-        return {"error": "I can't create rollup fields from chat — add them in the binder's Settings."}
     if type not in CREATABLE_FIELD_TYPES:
         return {"error": f"Unknown field type {type!r}. Allowed: {', '.join(CREATABLE_FIELD_TYPES)}."}
 
@@ -328,6 +392,12 @@ def create_field(workspace, actor, role, *, binder_name: str, name: str, type: s
             return {"error": f"Formula error: {verr}"}
         cfg["expr"] = expr
         cfg["result_type"] = result_type if result_type in FORMULA_RESULT_TYPES else "auto"
+    elif type == "rollup":
+        rerr = _build_rollup_cfg(
+            binder, cfg, relation_field_name, target_field_name, aggregation, result_type
+        )
+        if rerr:
+            return {"error": rerr}
 
     FieldDef.create(
         binder=binder,

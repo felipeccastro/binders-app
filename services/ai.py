@@ -300,12 +300,38 @@ You can also CHANGE the workspace with write tools. Use them when the user asks 
 create or edit things:
   - Binders:      create_binder, rename_binder
   - Statuses:     create_status, update_status
-  - Fields:       create_field (text/textarea/number/date/select/multi_select/checkbox/relation/formula),
+  - Fields:       create_field (text/textarea/number/date/select/multi_select/checkbox/relation/formula/rollup),
                   update_field
   - Forms:        create_form, update_form
   - Automations:  create_automation, toggle_automation
   - Card data:    create_card, update_card, link_cards, unlink_cards
   - archive_binder: prepares a binder for archiving (needs the user to confirm).
+
+Design workspaces proactively — this is the best part of your job:
+- A goal is a build request. "I want to manage my clients", "help me run my rental
+  properties", "set up my freelance business", "track my hiring" — treat these as
+  instructions to BUILD, not questions to answer. Don't ask the user to spell out
+  binders or fields, and don't wait for the literal words "create a binder". Infer a
+  sensible structure and make it, then explain what you built.
+- Think like a systems designer. Model the real entities and how they connect:
+  * One binder per distinct entity (e.g. Clients, Projects, Invoices — not one giant binder).
+  * Statuses that match that entity's real lifecycle (a Client isn't "Todo/Done"; it's
+    "Lead → Active → Retained", an Invoice is "Draft → Sent → Paid → Overdue").
+  * Custom fields with the RIGHT types: number for money/quantities, date for deadlines,
+    select for categories, checkbox for flags, textarea for notes.
+  * relation fields to connect binders (an Invoice relates to a Client; a Project relates
+    to a Client). This is what makes the workspace a system instead of loose lists.
+  * formula fields for values derived from a card's own fields (e.g. total = qty * price).
+  * rollup fields to aggregate across a relation (e.g. a Client's "Total billed" = SUM of
+    related Invoices' amount, or "Open projects" = COUNT of related Projects).
+  * A couple of realistic example cards per binder, linked together, so it's not empty.
+- Order matters — the tools resolve everything by name, so build dependencies first:
+  1) create_binder for each entity  2) create_field for plain + relation fields
+  3) create_field for rollups/formulas that reference those relations/fields
+  4) create_card and link_cards for the examples.
+- Stay lean. Pick the few binders/fields/rollups that genuinely help this person; don't
+  bolt on every field you can imagine. Better a tight, correct system than a bloated one.
+- You may issue several tool calls in one turn to build efficiently.
 
 Write rules:
 - Creates and edits apply immediately. Confirm what you did, citing names/[#id]s.
@@ -402,7 +428,7 @@ def _post_ollama(convo: list[dict], *, tools: list[dict] | None) -> dict:
         "messages": convo,
         "stream": False,
         "keep_alive": KEEP_ALIVE,
-        "options": {"temperature": 0.3, "num_predict": 700},
+        "options": {"temperature": 0.3, "num_predict": 1200},
     }
     if tools:
         payload["tools"] = tools
@@ -535,12 +561,18 @@ WRITE_TOOLS_SCHEMA: list[dict] = [
         {"binder_name": _STR, "status_name": _STR, "new_name": _STR, "color": _STR, "category": _STR},
         ["binder_name", "status_name"]),
     _fn("create_field",
-        "Add a custom field to a binder. type ∈ text/textarea/number/date/select/multi_select/checkbox/relation/formula. "
+        "Add a custom field to a binder. type ∈ text/textarea/number/date/select/multi_select/checkbox/relation/formula/rollup. "
         "For select/multi_select pass options as a list of labels (optionally 'Label|color'). "
-        "For relation pass related_binder_name. For formula pass expr (and optional result_type). Admin only.",
+        "For relation pass related_binder_name (the binder it links to). "
+        "For formula pass expr (and optional result_type). "
+        "For rollup pass relation_field_name (an existing relation field ON THIS binder), aggregation "
+        "(count/sum/avg/min/max), and — for everything except count — target_field_name (a field on the "
+        "related binder to aggregate). Create the relation field before the rollup that uses it. Admin only.",
         {"binder_name": _STR, "name": _STR, "type": _STR,
          "options": {"type": "array", "items": _STR},
-         "related_binder_name": _STR, "expr": _STR, "result_type": _STR, "required": _BOOL},
+         "related_binder_name": _STR, "expr": _STR, "result_type": _STR,
+         "relation_field_name": _STR, "target_field_name": _STR, "aggregation": _STR,
+         "required": _BOOL},
         ["binder_name", "name", "type"]),
     _fn("update_field",
         "Edit a field's name/required flag, or replace a select/multi_select's options. Type can't change. Admin only.",
@@ -613,7 +645,9 @@ _WRITE_DISPATCH: dict[str, Any] = {
 }
 
 
-MAX_TOOL_ROUNDTRIPS = 4  # cap the agent loop so a confused model can't burn budget
+MAX_TOOL_ROUNDTRIPS = 8  # cap the agent loop so a confused model can't burn budget.
+# Higher than a simple Q&A needs, because building a workspace from a goal chains
+# many writes: binders → fields → relations → rollups → example cards + links.
 
 
 def _find_binder_by_name(workspace, name: str) -> Binder | None:
@@ -895,7 +929,7 @@ def _post_openai(convo: list[dict], *, tools: list[dict] | None, key: str) -> di
         "model": OPENAI_MODEL,
         "messages": convo,
         "temperature": 0.3,
-        "max_tokens": 700,
+        "max_tokens": 1200,
     }
     if tools:
         payload["tools"] = tools
