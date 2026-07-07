@@ -7,6 +7,7 @@ from typing import Any
 from flask import (
     Blueprint,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -30,7 +31,7 @@ from models import (
     unique_workspace_slug,
 )
 from services import google_oauth
-from services.auth import login_user, public, user_workspaces
+from services.auth import login_user, membership, public, user_workspaces
 from services.google_oauth import GoogleOAuthError
 from services.mailer import Mailer, MailerError
 from services.ratelimit import RateLimiter, client_ip
@@ -192,23 +193,14 @@ def setup() -> Any:
         WorkspaceMember.create(workspace=workspace, user=user, role="owner")
         login_user(user)
 
-        # Prompt-first path: if they described what they want to manage, let the
-        # AI build the workspace and drop them into the chat to watch it happen.
+        # Prompt-first path: hand off to the animated building page, which runs
+        # the AI build in the background and redirects to the new binder.
         if describe:
-            thread = _seed_from_description(workspace, user, describe)
-            if thread is not None:
-                return redirect(
-                    url_for("ai.thread", slug=workspace.slug, thread_id=thread.id)
-                )
-            flash(
-                "We couldn't build your workspace automatically just now, so we set "
-                "you up with a starter binder — open the assistant and describe what "
-                "you'd like to track to build it out.",
-                "error",
-            )
+            session["pending_build"] = {"ws": workspace.id, "describe": describe}
+            return redirect(url_for("auth.building"))
 
         applied = False
-        if not describe and template_slug and template_slug != "blank":
+        if template_slug and template_slug != "blank":
             binders_created, _ = apply_template(workspace, template_slug, user)
             applied = binders_created > 0
 
@@ -276,20 +268,11 @@ def new_workspace() -> Any:
         WorkspaceMember.create(workspace=workspace, user=user, role="owner")
 
         if describe:
-            thread = _seed_from_description(workspace, user, describe)
-            if thread is not None:
-                return redirect(
-                    url_for("ai.thread", slug=workspace.slug, thread_id=thread.id)
-                )
-            flash(
-                "We couldn't build your workspace automatically just now, so we set "
-                "you up with a starter binder — open the assistant and describe what "
-                "you'd like to track to build it out.",
-                "error",
-            )
+            session["pending_build"] = {"ws": workspace.id, "describe": describe}
+            return redirect(url_for("auth.building"))
 
         applied = False
-        if not describe and template_slug and template_slug != "blank":
+        if template_slug and template_slug != "blank":
             binders_created, _ = apply_template(workspace, template_slug, user)
             applied = binders_created > 0
 
@@ -308,6 +291,106 @@ def new_workspace() -> Any:
         return redirect(url_for("workspace.show", slug=workspace.slug))
 
     return render_template("auth/new_workspace.html", templates=list_templates())
+
+
+def _seed_starter_binder(workspace: Workspace, user: User) -> "Binder":
+    """A single empty Tasks binder — the fallback when there's nothing else."""
+    binder = Binder.create(
+        workspace=workspace,
+        slug=unique_binder_slug(workspace, "Tasks"),
+        name="Tasks",
+        icon="check-square",
+        position=0,
+        created_by=user,
+    )
+    seed_default_statuses(binder)
+    seed_default_views(binder)
+    return binder
+
+
+def _pending_build_workspace(user: User) -> "Workspace | None":
+    """Resolve the workspace queued for an AI build, verifying the current user
+    owns it. Returns None if there's nothing pending or it isn't theirs."""
+    pending = session.get("pending_build")
+    if not isinstance(pending, dict):
+        return None
+    try:
+        workspace = Workspace.get(
+            (Workspace.id == pending.get("ws"))
+            & (Workspace.archived_at.is_null(True))
+        )
+    except DoesNotExist:
+        return None
+    if membership(workspace, user) is None:
+        return None
+    return workspace
+
+
+@bp.route("/building", methods=["GET"])
+def building() -> Any:
+    """Animated loading screen shown while the AI builds the workspace. The
+    actual build is kicked off by a background fetch to auth.build_run."""
+    from services.auth import current_user
+
+    user = current_user()
+    if user is None:
+        return redirect(url_for("auth.login"))
+    workspace = _pending_build_workspace(user)
+    if workspace is None:
+        # Nothing to build (direct hit, refresh after completion) — send them on.
+        return redirect(_default_landing(user))
+    return render_template("auth/building.html", workspace=workspace)
+
+
+@bp.route("/building/run", methods=["POST"])
+def build_run() -> Any:
+    """Run the queued AI build synchronously and return the URL to redirect to.
+    Called via fetch() from the building page so the wait is covered by the
+    animation. Always returns JSON {"redirect": <url>} — a failed build falls
+    back to a starter binder rather than erroring."""
+    from services.auth import current_user
+
+    user = current_user()
+    if user is None:
+        return jsonify({"redirect": url_for("auth.login")})
+
+    workspace = _pending_build_workspace(user)
+    # Pop immediately so a refresh/second call can't trigger a duplicate build.
+    describe = (session.pop("pending_build", {}) or {}).get("describe", "")
+    if workspace is None or not describe:
+        return jsonify({"redirect": _default_landing(user)})
+
+    thread = _seed_from_description(workspace, user, describe)
+    if thread is not None:
+        first = (
+            Binder.select()
+            .where(
+                (Binder.workspace == workspace)
+                & (Binder.archived_at.is_null(True))
+            )
+            .order_by(Binder.position, Binder.id)
+            .first()
+        )
+        if first is not None:
+            return jsonify(
+                {"redirect": url_for("binder.show", slug=workspace.slug,
+                                     binder_slug=first.slug)}
+            )
+        # Built a thread but somehow no binder — fall through to the chat.
+        return jsonify(
+            {"redirect": url_for("ai.thread", slug=workspace.slug,
+                                 thread_id=thread.id)}
+        )
+
+    # Build produced nothing (backend down / model refused) — don't strand them.
+    _seed_starter_binder(workspace, user)
+    flash(
+        "We couldn't build your workspace automatically just now, so we set you "
+        "up with a starter binder — open the assistant and describe what you'd "
+        "like to track to build it out.",
+        "error",
+    )
+    return jsonify({"redirect": url_for("workspace.show", slug=workspace.slug)})
 
 
 @bp.route("/invite/<token>", methods=["GET", "POST"])

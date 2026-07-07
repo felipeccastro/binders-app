@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% block title %}Building your workspace — Binders{% endblock %}
+
+{% block head %}
+<style>
+  /* Scoped to .bp-* so it never collides with the app shell. Colors come from
+     the shared palette variables so it follows the dark/light theme. */
+  .bp-wrap {
+    min-height: 100vh; min-height: 100dvh;
+    display: grid; place-items: center; padding: 2rem;
+    position: relative; overflow: hidden; color: var(--text);
+  }
+  .bp-wrap::before {
+    content: ""; position: absolute; inset: -30% 0 auto 0; height: 720px; z-index: 0;
+    background:
+      radial-gradient(60% 60% at 30% 0%, rgba(129,140,248,.20), transparent 70%),
+      radial-gradient(50% 50% at 80% 10%, rgba(236,72,153,.14), transparent 70%);
+    pointer-events: none;
+  }
+  .bp-card {
+    position: relative; z-index: 1; width: 100%; max-width: 460px; text-align: center;
+    border: 1px solid var(--border-soft);
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    backdrop-filter: blur(12px);
+    border-radius: 20px; padding: 2.75rem 2rem;
+    box-shadow: 0 24px 70px rgba(0,0,0,.35);
+  }
+
+  /* Spinning gradient ring around a pulsing logo mark */
+  .bp-orbit { width: 96px; height: 96px; margin: 0 auto 1.6rem; position: relative; display: grid; place-items: center; }
+  .bp-ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(from 0deg, #818cf8, #a855f7, #ec4899, #818cf8);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    animation: bp-spin 1.5s linear infinite;
+  }
+  .bp-logo {
+    width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #818cf8 0%, #a855f7 55%, #ec4899 100%);
+    color: #fff; font-weight: 800; font-size: 1.6rem;
+    box-shadow: 0 8px 24px rgba(129,140,248,.5);
+    animation: bp-pulse 2s ease-in-out infinite;
+  }
+  @keyframes bp-spin { to { transform: rotate(360deg); } }
+  @keyframes bp-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+  .bp-h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; margin: 0 0 .5rem; line-height: 1.2; }
+  .bp-grad { background: linear-gradient(135deg,#818cf8,#a855f7,#ec4899); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .bp-status { min-height: 1.4em; color: var(--muted-hi); font-size: 1rem; margin: 0 0 1.6rem; transition: opacity .25s ease; }
+
+  .bp-bar { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 22%, transparent); overflow: hidden; }
+  .bp-bar::before {
+    content: ""; display: block; height: 100%; width: 40%; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #818cf8, #ec4899, transparent);
+    animation: bp-slide 1.3s ease-in-out infinite;
+  }
+  @keyframes bp-slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
+
+  .bp-note { margin: 1.15rem 0 0; font-size: .82rem; color: var(--muted); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bp-ring, .bp-logo, .bp-bar::before { animation: none; }
+  }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="bp-wrap">
+  <div class="bp-card">
+    <div class="bp-orbit" aria-hidden="true">
+      <span class="bp-ring"></span>
+      <span class="bp-logo">B</span>
+    </div>
+    <h1 class="bp-h1">Building your <span class="bp-grad">{{ workspace.name }}</span> workspace</h1>
+    <p class="bp-status" id="bp-status" role="status" aria-live="polite">Getting started…</p>
+    <div class="bp-bar" aria-hidden="true"></div>
+    <p class="bp-note">This usually takes a few seconds. Sit tight — we'll drop you right in.</p>
+  </div>
+</div>
+
+<script>
+  (function () {
+    // Guard so a Turbo body re-render can't fire a second build.
+    if (window.__bpStarted) return;
+    window.__bpStarted = true;
+
+    var messages = [
+      "Designing your binders…",
+      "Choosing the right fields for each…",
+      "Connecting related records…",
+      "Wiring up rollups and formulas…",
+      "Adding a few example records…",
+      "Putting on the finishing touches…"
+    ];
+    var el = document.getElementById('bp-status');
+    var i = 0;
+    if (el) el.textContent = messages[0];
+    var timer = setInterval(function () {
+      i = (i + 1) % messages.length;
+      if (!el) return;
+      el.style.opacity = '0';
+      setTimeout(function () { el.textContent = messages[i]; el.style.opacity = '1'; }, 220);
+    }, 2400);
+
+    var fallback = {{ url_for('workspace.show', slug=workspace.slug)|tojson }};
+    function go(url) { clearInterval(timer); window.location.href = url || fallback; }
+
+    // window.fetch is patched in base.html to attach the CSRF token.
+    fetch({{ url_for('auth.build_run')|tojson }}, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'fetch' }
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { go(d && d.redirect); })
+      .catch(function () { go(fallback); });
+  })();
+</script>
+{% endblock %}
