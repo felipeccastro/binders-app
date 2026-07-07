@@ -181,7 +181,48 @@ def _next_position(model, **where) -> int:
 # ---------------------------------------------------------------------------
 
 
-def create_binder(workspace, actor, role, *, name: str, icon: str = "folder") -> dict:
+# Rotated across custom in_progress statuses that don't specify their own colour,
+# so a tailored lifecycle looks varied instead of three shades of blue.
+_STATUS_COLOR_ROTATION = ("blue", "orange", "purple", "pink", "red")
+
+
+def _seed_custom_statuses(binder: Binder, specs: list) -> list[str]:
+    """Seed a binder with a caller-defined lifecycle instead of Todo/In Progress/
+    Done. Each spec is a string 'Name', 'Name|color', or 'Name|color|category'
+    (color/category optional). Missing categories are inferred by position
+    (first=open, last=done, else in_progress); missing colors follow the
+    category (open=gray, done=green) with in_progress rotating for variety."""
+    names: list[str] = []
+    n = len(specs)
+    rot = 0
+    pos = 0
+    for spec in specs:
+        parts = [p.strip() for p in str(spec).split("|")]
+        name = parts[0]
+        if not name:
+            continue
+        color = (parts[1].lower() if len(parts) > 1 else "")
+        category = (parts[2].lower() if len(parts) > 2 else "")
+        if category not in CATEGORIES:
+            category = "open" if pos == 0 else ("done" if pos == n - 1 else "in_progress")
+        if color not in COLORS:
+            if category == "open":
+                color = "gray"
+            elif category == "done":
+                color = "green"
+            elif category == "archived":
+                color = "gray"
+            else:
+                color = _STATUS_COLOR_ROTATION[rot % len(_STATUS_COLOR_ROTATION)]
+                rot += 1
+        Status.create(binder=binder, name=name, color=color, category=category, position=pos)
+        names.append(name)
+        pos += 1
+    return names
+
+
+def create_binder(workspace, actor, role, *, name: str, icon: str = "folder",
+                  statuses: Any = None) -> dict:
     if err := _need(role, "admin"):
         return {"error": err}
     name = (name or "").strip()
@@ -195,10 +236,16 @@ def create_binder(workspace, actor, role, *, name: str, icon: str = "folder") ->
         position=_next_position(Binder, workspace=workspace),
         created_by=actor,
     )
-    seed_default_statuses(binder)
+    specs = [s for s in statuses if str(s).strip()] if isinstance(statuses, list) else []
+    if specs:
+        created = _seed_custom_statuses(binder, specs)
+        note = f"Created with statuses: {', '.join(created)}."
+    else:
+        seed_default_statuses(binder)
+        note = "Created with default statuses (Todo/In Progress/Done)."
     seed_default_views(binder)
     return {"ok": True, "binder": binder.name, "slug": binder.slug,
-            "note": "Created with default statuses (Todo/In Progress/Done) and Board/Table/List views."}
+            "note": note + " Board/Table/List views added."}
 
 
 def rename_binder(workspace, actor, role, *, binder_name: str, new_name: str) -> dict:

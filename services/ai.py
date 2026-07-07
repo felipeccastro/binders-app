@@ -315,8 +315,14 @@ Design workspaces proactively — this is the best part of your job:
   sensible structure and make it, then explain what you built.
 - Think like a systems designer. Model the real entities and how they connect:
   * One binder per distinct entity (e.g. Clients, Projects, Invoices — not one giant binder).
-  * Statuses that match that entity's real lifecycle (a Client isn't "Todo/Done"; it's
-    "Lead → Active → Retained", an Invoice is "Draft → Sent → Paid → Overdue").
+  * ALWAYS give each create_binder a `statuses` list that is THAT entity's real lifecycle —
+    never leave the generic Todo/In Progress/Done. A Client is "Lead → Active → Retained →
+    Churned"; an Invoice is "Draft → Sent → Paid → Overdue"; a Candidate is "Applied →
+    Screening → Interview → Offer → Hired"; a Property is "Available → Reserved → Occupied";
+    a Deal is "Prospect → Qualified → Proposal → Won → Lost". Order them from first to last;
+    the final stage is the "done" outcome. Pick 3–6 stages that reflect how work on that
+    entity actually flows. Only fall back to Todo/In Progress/Done for a genuinely generic
+    task list.
   * Custom fields with the RIGHT types: number for money/quantities, date for deadlines,
     select for categories, checkbox for flags, textarea for notes.
   * relation fields to connect binders (an Invoice relates to a Client; a Project relates
@@ -545,8 +551,15 @@ _BOOL = {"type": "boolean"}
 
 WRITE_TOOLS_SCHEMA: list[dict] = [
     _fn("create_binder",
-        "Create a new binder in this workspace (seeded with Todo/In Progress/Done statuses and Board/Table/List views). Admin only.",
-        {"name": _STR, "icon": {**_STR, "description": "Optional icon name, e.g. 'folder'."}},
+        "Create a new binder in this workspace (Board/Table/List views added automatically). "
+        "ALWAYS pass `statuses`: the lifecycle stages for THIS entity, in order — e.g. "
+        "['Lead','Active','Retained'] for clients, ['Draft','Sent','Paid','Overdue'] for invoices. "
+        "Each entry is 'Name', or 'Name|color', or 'Name|color|category' "
+        "(color ∈ gray/blue/green/orange/red/purple/pink; category ∈ open/in_progress/done/archived). "
+        "Omit `statuses` ONLY if generic Todo/In Progress/Done genuinely fits. Admin only.",
+        {"name": _STR, "icon": {**_STR, "description": "Optional icon name, e.g. 'folder'."},
+         "statuses": {"type": "array", "items": _STR,
+                      "description": "Ordered lifecycle stages for this binder."}},
         ["name"]),
     _fn("rename_binder", "Rename an existing binder. Admin only.",
         {"binder_name": _STR, "new_name": _STR}, ["binder_name", "new_name"]),
