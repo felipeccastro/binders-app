@@ -768,7 +768,7 @@ dialog::backdrop {
 /* ── Task edit dialog ─────────────────────────────────────── */
 
 .task-dialog {
-  width: min(660px, 96vw);
+  width: min(1000px, 96vw);
   max-height: 90vh;
   padding: 0;
   /* Close instantly. oat.css gives every <dialog> a .15s fade/scale transition
@@ -808,8 +808,32 @@ dialog::backdrop {
 .task-dialog-scroll {
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+}
+
+/* Two-column card: the form/relations on the left, a comments + activity rail
+   on the right. Each column scrolls on its own so a long thread never pushes
+   the form out of view. Collapses to a single scrolling column on mobile. */
+.task-dialog-cols {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+.task-main {
+  flex: 1;
+  min-width: 0;
   overflow-y: auto;
 }
+.task-side {
+  width: 340px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--muted) 6%, transparent);
+}
+/* First rail section shouldn't carry the section divider (the border-left
+   already sets it apart); keep the divider only between comments and activity. */
+.task-side .task-comments { border-top: none; }
 
 .task-dialog-body {
   padding: 1.5rem 1.75rem 1rem;
@@ -1268,9 +1292,17 @@ dialog::backdrop {
     padding-left: 0.75rem;
     padding-right: 0.75rem;
   }
-  /* Prevent any wide inner content (long titles, embedded images, code
-     blocks) from forcing the dialog scroller to scroll sideways. */
-  .task-dialog .task-dialog-scroll { overflow-x: hidden; }
+  /* Stack the two columns and hand scrolling back to the outer container so
+     the whole card scrolls as one on small screens. */
+  .task-dialog .task-dialog-scroll { overflow-x: hidden; overflow-y: auto; }
+  .task-dialog .task-dialog-cols { flex-direction: column; height: auto; }
+  .task-dialog .task-main,
+  .task-dialog .task-side { overflow: visible; width: auto; }
+  .task-dialog .task-side {
+    border-left: none;
+    border-top: 1px solid var(--border-soft);
+    background: none;
+  }
   .task-dialog .task-dialog-scroll * { max-width: 100%; }
   .task-dialog .task-desc-input { overflow-wrap: anywhere; }
 

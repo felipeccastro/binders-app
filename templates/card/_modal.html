@@ -19,6 +19,8 @@
   </div>
 
   <div class="task-dialog-scroll">
+   <div class="task-dialog-cols">
+    <div class="task-main">
     <form id="edit-card-form-{{ card.id }}" method="post"
           action="{{ url_for('card.update', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
           data-card-form data-autosave>
@@ -136,6 +138,16 @@
       </div>
     {% endif %}
 
+    <div class="task-dialog-delete">
+      <form method="post"
+            action="{{ url_for('card.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+            onsubmit="return confirm('Delete this card?')">
+        <button type="submit" class="btn-delete-task">Delete card</button>
+      </form>
+    </div>
+    </div>{# /task-main #}
+
+    <aside class="task-side">
     <div class="task-comments">
       <h3 class="task-section-title">Comments</h3>
       {% if comments_list %}
@@ -180,14 +192,8 @@
         </ol>
       </div>
     {% endif %}
-
-    <div class="task-dialog-delete">
-      <form method="post"
-            action="{{ url_for('card.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
-            onsubmit="return confirm('Delete this card?')">
-        <button type="submit" class="btn-delete-task">Delete card</button>
-      </form>
-    </div>
+    </aside>
+   </div>{# /task-dialog-cols #}
   </div>
 </dialog>
 
