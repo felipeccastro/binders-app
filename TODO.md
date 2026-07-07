@@ -17,7 +17,16 @@
 . Postgres (different port from default)
 . Peewee Migrations
 
-- Landing Page
+. Landing Page
+
+. login and remember (PWA)
+. new workspace name unique (& blank template default)
+. update favico to B
+. import create fields on demand
+
+- Performance test (large seed)
+    - open one card per page instead of load all
+- Limits per tier (AI chats, uploads, rows)
 
 - Register page
     - public form
@@ -30,16 +39,12 @@
 
 - AI landing page creator
 
-- Performance test (large seed)
-- Limits per tier (AI chats, uploads, rows)
-
-- Dev environment
 - Production environment
 - Offsite Backup Backblaze
 - Save attachments to Postgres or Backblaze
-- Wire dev/app domains
+- Wire app domain
 
-
+- show to Rachel 
 
 - Demo site
     - Reset every hour
