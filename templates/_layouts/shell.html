@@ -229,6 +229,16 @@
       debounce = setTimeout(() => fetchResults(input.value), 120);
     });
 
+    // Enter picks the first result immediately — no need to Tab into the list.
+    // Clicking the anchor keeps Turbo navigation and triggers the close handler.
+    input.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      const first = list.querySelector('a.palette-row');
+      if (!first) return;
+      e.preventDefault();
+      first.click();
+    });
+
     // Keyboard: ⌘K / Ctrl-K opens; Esc closes (default for <dialog>).
     // Turbo re-runs this script on every <body> swap, so document-level
     // listeners are registered remove-then-add: exactly one stays live and it
