@@ -25,6 +25,37 @@
     <div class="alert {{ category }}">{{ message }}</div>
   {% endfor %}
 
+  {% if form %}
+    {% set public_url = url_for('forms_public.show', ws_slug=workspace.slug, form_slug=form.slug, _external=True) %}
+    <section class="form-share">
+      <div class="form-share-head">
+        <svg class="form-share-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+        </svg>
+        <div>
+          <div class="form-share-title">Public form link</div>
+          <div class="form-share-sub">Share this URL to collect submissions — anyone with it can submit.</div>
+        </div>
+      </div>
+      <div class="form-share-row">
+        <input id="form-public-url" class="form-share-input" type="text" readonly
+               value="{{ public_url }}" onfocus="this.select()">
+        <button type="button" class="btn-copy-link" data-copy-target="#form-public-url"
+                data-copy-url="{{ public_url }}">
+          <svg class="btn-copy-icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          <span class="btn-copy-label">Copy link</span>
+        </button>
+        <a class="btn-copy-open" href="{{ public_url }}" target="_blank" rel="noopener">Open ↗</a>
+      </div>
+    </section>
+  {% endif %}
+
   <form method="post" class="form-edit"
         action="{% if form %}{{ url_for('forms_admin.edit', slug=workspace.slug, binder_slug=binder.slug, form_id=form.id) }}{% else %}{{ url_for('forms_admin.create', slug=workspace.slug, binder_slug=binder.slug) }}{% endif %}">
 
@@ -37,13 +68,6 @@
           <input type="text" name="name" required
                  value="{{ form.name if form else '' }}">
         </div>
-
-        {% if form %}
-          <div class="field">
-            <label>Public URL</label>
-            <input type="text" readonly value="{{ url_for('forms_public.show', ws_slug=workspace.slug, form_slug=form.slug, _external=True) }}">
-          </div>
-        {% endif %}
 
         <div class="field">
           <label>Intro text (Markdown)</label>
@@ -132,4 +156,28 @@
     </div>
   </form>
 </div>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+  document.querySelectorAll('[data-copy-target]').forEach(btn => {
+    const label = btn.querySelector('.btn-copy-label');
+    btn.addEventListener('click', async () => {
+      const url = btn.dataset.copyUrl;
+      let ok = true;
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch (e) {
+        // Fallback for non-secure contexts / older browsers: select + execCommand.
+        const inp = document.querySelector(btn.dataset.copyTarget);
+        if (inp) { inp.focus(); inp.select(); ok = document.execCommand('copy'); }
+        else ok = false;
+      }
+      if (!label) return;
+      label.textContent = ok ? 'Copied!' : 'Press ⌘C';
+      btn.classList.add('is-copied');
+      setTimeout(() => { label.textContent = 'Copy link'; btn.classList.remove('is-copied'); }, 1600);
+    });
+  });
+</script>
 {% endblock %}

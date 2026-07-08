@@ -3137,6 +3137,45 @@ dialog::backdrop {
 }
 .form-row-archive button:hover { color: var(--red); border-color: var(--red); }
 
+/* Public-link callout — a standout card above the edit form so the shareable
+   URL is the first thing you spot, not buried among the Basics fields. */
+.form-share {
+  max-width: 960px;
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid color-mix(in srgb, var(--indigo) 40%, var(--border));
+  border-left: 3px solid var(--indigo);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--indigo) 8%, transparent);
+}
+.form-share-head { display: flex; align-items: flex-start; gap: .6rem; margin-bottom: .8rem; }
+.form-share-icon { color: var(--indigo); flex: 0 0 auto; margin-top: .1rem; }
+.form-share-title { font-weight: 700; font-size: .95rem; color: var(--text); }
+.form-share-sub { font-size: .82rem; color: var(--muted); margin-top: .1rem; }
+.form-share-row { display: flex; gap: .5rem; align-items: stretch; flex-wrap: wrap; }
+.form-share-input {
+  flex: 1; min-width: 12rem;
+  padding: .55rem .7rem; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--page-bg);
+  color: var(--text); font-size: .875rem; font-family: var(--font-mono, monospace);
+}
+.form-share-input:focus { outline: none; border-color: var(--indigo); }
+.btn-copy-link {
+  display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap;
+  padding: .55rem .9rem; border-radius: 8px; cursor: pointer;
+  border: 1px solid transparent; background: var(--indigo); color: #fff;
+  font-size: .875rem; font-weight: 600; transition: opacity .12s, background .12s;
+}
+.btn-copy-link:hover { opacity: .92; }
+.btn-copy-link.is-copied { background: var(--emerald); }
+.btn-copy-open {
+  display: inline-flex; align-items: center;
+  padding: .55rem .9rem; border-radius: 8px; white-space: nowrap;
+  border: 1px solid var(--border); color: var(--muted-hi);
+  font-size: .875rem; font-weight: 600; text-decoration: none;
+}
+.btn-copy-open:hover { color: var(--text); border-color: var(--muted); }
+
 .form-edit-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
