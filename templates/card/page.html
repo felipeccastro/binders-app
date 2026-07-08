@@ -17,7 +17,7 @@
       <span class="dialog-title">{{ binder.name }}</span>
       <span class="autosave-status" data-autosave-status aria-live="polite"></span>
     </div>
-    <a class="dialog-close" href="{{ back_url }}" data-card-back aria-label="Close">
+    <a class="dialog-close" href="{{ back_url }}" data-card-back aria-label="Close" autofocus>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
            stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -277,16 +277,22 @@
     const x = document.querySelector('[data-card-back]');
     if (x) {
       x.addEventListener('click', (e) => { e.preventDefault(); goBack(); });
-      // Focus the close control on open so the card isn't caught mid-edit and
-      // Esc closes it right away (rather than landing in a text field first).
-      x.focus();
+      // Focus the close control on open so Esc closes right away. Turbo resets
+      // focus after rendering, so also re-focus once on turbo:load.
+      const focusClose = () => x.focus();
+      focusClose();
+      document.addEventListener('turbo:load', focusClose, { once: true });
     }
+    // Capture phase so this sees Esc before any field/oat.js handler can swallow
+    // it — that's why a plain listener needed two presses. Let an open picker
+    // dialog or the mention menu take the first Esc for themselves.
     document.addEventListener('keydown', (e) => {
-      // Ignore Esc while a nested picker dialog or a typed field is capturing it.
       if (e.key !== 'Escape') return;
       if (document.querySelector('dialog[open]')) return;
+      if (document.querySelector('.mention-menu:not([hidden])')) return;
+      e.preventDefault();
       goBack();
-    });
+    }, true);
   })();
 
   // Auto-submit the attachment upload as soon as a file is chosen.
