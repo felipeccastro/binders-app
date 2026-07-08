@@ -154,6 +154,7 @@ class Card(BaseModel):
     id = AutoField()
     binder = ForeignKeyField(Binder, backref="cards", on_delete="CASCADE")
     title = CharField()
+    slug = CharField(default="")  # URL key, unique per binder (see unique_card_slug)
     description_md = TextField(default="")
     status = ForeignKeyField(Status, backref="cards", null=True, on_delete="SET NULL")
     assignee = ForeignKeyField(User, backref="assigned_cards", null=True)
@@ -482,6 +483,23 @@ def unique_binder_slug(workspace: Workspace, name: str) -> str:
     return candidate
 
 
+def unique_card_slug(binder: Binder, title: str) -> str:
+    """A URL key derived from the card's title, unique within its binder —
+    the card-level analogue of unique_binder_slug. Capped so long titles don't
+    make unwieldy URLs."""
+    base = (slugify(title)[:60].strip("-")) or "card"
+    candidate = base
+    n = 2
+    while (
+        Card.select()
+        .where((Card.binder == binder) & (Card.slug == candidate))
+        .exists()
+    ):
+        candidate = f"{base}-{n}"
+        n += 1
+    return candidate
+
+
 # ---------------------------------------------------------------------------
 # Default statuses
 # ---------------------------------------------------------------------------
@@ -703,6 +721,10 @@ def run_migrations() -> None:
         with db.atomic():
             _migrate_v0_to_binders()
 
+    # Card.slug was added after the initial schema. Ensure the column exists and
+    # every card has a unique slug BEFORE any step below runs a full Card select.
+    _backfill_card_slugs()
+
     _backfill_default_views()
     _backfill_search_index_if_empty()
 
@@ -710,6 +732,53 @@ def run_migrations() -> None:
 # Backwards-compatible alias: older entry points called init_db().
 def init_db() -> None:
     run_migrations()
+
+
+def _card_has_slug_column() -> bool:
+    if is_postgres():
+        cur = db.execute_sql(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_name = 'card' AND column_name = 'slug'"
+        )
+        return cur.fetchone() is not None
+    cols = [row[1] for row in db.execute_sql("PRAGMA table_info(card)").fetchall()]
+    return "slug" in cols
+
+
+def _backfill_card_slugs() -> None:
+    """Add the card.slug column (if this DB predates it), give every card a
+    unique-per-binder slug, and enforce that with a unique index. Idempotent:
+    on a DB that already has slugs it's a couple of cheap no-op checks."""
+    if not _card_has_slug_column():
+        db.execute_sql("ALTER TABLE card ADD COLUMN slug VARCHAR NOT NULL DEFAULT ''")
+
+    todo = list(
+        Card.select(Card.id, Card.binder, Card.title)
+        .where((Card.slug == "") | (Card.slug.is_null(True)))
+    )
+    if todo:
+        seen: dict[int, set[str]] = {}
+        for c in Card.select(Card.binder, Card.slug).where(Card.slug != ""):
+            seen.setdefault(c.binder_id, set()).add(c.slug)
+        with db.atomic():
+            for c in todo:
+                taken = seen.setdefault(c.binder_id, set())
+                base = (slugify(c.title)[:60].strip("-")) or "card"
+                candidate, n = base, 2
+                while candidate in taken:
+                    candidate = f"{base}-{n}"
+                    n += 1
+                taken.add(candidate)
+                Card.update(slug=candidate).where(Card.id == c.id).execute()
+
+    # Mirror the binder (workspace, slug) uniqueness at the card level.
+    try:
+        db.execute_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS card_binder_slug "
+            "ON card (binder_id, slug)"
+        )
+    except Exception:  # pragma: no cover - index may pre-exist under another name
+        pass
 
 
 def _backfill_search_index_if_empty() -> None:

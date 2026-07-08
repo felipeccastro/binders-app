@@ -1,4 +1,5 @@
-<article class="task-card" data-card-id="{{ card.id }}" data-card-open>
+<article class="task-card" data-card-id="{{ card.id }}" data-card-open
+         data-card-href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=binder.slug, card_slug=card.slug) }}">
   <div class="task-title">{{ card.title }}</div>
   {% if card.description_md %}
     <div class="task-desc">{{ render_md(card.description_md) | safe | striptags }}</div>

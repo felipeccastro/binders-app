@@ -3,7 +3,7 @@
    _fields.html and standalone by the link route (for fetch-based linking). #}
 <li class="rel-chip">
   <a class="rel-chip-link"
-     href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=chip_binder_slug) }}?card={{ linked.id }}">
+     href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=chip_binder_slug, card_slug=linked.slug) }}">
     {{ linked.title }}
   </a>
   <button form="rel-unlink-{{ chip_card_id }}-{{ chip_field_id }}"

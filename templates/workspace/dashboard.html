@@ -12,7 +12,7 @@
 {% macro card_row(item) %}
   <li class="dash-card-row">
     <a class="dash-card-link"
-       href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=item.binder_slug) }}?card={{ item.id }}">
+       href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=item.binder_slug, card_slug=item.slug) }}">
       {% if item.status_color %}<span class="dot dot-{{ item.status_color }}"></span>{% endif %}
       <span class="dash-card-title">{{ item.title }}</span>
       <span class="dash-card-meta">

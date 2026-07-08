@@ -43,7 +43,8 @@
         <tr><td colspan="{{ 5 + visible_fields | length }}" class="td-empty">No cards match this view.</td></tr>
       {% endif %}
       {% for card in cards %}
-        <tr data-card-id="{{ card.id }}" data-card-open>
+        <tr data-card-id="{{ card.id }}" data-card-open
+            data-card-href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=binder.slug, card_slug=card.slug) }}">
           <td class="td-title">{{ card.title }}</td>
           <td>
             {% if card.status_id %}

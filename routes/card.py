@@ -8,7 +8,7 @@ from typing import Any
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
 from peewee import DoesNotExist
 
-from models import Binder, Card, FieldDef, Status, User, WorkspaceMember
+from models import Binder, Card, FieldDef, Status, User, WorkspaceMember, unique_card_slug
 from services.auth import current_user, load_workspace
 from services.activity import record as record_activity
 from services.automations import (
@@ -54,6 +54,15 @@ def _add_slugs(endpoint: str, values: dict[str, Any]) -> None:
 
 def _board_url() -> str:
     return url_for("binder.show")
+
+
+def _card_url(card: Card) -> str:
+    return url_for(
+        "binder.card_page",
+        slug=g.workspace.slug,
+        binder_slug=g.binder.slug,
+        card_slug=card.slug,
+    )
 
 
 def _parse_int(raw: str | None) -> int | None:
@@ -179,6 +188,7 @@ def create() -> Any:
         card = Card.create(
             binder=g.binder,
             title=card_title,
+            slug=unique_card_slug(g.binder, card_title),
             description_md=description,
             status=status,
             assignee=assignee,
@@ -383,13 +393,13 @@ def link(card_id: int) -> Any:
         if wants_fragment:
             abort(422)
         flash("Unknown relation field.", "error")
-        return redirect(_board_url() + f"?card={card.id}")
+        return redirect(_card_url(card))
     target = _resolve_target_card(request.form.get("target_card_id"), field)
     if target is None:
         if wants_fragment:
             abort(422)
         flash("Couldn't link — target card not found.", "error")
-        return redirect(_board_url() + f"?card={card.id}")
+        return redirect(_card_url(card))
     link_row = add_link(card, target, field)
     if link_row is None:
         if wants_fragment:
@@ -411,7 +421,7 @@ def link(card_id: int) -> Any:
             chip_binder_slug=target.binder.slug,
             linked=target,
         )
-    return redirect(_board_url() + f"?card={card.id}")
+    return redirect(_card_url(card))
 
 
 @bp.route("/<int:card_id>/unlink", methods=["POST"])
@@ -428,13 +438,13 @@ def unlink(card_id: int) -> Any:
     if field is None or target_id is None:
         if wants_fragment:
             abort(422)
-        return redirect(_board_url() + f"?card={card.id}")
+        return redirect(_card_url(card))
     try:
         target = Card.get_by_id(target_id)
     except DoesNotExist:
         if wants_fragment:
             abort(422)
-        return redirect(_board_url() + f"?card={card.id}")
+        return redirect(_card_url(card))
     if remove_link(card, target, field):
         record_activity(card, current_user(), "unlinked", {
             "target_card_id": target.id,
@@ -444,4 +454,4 @@ def unlink(card_id: int) -> Any:
         })
     if wants_fragment:
         return "", 204
-    return redirect(_board_url() + f"?card={card.id}")
+    return redirect(_card_url(card))

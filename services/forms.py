@@ -28,6 +28,7 @@ from models import (
     Status,
     User,
     slugify,
+    unique_card_slug,
 )
 from services.activity import record as record_activity
 from services.fields import coerce_value, upsert_value
@@ -178,6 +179,7 @@ def submit_form(
     card = Card.create(
         binder=form.binder,
         title=title,
+        slug=unique_card_slug(form.binder, title),
         description_md=description,
         status=status,
         assignee=form.default_assignee,

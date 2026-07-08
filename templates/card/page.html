@@ -1,21 +1,28 @@
+{% extends '_layouts/shell.html' %}
+{% set nav_active = 'binder' %}
+{% block title %}{{ card.title }} — {{ binder.name }}{% endblock %}
+
+{% block main %}
 {% set comments_list = card_comments.get(card.id, []) %}
 {% set activity_list = card_activity.get(card.id, []) %}
 {% set attachments_list = card_attachments.get(card.id, []) %}
 {% set relations = relations_by_card.get(card.id, {'forward': [], 'inverse': []}) %}
 
-<dialog id="edit-card-{{ card.id }}" class="task-dialog">
+{# A full-screen page styled like the card dialog. Fixed over the shell so it
+   reads as a modal, but it's a real page with its own URL. Close/Esc go back. #}
+<div class="task-dialog task-dialog--page">
   <div class="dialog-head">
     <div class="dialog-head-left">
       <span class="task-id-badge">{{ binder.name[:3] | upper }}-{{ '%03d' % card.id }}</span>
-      <span class="dialog-title">Edit card</span>
+      <span class="dialog-title">{{ binder.name }}</span>
       <span class="autosave-status" data-autosave-status aria-live="polite"></span>
     </div>
-    <button class="dialog-close" commandfor="edit-card-{{ card.id }}" command="close">
+    <a class="dialog-close" href="{{ back_url }}" data-card-back aria-label="Close">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
            stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
       </svg>
-    </button>
+    </a>
   </div>
 
   <div class="task-dialog-scroll">
@@ -123,7 +130,7 @@
               <ul class="related-cards">
                 {% for linked in entry.cards %}
                   <li class="related-card">
-                    <a href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=entry.binder.slug) }}?card={{ linked.id }}"
+                    <a href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=entry.binder.slug, card_slug=linked.slug) }}"
                        class="related-card-link">
                       <span class="related-card-title">{{ linked.title }}</span>
                     </a>
@@ -195,10 +202,13 @@
     </aside>
    </div>{# /task-dialog-cols #}
   </div>
-</dialog>
+</div>
+{% endblock %}
 
-{# ── Auxiliary forms / dialogs for this card (outside the main form). ── #}
-
+{% block dialogs %}
+{# Block-local vars — Jinja {% set %} from block main isn't visible here. #}
+{% set attachments_list = card_attachments.get(card.id, []) %}
+{% set relations = relations_by_card.get(card.id, {'forward': [], 'inverse': []}) %}
 {# Attachment upload + per-attachment delete forms. #}
 <form id="att-upload-{{ card.id }}" method="post" enctype="multipart/form-data"
       action="{{ url_for('attachments.upload', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
@@ -246,3 +256,109 @@
     </dialog>
   {% endif %}
 {% endfor %}
+{% endblock %}
+
+{% block page_scripts %}
+<script type="application/json" id="mention-users">{{ users | map(attribute='name') | list | tojson }}</script>
+<script>
+  // Close (X) and Esc return to wherever the user came from, falling back to
+  // the board. The autosave handler in the shell already flushes pending edits
+  // on field change, so navigating away loses nothing.
+  (() => {
+    const back = {{ back_url | tojson }};
+    const goBack = () => {
+      if (document.referrer && new URL(document.referrer).origin === location.origin
+          && history.length > 1) {
+        history.back();
+      } else {
+        location.assign(back);
+      }
+    };
+    const x = document.querySelector('[data-card-back]');
+    if (x) x.addEventListener('click', (e) => { e.preventDefault(); goBack(); });
+    document.addEventListener('keydown', (e) => {
+      // Ignore Esc while a nested picker dialog or a typed field is capturing it.
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('dialog[open]')) return;
+      goBack();
+    });
+  })();
+
+  // Auto-submit the attachment upload as soon as a file is chosen.
+  document.querySelectorAll('[data-att-input]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      if (inp.files && inp.files.length) {
+        (inp.form && (inp.form.requestSubmit ? inp.form.requestSubmit() : inp.form.submit()));
+      }
+    });
+  });
+
+  // @-mention autocomplete in the comment box.
+  (() => {
+    const payload = document.getElementById('mention-users');
+    if (!payload) return;
+    let names = [];
+    try { names = JSON.parse(payload.textContent) || []; } catch (e) { return; }
+    if (!names.length) return;
+
+    document.querySelectorAll('.comment-compose textarea').forEach(ta => {
+      const host = document.body;
+      const menu = document.createElement('ul');
+      menu.className = 'mention-menu';
+      menu.hidden = true;
+      host.appendChild(menu);
+
+      let matches = [], activeIdx = 0, tokenStart = -1;
+      const close = () => { menu.hidden = true; matches = []; tokenStart = -1; };
+      const render = () => {
+        menu.innerHTML = '';
+        matches.forEach((name, i) => {
+          const li = document.createElement('li');
+          li.textContent = name;
+          if (i === activeIdx) li.classList.add('is-active');
+          li.addEventListener('mousedown', e => { e.preventDefault(); pick(i); });
+          menu.appendChild(li);
+        });
+        const taRect = ta.getBoundingClientRect();
+        menu.style.left = (taRect.left + window.scrollX) + 'px';
+        menu.style.top = (taRect.bottom + window.scrollY + 4) + 'px';
+        menu.style.minWidth = Math.min(taRect.width, 220) + 'px';
+        menu.hidden = false;
+      };
+      const pick = idx => {
+        const name = matches[idx];
+        if (!name) return close();
+        const queryEnd = ta.selectionStart;
+        const before = ta.value.substring(0, tokenStart);
+        const after = ta.value.substring(queryEnd);
+        const token = name.includes(' ') ? '"' + name + '"' : name.split(' ')[0];
+        const insert = '@' + token + ' ';
+        ta.value = before + insert + after;
+        const newPos = before.length + insert.length;
+        ta.setSelectionRange(newPos, newPos);
+        close();
+      };
+      ta.addEventListener('input', () => {
+        const pos = ta.selectionStart;
+        const upToCaret = ta.value.substring(0, pos);
+        const m = upToCaret.match(/(?:^|\s)@([A-Za-z0-9._-]*)$/);
+        if (!m) return close();
+        tokenStart = upToCaret.length - m[1].length - 1;
+        const q = m[1].toLowerCase();
+        matches = names.filter(n => n.toLowerCase().includes(q)).slice(0, 6);
+        if (!matches.length) return close();
+        activeIdx = 0;
+        render();
+      });
+      ta.addEventListener('keydown', e => {
+        if (menu.hidden || !matches.length) return;
+        if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = (activeIdx + 1) % matches.length; render(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx = (activeIdx - 1 + matches.length) % matches.length; render(); }
+        else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(activeIdx); }
+        else if (e.key === 'Escape') { e.stopPropagation(); close(); }
+      });
+      ta.addEventListener('blur', () => setTimeout(close, 120));
+    });
+  })();
+</script>
+{% endblock %}

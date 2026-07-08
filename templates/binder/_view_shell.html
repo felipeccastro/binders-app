@@ -117,10 +117,8 @@
 {% block dialogs %}
 {% include 'binder/_new_card_dialog.html' %}
 
-{# Edit card dialogs — one per card visible in the current view #}
-{% for card in cards %}
-  {% include 'card/_modal.html' %}
-{% endfor %}
+{# Cards open on their own page (binder.card_page) now — no per-card modals
+   inlined here, which is what keeps a large board light. #}
 
 {# Config + new-view dialogs #}
 {% include 'binder/_view_dialogs.html' %}
@@ -131,129 +129,19 @@
 {% endblock %}
 
 {% block page_scripts %}
-<script type="application/json" id="mention-users">{{ users | map(attribute='name') | list | tojson }}</script>
 <script>
-  // Click a card preview → open its edit dialog (drag-vs-click guard).
+  // Click a card preview → navigate to its full page (drag-vs-click guard so a
+  // board drag doesn't count as a click).
   document.querySelectorAll('[data-card-open]').forEach(el => {
     let startX = 0, startY = 0;
     el.addEventListener('mousedown', e => { startX = e.clientX; startY = e.clientY; });
     el.addEventListener('mouseup', e => {
       if (Math.abs(e.clientX - startX) < 5 && Math.abs(e.clientY - startY) < 5) {
-        const d = document.getElementById('edit-card-' + el.dataset.cardId);
-        if (d) d.showModal();
+        const href = el.dataset.cardHref;
+        if (href) window.location.href = href;
       }
     });
   });
-
-  // Auto-open a card if the URL has ?card=<id> (used by relation chip links).
-  (() => {
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get('card');
-    if (!id) return;
-    const d = document.getElementById('edit-card-' + id);
-    if (d) d.showModal();
-  })();
-
-  // Auto-submit the attachment upload form as soon as a file is picked,
-  // so the user doesn't need a separate "Upload" button taking up space.
-  document.querySelectorAll('[data-att-input]').forEach(inp => {
-    inp.addEventListener('change', () => {
-      if (inp.files && inp.files.length) {
-        (inp.form && (inp.form.requestSubmit ? inp.form.requestSubmit() : inp.form.submit()));
-      }
-    });
-  });
-
-  // @-mention autocomplete in comment compose textareas. Pulls workspace
-  // member names from the JSON payload above and offers a small dropdown
-  // when the caret is right after an `@` token.
-  (() => {
-    const payload = document.getElementById('mention-users');
-    if (!payload) return;
-    let names = [];
-    try { names = JSON.parse(payload.textContent) || []; } catch (e) { return; }
-    if (!names.length) return;
-
-    document.querySelectorAll('.comment-compose textarea').forEach(ta => {
-      const host = ta.closest('dialog') || document.body;
-      const menu = document.createElement('ul');
-      menu.className = 'mention-menu';
-      menu.hidden = true;
-      host.appendChild(menu);
-
-      let matches = [];
-      let activeIdx = 0;
-      let tokenStart = -1; // index of '@' in textarea.value
-
-      const close = () => { menu.hidden = true; matches = []; tokenStart = -1; };
-
-      const render = () => {
-        menu.innerHTML = '';
-        matches.forEach((name, i) => {
-          const li = document.createElement('li');
-          li.textContent = name;
-          if (i === activeIdx) li.classList.add('is-active');
-          li.addEventListener('mousedown', e => { e.preventDefault(); pick(i); });
-          menu.appendChild(li);
-        });
-        // Position near the textarea. Both are inside the same <dialog>, so
-        // use offset-based coordinates relative to that container.
-        const taRect = ta.getBoundingClientRect();
-        const hostRect = host.getBoundingClientRect();
-        menu.style.left = (taRect.left - hostRect.left) + 'px';
-        menu.style.top = (taRect.bottom - hostRect.top + 4) + 'px';
-        menu.style.minWidth = Math.min(taRect.width, 220) + 'px';
-        menu.hidden = false;
-      };
-
-      const pick = idx => {
-        const name = matches[idx];
-        if (!name) return close();
-        const queryEnd = ta.selectionStart;
-        const before = ta.value.substring(0, tokenStart);
-        const after = ta.value.substring(queryEnd);
-        const token = name.includes(' ') ? '"' + name + '"' : name.split(' ')[0];
-        const insert = '@' + token + ' ';
-        ta.value = before + insert + after;
-        const newPos = before.length + insert.length;
-        ta.setSelectionRange(newPos, newPos);
-        close();
-      };
-
-      ta.addEventListener('input', () => {
-        const pos = ta.selectionStart;
-        const upToCaret = ta.value.substring(0, pos);
-        const m = upToCaret.match(/(?:^|\s)@([A-Za-z0-9._-]*)$/);
-        if (!m) return close();
-        tokenStart = upToCaret.length - m[1].length - 1;
-        const q = m[1].toLowerCase();
-        matches = names.filter(n => n.toLowerCase().includes(q)).slice(0, 6);
-        if (!matches.length) return close();
-        activeIdx = 0;
-        render();
-      });
-
-      ta.addEventListener('keydown', e => {
-        if (menu.hidden || !matches.length) return;
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          activeIdx = (activeIdx + 1) % matches.length;
-          render();
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          activeIdx = (activeIdx - 1 + matches.length) % matches.length;
-          render();
-        } else if (e.key === 'Enter' || e.key === 'Tab') {
-          e.preventDefault();
-          pick(activeIdx);
-        } else if (e.key === 'Escape') {
-          close();
-        }
-      });
-
-      ta.addEventListener('blur', () => setTimeout(close, 120));
-    });
-  })();
 </script>
 {% block view_scripts %}{% endblock %}
 {% endblock %}

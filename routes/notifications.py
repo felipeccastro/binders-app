@@ -61,11 +61,11 @@ def read(notification_id: int) -> Any:
         card = n.card
         return redirect(
             url_for(
-                "binder.show",
+                "binder.card_page",
                 slug=g.workspace.slug,
                 binder_slug=card.binder.slug,
+                card_slug=card.slug,
             )
-            + f"?card={card.id}"
         )
     return redirect(url_for("notifications.show"))
 

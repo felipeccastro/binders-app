@@ -42,6 +42,7 @@ from models import (
     seed_default_statuses,
     seed_default_views,
     unique_binder_slug,
+    unique_card_slug,
 )
 from services.auth import role_at_least
 from services.activity import record as record_activity
@@ -810,6 +811,7 @@ def create_card(workspace, actor, role, *, binder_name: str, title: str,
     card = Card.create(
         binder=binder,
         title=title,
+        slug=unique_card_slug(binder, title),
         description_md=(description or "").strip(),
         status=status,
         assignee=assignee_user,

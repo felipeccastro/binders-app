@@ -49,6 +49,7 @@ from models import (  # noqa: E402
     run_migrations,
     seed_default_views,
     unique_binder_slug,
+    unique_card_slug,
     unique_workspace_slug,
 )
 from services.fields import parse_select_options, unique_field_key  # noqa: E402
@@ -132,7 +133,8 @@ def make_card(binder: Binder, owner: User, *, title: str,
               due: datetime.date | None = None, description: str = "",
               position: int = 0) -> Card:
     return Card.create(
-        binder=binder, title=title, description_md=description, status=status,
+        binder=binder, title=title, slug=unique_card_slug(binder, title),
+        description_md=description, status=status,
         assignee=assignee, due_date=due, position=position, created_by=owner,
     )
 

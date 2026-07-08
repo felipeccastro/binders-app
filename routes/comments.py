@@ -42,7 +42,14 @@ def _add_slugs(endpoint: str, values: dict[str, Any]) -> None:
 
 
 def _board_url(card_id: int) -> str:
-    return url_for("binder.show") + f"?card={card_id}"
+    """Back to the card's own page after a comment add/delete."""
+    card = Card.get_or_none(Card.id == card_id)
+    return url_for(
+        "binder.card_page",
+        slug=g.workspace.slug,
+        binder_slug=g.binder.slug,
+        card_slug=card.slug if card else "",
+    )
 
 
 @bp.route("/new", methods=["POST"])

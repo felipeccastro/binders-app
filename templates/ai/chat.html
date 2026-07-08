@@ -114,7 +114,7 @@
               <span class="chat-cite-label">Cards in scope</span>
               {% for c in cites %}
                 <a class="chat-cite-chip"
-                   href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=c.binder.slug) }}?card={{ c.id }}">
+                   href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=c.binder.slug, card_slug=c.slug) }}">
                   #{{ c.id }} {{ c.title | truncate(40) }}
                 </a>
               {% endfor %}

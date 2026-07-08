@@ -168,48 +168,10 @@ def show() -> Any:
     for c in sorted_cards:
         cards_by_status.setdefault(c.status_id, []).append(c)
 
-    # Pre-build relation panels for every visible card's modal.
-    relations_by_card = {
-        c.id: related_groups_for_card(c) for c in sorted_cards
-    }
-    # Cards available to link, per (card.id, field.id).
-    link_candidates: dict[tuple[int, int], list[Card]] = {}
-    for c in sorted_cards:
-        for entry in relations_by_card[c.id]["forward"]:
-            link_candidates[(c.id, entry["field"].id)] = candidate_cards(
-                entry["field"], c
-            )
-
-    # Comments, activity, attachments per visible card (for the modal).
-    card_ids = [c.id for c in sorted_cards]
-    card_comments: dict[int, list[Comment]] = {cid: [] for cid in card_ids}
-    if card_ids:
-        for c in (
-            Comment.select()
-            .where(Comment.card.in_(card_ids))
-            .order_by(Comment.created_at)
-        ):
-            card_comments.setdefault(c.card_id, []).append(c)
-    card_activity: dict[int, list[Activity]] = {cid: [] for cid in card_ids}
-    if card_ids:
-        for a in (
-            Activity.select()
-            .where(Activity.card.in_(card_ids))
-            .order_by(Activity.created_at.desc(), Activity.id.desc())
-            .limit(200)
-        ):
-            card_activity.setdefault(a.card_id, []).append(a)
-    card_attachments: dict[int, list[Attachment]] = {cid: [] for cid in card_ids}
-    if card_ids:
-        for a in (
-            Attachment.select()
-            .where(Attachment.card.in_(card_ids))
-            .order_by(Attachment.created_at)
-        ):
-            card_attachments.setdefault(a.card_id, []).append(a)
-
-    def render_comment(body: str) -> str:
-        return render_mentions(render_md(body or ""))
+    # Cards open on their own full page (binder.card_page), so the heavy
+    # per-card modal context — relation panels, link candidates, comments,
+    # activity, attachments — is built there for a single card, not here for
+    # every visible one. That's what keeps a 1000-card board light.
 
     # For the view-config modal: pickable target cards per relation field.
     from services.relations import related_binder as _related_binder
@@ -258,17 +220,91 @@ def show() -> Any:
         formula_values_by_card=formula_values_by_card,
         rollup_values_by_card=rollup_values_by_card,
         valid_sort_by=VALID_SORT_BY,
-        relations_by_card=relations_by_card,
-        link_candidates=link_candidates,
         relation_filter_options=relation_filter_options,
-        card_comments=card_comments,
-        card_activity=card_activity,
-        card_attachments=card_attachments,
-        humanize_activity=humanize_activity,
-        render_comment=render_comment,
     )
 
 
+@bp.route("/c/<card_slug>", methods=["GET"])
+def card_page(card_slug: str) -> Any:
+    """A single card as its own full page (rendered to look like a dialog).
+    Cards link here from the board instead of inlining a modal each — the whole
+    reason a 1000-card board stays light. Builds the heavy per-card context
+    (relations, link candidates, comments, activity, attachments) for just this
+    one card."""
+    user = current_user()
+    card = (
+        Card.select()
+        .where(
+            (Card.binder == g.binder)
+            & (Card.slug == card_slug)
+            & (Card.archived_at.is_null(True))
+        )
+        .first()
+    )
+    if card is None:
+        abort(404)
+
+    statuses = list(
+        Status.select()
+        .where(Status.binder == g.binder)
+        .order_by(Status.position, Status.id)
+    )
+    fields = list_fields(g.binder)
+    field_configs = {f.id: config_for(f) for f in fields}
+    values_by_card = get_values_for_cards([card])
+    formula_values_by_card = compute_formula_values([card], fields, values_by_card)
+    rollup_values_by_card = compute_rollup_values([card], fields)
+    users = _workspace_users()
+
+    relations = related_groups_for_card(card)
+    link_candidates: dict[tuple[int, int], list[Card]] = {}
+    for entry in relations["forward"]:
+        link_candidates[(card.id, entry["field"].id)] = candidate_cards(
+            entry["field"], card
+        )
+
+    comments = list(
+        Comment.select().where(Comment.card == card).order_by(Comment.created_at)
+    )
+    activity = list(
+        Activity.select()
+        .where(Activity.card == card)
+        .order_by(Activity.created_at.desc(), Activity.id.desc())
+        .limit(200)
+    )
+    attachments = list(
+        Attachment.select().where(Attachment.card == card).order_by(Attachment.created_at)
+    )
+
+    def render_comment(body: str) -> str:
+        return render_mentions(render_md(body or ""))
+
+    return render_template(
+        "card/page.html",
+        user=user,
+        workspace=g.workspace,
+        binder=g.binder,
+        role=g.workspace_role,
+        card=card,
+        statuses=statuses,
+        users=users,
+        fields=fields,
+        field_configs=field_configs,
+        values_by_card=values_by_card,
+        formula_values_by_card=formula_values_by_card,
+        rollup_values_by_card=rollup_values_by_card,
+        relations_by_card={card.id: relations},
+        link_candidates=link_candidates,
+        card_comments={card.id: comments},
+        card_activity={card.id: activity},
+        card_attachments={card.id: attachments},
+        render_md=render_md,
+        render_comment=render_comment,
+        humanize_activity=humanize_activity,
+        back_url=url_for(
+            "binder.show", slug=g.workspace.slug, binder_slug=g.binder.slug
+        ),
+    )
 
 
 @bp.route("/settings", methods=["GET"])

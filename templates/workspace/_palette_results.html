@@ -20,7 +20,7 @@
   {% for r in results %}
     <li>
       <a class="palette-row"
-         href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=r.binder.slug) }}?card={{ r.card.id }}">
+         href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=r.binder.slug, card_slug=r.card.slug) }}">
         <span class="palette-kind">›</span>
         <span class="palette-label">{{ r.card.title }}</span>
         <span class="palette-meta">{{ r.binder.name }}</span>

@@ -407,7 +407,9 @@
   // board behind it reflects the changes (status moves, retitles, etc.).
   document.querySelectorAll('[data-card-form][data-autosave]').forEach(form => {
     const dialog = form.closest('dialog');
-    const status = dialog?.querySelector('[data-autosave-status]');
+    // On the full-page card view the form isn't inside a <dialog>, so fall back
+    // to the document for the status indicator.
+    const status = (dialog || document).querySelector('[data-autosave-status]');
     let dirtySinceOpen = false;
     let timer = null;
 

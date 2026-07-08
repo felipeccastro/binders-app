@@ -34,6 +34,7 @@ from models import (
     Workspace,
     seed_default_views,
     unique_binder_slug,
+    unique_card_slug,
 )
 import secrets
 
@@ -641,6 +642,7 @@ def commit(
             card = Card.create(
                 binder=binder,
                 title=title,
+                slug=unique_card_slug(binder, title),
                 description_md=description_md,
                 status=status,
                 assignee=assignee,

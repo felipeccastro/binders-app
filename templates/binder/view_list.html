@@ -29,7 +29,8 @@
 {% endblock %}
 
 {% macro list_row(card) %}
-  <li class="list-row" data-card-id="{{ card.id }}" data-card-open>
+  <li class="list-row" data-card-id="{{ card.id }}" data-card-open
+      data-card-href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=binder.slug, card_slug=card.slug) }}">
     <div class="list-row-main">
       {% if card.status_id %}
         <span class="dot dot-{{ card.status.color }}" title="{{ card.status.name }}"></span>

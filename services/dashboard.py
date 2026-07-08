@@ -75,6 +75,7 @@ def write_layout(dashboard: Dashboard, layout: dict) -> None:
 @dataclass
 class CardItem:
     id: int
+    slug: str
     title: str
     binder_name: str
     binder_slug: str
@@ -87,6 +88,7 @@ class CardItem:
 def _card_to_item(card: Card) -> CardItem:
     return CardItem(
         id=card.id,
+        slug=card.slug,
         title=card.title,
         binder_name=card.binder.name,
         binder_slug=card.binder.slug,

@@ -1,7 +1,7 @@
 {# Renders custom field inputs for a card (or a blank set if `card` is None).
    Inputs: fields, field_configs, card (optional), card_values (optional).
    Relation fields render a chips + "+ Link" button that opens a search dialog;
-   the link/unlink forms live outside this partial (in card/_modal.html). #}
+   the link/unlink forms live outside this partial (in card/page.html). #}
 
 {% for f in fields %}
   {% set cfg = field_configs[f.id] %}
