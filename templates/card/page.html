@@ -275,7 +275,12 @@
       }
     };
     const x = document.querySelector('[data-card-back]');
-    if (x) x.addEventListener('click', (e) => { e.preventDefault(); goBack(); });
+    if (x) {
+      x.addEventListener('click', (e) => { e.preventDefault(); goBack(); });
+      // Focus the close control on open so the card isn't caught mid-edit and
+      // Esc closes it right away (rather than landing in a text field first).
+      x.focus();
+    }
     document.addEventListener('keydown', (e) => {
       // Ignore Esc while a nested picker dialog or a typed field is capturing it.
       if (e.key !== 'Escape') return;
