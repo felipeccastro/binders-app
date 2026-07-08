@@ -1038,6 +1038,23 @@ dialog::backdrop {
 
 .btn-save-task:hover { opacity: 0.88; }
 
+.btn-new-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.btn-new-card-kbd {
+  margin-left: 0.1rem;
+  font-size: 0.7rem;
+  font-family: monospace;
+  line-height: 1;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+}
+
 /* ── Forms ────────────────────────────────────────────────── */
 
 .field {
@@ -1277,6 +1294,7 @@ dialog::backdrop {
      title has room to breathe. */
   .btn-new-card { padding: 0.45rem 0.55rem; }
   .btn-new-card-label { display: none; }
+  .btn-new-card-kbd { display: none; }
   .btn-new-card-icon { width: 22px; height: 22px; }
 
   /* Bump up the other header icons (Forms, Import, Export, Settings) to

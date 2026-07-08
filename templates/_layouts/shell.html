@@ -252,6 +252,22 @@
     };
     document.addEventListener('keydown', window.__bPaletteKey);
 
+    // Keyboard: "c" opens the New Card dialog (only present on binder views).
+    // Same remove-then-add idiom as the palette so exactly one listener stays
+    // live across Turbo <body> swaps. Ignored while typing or with modifiers.
+    document.removeEventListener('keydown', window.__bNewCardKey);
+    window.__bNewCardKey = e => {
+      if (e.key.toLowerCase() !== 'c') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      if (t && (t.matches('input, textarea, select, [contenteditable=""], [contenteditable="true"]'))) return;
+      const card = document.getElementById('new-card');
+      if (!card || card.open) return;
+      e.preventDefault();
+      card.showModal();
+    };
+    document.addEventListener('keydown', window.__bNewCardKey);
+
     // Search link in sidebar opens the palette on regular click (not modified).
     document.querySelectorAll('[data-palette-open]').forEach(el => {
       el.addEventListener('click', e => {

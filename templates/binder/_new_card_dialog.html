@@ -115,6 +115,14 @@
   (() => {
     const dlg = document.getElementById('new-card');
     if (!dlg) return;
+
+    // Focus the title whenever the dialog opens, however it was opened
+    // (New card button, its "c" shortcut, or any programmatic showModal).
+    const titleInput = dlg.querySelector('.task-title-input');
+    dlg.addEventListener('toggle', e => {
+      if (e.newState === 'open' && titleInput) titleInput.focus();
+    });
+
     const countWrap = dlg.querySelector('[data-repeat-count]');
     const countInput = dlg.querySelector('[data-repeat-count-input]');
     if (!countWrap || !countInput) return;
