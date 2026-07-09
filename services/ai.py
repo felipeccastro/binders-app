@@ -399,9 +399,12 @@ def _build_messages(thread: ChatThread, user_text: str, context_block: str) -> l
     the retrieved context, a rolling window of prior messages, and the new
     user turn."""
     workspace = thread.workspace
+    today = datetime.date.today()
     system = (
         SYSTEM_PROMPT
         + f"\n\nWorkspace: {workspace.name}"
+        + f"\n\nToday's date is {today:%A, %Y-%m-%d}. Resolve relative dates "
+          "(e.g. \"in 2 days\", \"next week\") against this, and use YYYY-MM-DD for due dates."
         + "\n\nCONTEXT (top cards matching the latest user question):\n"
         + context_block
     )
