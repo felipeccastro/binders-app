@@ -618,6 +618,7 @@ def create_automation(workspace, actor, role, *, binder_name: str, name: str,
                       trigger_type: str, action_type: str, condition: str | None = None,
                       trigger_status_name: str | None = None,
                       trigger_field_name: str | None = None,
+                      trigger_days_before: Any = None,
                       action_status_name: str | None = None,
                       action_field_name: str | None = None,
                       action_value: Any = None, action_days: Any = None,
@@ -649,6 +650,14 @@ def create_automation(workspace, actor, role, *, binder_name: str, name: str,
         if f is None:
             return {"error": f"No field named {trigger_field_name!r} in {binder.name!r}."}
         trigger_cfg["field_id"] = f.id
+    elif trigger_type == "due_date_reached":
+        if trigger_days_before is None or str(trigger_days_before).strip() == "":
+            trigger_cfg["days_before"] = 0
+        else:
+            try:
+                trigger_cfg["days_before"] = int(trigger_days_before)
+            except (TypeError, ValueError):
+                return {"error": "trigger_days_before must be an integer."}
 
     # Condition
     condition = (condition or "").strip()

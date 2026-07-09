@@ -54,6 +54,14 @@
   </select>
 </div>
 
+<div class="field" data-trigger-when="due_date_reached" hidden>
+  <label>Days before due date
+    <span class="field-hint">(0 = on the due date; negative = after)</span>
+  </label>
+  <input type="number" name="trigger_days_before" step="1"
+         value="{{ prefill_trigger_cfg.get('days_before', 0) if prefill_trigger_cfg else 0 }}">
+</div>
+
 <div class="field">
   <label>Condition <span class="field-hint">(optional, formula expression — empty means always)</span></label>
   <input type="text" name="condition_expr" class="formula-input"

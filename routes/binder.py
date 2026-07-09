@@ -820,6 +820,15 @@ def _parse_automation_form(form) -> tuple[dict, str | None]:
                 (FieldDef.id == fid) & (FieldDef.binder == g.binder)
             ).exists():
                 trigger_cfg["field_id"] = fid
+    elif trigger == "due_date_reached":
+        raw = (form.get("trigger_days_before") or "").strip()
+        if raw:
+            try:
+                trigger_cfg["days_before"] = int(raw)
+            except (TypeError, ValueError):
+                return {}, "Days before due date must be an integer."
+        else:
+            trigger_cfg["days_before"] = 0
 
     condition = (form.get("condition_expr") or "").strip()
     err = validate_automation_condition(condition)

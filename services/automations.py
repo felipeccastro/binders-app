@@ -1,9 +1,12 @@
 """Per-binder automations: when X (optionally if condition) then do Y.
 
 Triggers (`Automation.trigger_type`):
-  card_created     — a card was just added to the binder
-  status_changed   — config: {"to_status_id": int} (optional; matches any if omitted)
-  field_changed    — config: {"field_id": int} (the custom field that changed)
+  card_created      — a card was just added to the binder
+  status_changed    — config: {"to_status_id": int} (optional; matches any if omitted)
+  field_changed     — config: {"field_id": int} (the custom field that changed)
+  due_date_reached  — config: {"days_before": int} (0 = on the due date, positive =
+                      N days before, negative = N days after). Fired once per day by
+                      the nightly scheduler (services.scheduler), not by a route.
 
 Condition: a formula expression (reuses services.formulas). Empty → always run.
 The expression sees this card's custom field values via {field_key} and a few
@@ -42,7 +45,7 @@ from models import (
 from services.formulas import FormulaError, evaluate as eval_formula
 
 
-VALID_TRIGGERS = ("card_created", "status_changed", "field_changed")
+VALID_TRIGGERS = ("card_created", "status_changed", "field_changed", "due_date_reached")
 
 VALID_ACTION_TYPES = (
     "set_status",
@@ -88,6 +91,18 @@ def fire_status_changed(
 
 def fire_field_changed(card: Card, user: User | None, field: FieldDef) -> None:
     _fire(card, user, "field_changed", extra={"field_id": field.id})
+
+
+def fire_due_date_reached(
+    card: Card, user: User | None, days_until_due: int
+) -> None:
+    """Fired by the nightly scheduler for each card that has a due date.
+
+    `days_until_due` is (due_date - today) in whole days; an automation with
+    `days_before == days_until_due` matches (so 0 fires on the due date, 2
+    fires two days before, -1 the day after).
+    """
+    _fire(card, user, "due_date_reached", extra={"days_until_due": days_until_due})
 
 
 # ---------------------------------------------------------------------------
@@ -164,6 +179,12 @@ def _trigger_matches(a: Automation, extra: dict) -> bool:
         if wanted is None:
             return True
         return extra.get("field_id") == wanted
+    if a.trigger_type == "due_date_reached":
+        try:
+            days_before = int(cfg.get("days_before", 0))
+        except (TypeError, ValueError):
+            days_before = 0
+        return extra.get("days_until_due") == days_before
     return True
 
 

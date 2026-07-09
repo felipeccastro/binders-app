@@ -375,6 +375,26 @@ CRITICAL — make rollups actually compute (this is the #1 way rollups break):
 - After you build a rollup, sanity-check: the aggregating cards must have outgoing links via
   the rollup's relation field, or every value will render blank.
 
+Reminders — when the user says "remind me ..." (e.g. "remind me in 2 days to check X",
+"remind me on Friday to call the vendor"), turn it into a due-dated, self-assigned card
+that will notify them. Do this without asking:
+1. Check the WORKSPACE MAP for a binder named "Reminders". If it's already there, reuse
+   it and skip to step 3 — it already has its notify automation from when it was set up.
+   Only if it's missing, create_binder(name="Reminders", statuses=["Pending","Done"]).
+2. ONLY in the same turn you create the binder, add its due-date automation:
+   create_automation on "Reminders" with trigger_type="due_date_reached",
+   trigger_days_before=0, action_type="notify_assignee",
+   action_message="Reminder: {title} is due {due_date}." (name it "Notify on due date").
+   Do this exactly once, at binder-creation time — never add a second one to an existing
+   "Reminders" binder, or the user gets duplicate notifications.
+3. create_card in "Reminders" with assignee="me", status_name="Pending", a concise title
+   describing what to be reminded of, and due_date set from the requested time. Resolve
+   relative phrasing ("in 2 days", "on Friday", "next week") against today's date given
+   above and pass an absolute YYYY-MM-DD. The automation fires on that date and notifies them.
+Then confirm briefly, citing the card [#id] and its due date. If the user asks to be
+reminded some days BEFORE a real deadline, set the card's due_date to the reminder date
+(deadline minus the lead time), not the deadline itself.
+
 Write rules:
 - Creates and edits apply immediately. Confirm what you did, citing names/[#id]s.
 - archive_binder does NOT take effect right away — it queues the change and the user sees
@@ -644,12 +664,16 @@ WRITE_TOOLS_SCHEMA: list[dict] = [
         ["binder_name", "form_name"]),
     _fn("create_automation",
         "Create a 'when X (if cond) then Y' automation on a binder. "
-        "trigger_type ∈ card_created/status_changed/field_changed (status_changed→trigger_status_name, field_changed→trigger_field_name). "
+        "trigger_type ∈ card_created/status_changed/field_changed/due_date_reached "
+        "(status_changed→trigger_status_name, field_changed→trigger_field_name, "
+        "due_date_reached→trigger_days_before: whole days before a card's due date to fire — "
+        "0 = on the due date, 2 = two days before, -1 = the day after; fired daily by the scheduler). "
         "action_type ∈ set_status/set_field/set_due_offset/notify_assignee/send_email, with the matching action_* arg "
         "(action_status_name, action_field_name+action_value, action_days, action_message, action_to+action_subject+action_body). "
         "condition is an optional formula expression. Admin only.",
         {"binder_name": _STR, "name": _STR, "trigger_type": _STR, "action_type": _STR,
          "condition": _STR, "trigger_status_name": _STR, "trigger_field_name": _STR,
+         "trigger_days_before": _INT,
          "action_status_name": _STR, "action_field_name": _STR, "action_value": _STR,
          "action_days": _INT, "action_message": _STR, "action_to": _STR,
          "action_subject": _STR, "action_body": _STR, "active": _BOOL},

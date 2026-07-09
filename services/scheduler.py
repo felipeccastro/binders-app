@@ -17,7 +17,8 @@ from typing import Any
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from models import Binder, Card, db
+from models import Automation, Binder, Card, db
+from services import automations
 from services.notifications import notify
 
 
@@ -71,6 +72,54 @@ def scan_overdue_and_due_soon(window_days: int = 2) -> dict[str, int]:
     return {"overdue": overdue, "due_soon": due_soon}
 
 
+def fire_due_date_automations() -> dict[str, int]:
+    """Fire `due_date_reached` automations once per day.
+
+    For every binder that has an active due-date automation, walk its open
+    cards that have a due date and hand each to the automations engine with
+    the whole-day distance to its due date; the engine decides which
+    automations match (via their configured `days_before`).
+    """
+    today = datetime.date.today()
+    binders_scanned = 0
+    cards_scanned = 0
+
+    db.connect(reuse_if_open=True)
+    try:
+        binder_ids = [
+            a.binder_id
+            for a in Automation.select(Automation.binder)
+            .where(
+                (Automation.active == True)  # noqa: E712
+                & (Automation.trigger_type == "due_date_reached")
+            )
+            .distinct()
+        ]
+        if not binder_ids:
+            return {"binders": 0, "cards": 0}
+        binders_scanned = len(binder_ids)
+        rows = (
+            Card.select()
+            .where(
+                Card.due_date.is_null(False)
+                & Card.archived_at.is_null(True)
+                & Card.binder.in_(binder_ids)
+            )
+        )
+        for c in rows:
+            days_until_due = (c.due_date - today).days
+            automations.fire_due_date_reached(c, None, days_until_due)
+            cards_scanned += 1
+    finally:
+        if not db.is_closed():
+            db.close()
+
+    _log.info(
+        "due-date automations: binders=%d cards=%d", binders_scanned, cards_scanned
+    )
+    return {"binders": binders_scanned, "cards": cards_scanned}
+
+
 def start_scheduler() -> BackgroundScheduler:
     global _scheduler
     if _scheduler is not None:
@@ -80,6 +129,11 @@ def start_scheduler() -> BackgroundScheduler:
         scan_overdue_and_due_soon,
         "cron", hour=0, minute=5,
         id="overdue_due_soon", replace_existing=True,
+    )
+    sched.add_job(
+        fire_due_date_automations,
+        "cron", hour=0, minute=10,
+        id="due_date_automations", replace_existing=True,
     )
     sched.start()
     _scheduler = sched

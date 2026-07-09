@@ -432,7 +432,7 @@ class Automation(BaseModel):
     binder = ForeignKeyField(Binder, backref="automations", on_delete="CASCADE")
     name = CharField()
     active = BooleanField(default=True)
-    trigger_type = CharField()  # card_created | status_changed | field_changed
+    trigger_type = CharField()  # card_created | status_changed | field_changed | due_date_reached
     trigger_config_json = TextField(default="{}")
     condition_expr = TextField(default="")
     actions_json = TextField(default="[]")
