@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{# Shared error page. Handlers pass: code, heading, message. Defaults suit a 404.
+   Scoped to .err-* so it never collides with the app shell, and colors come from
+   the shared palette variables (style.css :root) so it follows dark/light. #}
+{% set code = code | default(404) %}
+{% set heading = heading | default("This page isn’t available") %}
+{% set message = message | default("The page, card, or binder you’re looking for isn’t here. It may have been deleted, archived, or moved — or the link was mistyped.") %}
+
+{% block title %}{{ code }} · Binders{% endblock %}
+
+{% block head %}
+<style>
+  .err {
+    --err-grad: linear-gradient(135deg, #818cf8 0%, #a855f7 55%, #ec4899 100%);
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 2rem 1.5rem;
+    color: var(--text);
+    position: relative;
+    overflow: hidden;
+  }
+  /* Soft aurora glow behind the card, same language as the landing hero. */
+  .err::before {
+    content: "";
+    position: absolute; inset: -20% 0 auto 0; height: 620px; z-index: 0;
+    background:
+      radial-gradient(55% 55% at 30% 0%, rgba(129,140,248,.20), transparent 70%),
+      radial-gradient(45% 45% at 80% 10%, rgba(236,72,153,.14), transparent 70%);
+    pointer-events: none;
+  }
+  .err-card {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 480px;
+    text-align: center;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2.75rem 2rem 2.5rem;
+    box-shadow: 0 24px 70px rgba(0,0,0,.38);
+    backdrop-filter: blur(8px);
+  }
+  .err-badge {
+    width: 68px; height: 68px; margin: 0 auto 1.4rem;
+    display: grid; place-items: center;
+    border-radius: 18px;
+    background: rgba(129,140,248,.14);
+    color: var(--indigo);
+    border: 1px solid var(--border-soft);
+  }
+  .err-code {
+    font-size: .8rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 .55rem;
+  }
+  .err-code b {
+    background: var(--err-grad);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    font-weight: 800;
+  }
+  .err-h1 {
+    font-size: clamp(1.4rem, 3.5vw, 1.75rem);
+    line-height: 1.15; letter-spacing: -.02em; font-weight: 800;
+    margin: 0 0 .7rem;
+  }
+  .err-msg {
+    font-size: 1rem; line-height: 1.6; color: var(--muted-hi);
+    margin: 0 auto 1.9rem; max-width: 40ch;
+  }
+  .err-actions { display: flex; flex-wrap: wrap; gap: .7rem; justify-content: center; }
+  .err-btn {
+    display: inline-flex; align-items: center; gap: .5rem; justify-content: center;
+    padding: .7rem 1.3rem; border-radius: 11px; font-weight: 600; font-size: .95rem;
+    border: 1px solid transparent; cursor: pointer;
+    transition: transform .08s ease, opacity .12s, background .12s, border-color .12s;
+    white-space: nowrap;
+  }
+  .err-btn:active { transform: translateY(1px); }
+  .err-btn-primary { background: var(--err-grad); color: #fff; box-shadow: 0 6px 20px rgba(129,140,248,.32); }
+  .err-btn-primary:hover { opacity: .93; }
+  .err-btn-ghost { color: var(--muted-hi); border-color: var(--border); background: color-mix(in srgb, var(--elevated) 60%, transparent); }
+  .err-btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+</style>
+{% endblock %}
+
+{% block body %}
+<main class="err">
+  <div class="err-card">
+    <div class="err-badge" aria-hidden="true">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <path d="M14 2v6h6"/>
+        <line x1="9.5" y1="13.5" x2="14.5" y2="18.5"/>
+        <line x1="14.5" y1="13.5" x2="9.5" y2="18.5"/>
+      </svg>
+    </div>
+    <p class="err-code">Error <b>{{ code }}</b></p>
+    <h1 class="err-h1">{{ heading }}</h1>
+    <p class="err-msg">{{ message }}</p>
+    <div class="err-actions">
+      {% if workspace %}
+        <a class="err-btn err-btn-primary"
+           href="{{ url_for('workspace.dashboard', slug=workspace.slug) }}">
+          Back to {{ workspace.name }}
+        </a>
+        <a class="err-btn err-btn-ghost" href="{{ url_for('home') }}">Home</a>
+      {% else %}
+        <a class="err-btn err-btn-primary" href="{{ url_for('home') }}">Go home</a>
+      {% endif %}
+    </div>
+  </div>
+</main>
+{% endblock %}

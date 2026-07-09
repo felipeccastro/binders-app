@@ -235,6 +235,22 @@ def create_app() -> Flask:
             return redirect(url_for("auth.new_workspace"))
         return redirect(url_for("workspace.dashboard", slug=spaces[0].slug))
 
+    @app.errorhandler(404)
+    def _not_found(_e: Any) -> Any:
+        # Covers dead links: a card/binder that was deleted, archived, or moved,
+        # plus any mistyped URL. Copy is intentionally generic-but-warm.
+        return render_template("errors/error.html"), 404
+
+    @app.errorhandler(403)
+    def _forbidden(_e: Any) -> Any:
+        return render_template(
+            "errors/error.html",
+            code=403,
+            heading="You don’t have access",
+            message="You’re signed in, but you don’t have permission to view this. "
+                    "If this looks like a mistake, ask a workspace admin for access.",
+        ), 403
+
     return app
 
 
