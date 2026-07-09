@@ -180,20 +180,41 @@ def create_app() -> Flask:
         from models import Binder
         from services import google_oauth
 
-        user = current_user()
-        spaces = user_workspaces(user) if user else []
-        ws = getattr(g, "workspace", None)
-        ws_binders: list[Binder] = []
-        if ws is not None:
-            ws_binders = list(
-                Binder.select()
-                .where(
-                    (Binder.workspace == ws) & (Binder.archived_at.is_null(True))
+        # Safe defaults. This processor runs on EVERY render, including the
+        # 500 error page — where the request already crashed and the DB
+        # session may be in a broken transaction. If any query below raises,
+        # degrade to these rather than cascading into a second failure.
+        safe: dict[str, Any] = {
+            "current_user": None,
+            "user_workspaces": [],
+            "workspace": None,
+            "binders": [],
+            "role": None,
+            "user": None,
+            "unread_count": 0,
+            "google_enabled": False,
+        }
+        try:
+            safe["google_enabled"] = google_oauth.is_configured()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            user = current_user()
+            spaces = user_workspaces(user) if user else []
+            ws = getattr(g, "workspace", None)
+            ws_binders: list[Binder] = []
+            if ws is not None:
+                ws_binders = list(
+                    Binder.select()
+                    .where(
+                        (Binder.workspace == ws) & (Binder.archived_at.is_null(True))
+                    )
+                    .order_by(Binder.position, Binder.id)
                 )
-                .order_by(Binder.position, Binder.id)
-            )
-        n_unread = unread_count(user, ws) if (user and ws) else 0
-        return {
+            n_unread = unread_count(user, ws) if (user and ws) else 0
+        except Exception:  # noqa: BLE001
+            return safe
+        safe.update({
             "current_user": user,
             "user_workspaces": spaces,
             "workspace": ws,
@@ -201,8 +222,8 @@ def create_app() -> Flask:
             "role": getattr(g, "workspace_role", None),
             "user": user,
             "unread_count": n_unread,
-            "google_enabled": google_oauth.is_configured(),
-        }
+        })
+        return safe
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(workspace.bp)
@@ -250,6 +271,35 @@ def create_app() -> Flask:
             message="You’re signed in, but you don’t have permission to view this. "
                     "If this looks like a mistake, ask a workspace admin for access.",
         ), 403
+
+    @app.errorhandler(500)
+    def _server_error(_e: Any) -> Any:
+        # A 500 means something already threw mid-request, so the DB session
+        # may be sitting in a broken transaction. Roll it back before we
+        # render anything that queries (the context processor does). Both the
+        # rollback and the render are guarded so the error page can't cascade
+        # into a second 500 — worst case we return a dependency-free string.
+        try:
+            if not db.is_closed():
+                db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            return render_template(
+                "errors/error.html",
+                code=500,
+                heading="Something went wrong",
+                message="An unexpected error occurred on our end. It’s been logged "
+                        "— please try again in a moment.",
+            ), 500
+        except Exception:  # noqa: BLE001
+            return (
+                "<!doctype html><meta charset=utf-8><title>500 · Binders</title>"
+                "<h1>Something went wrong</h1>"
+                "<p>An unexpected error occurred. Please try again.</p>",
+                500,
+                {"Content-Type": "text/html; charset=utf-8"},
+            )
 
     return app
 
