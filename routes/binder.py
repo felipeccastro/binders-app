@@ -16,6 +16,7 @@ from models import (
     FieldDef,
     FieldValue,
     Status,
+    Tag,
     User,
     View,
     WorkspaceMember,
@@ -134,6 +135,11 @@ def show() -> Any:
         .where(Status.binder == g.binder)
         .order_by(Status.position, Status.id)
     )
+    tags = list(
+        Tag.select()
+        .where(Tag.binder == g.binder)
+        .order_by(Tag.position, Tag.id)
+    )
     cards = list(
         Card.select()
         .where((Card.binder == g.binder) & (Card.archived_at.is_null(True)))
@@ -148,11 +154,14 @@ def show() -> Any:
     users_by_id = {u.id: u for u in users}
 
     cfg = merge_query_overrides(parse_config(view), request.args)
-    # Board + List default to grouping by status if config doesn't say
-    # otherwise. Board is by definition column-per-status; List is dense
-    # but the spec defaults it grouped too. Table stays flat unless asked.
-    if view.kind in ("board", "list") and not cfg.get("group_by"):
-        cfg["group_by"] = "status"
+    # Default grouping when the config doesn't specify one: Board is by
+    # definition column-per-status; List is the default view and groups by
+    # Tag (the new primary grouping dimension). Table stays flat unless asked.
+    if not cfg.get("group_by"):
+        if view.kind == "board":
+            cfg["group_by"] = "status"
+        elif view.kind == "list":
+            cfg["group_by"] = "tag"
     sorted_cards, grouped = apply_view(
         cards,
         cfg,
@@ -161,6 +170,7 @@ def show() -> Any:
         fields_by_id=fields_by_id,
         values_by_card=values_by_card,
         current_user_id=user.id if user else None,
+        tags=tags,
     )
 
     cards_by_status: dict[int | None, list[Card]] = {s.id: [] for s in statuses}
@@ -197,6 +207,29 @@ def show() -> Any:
         }
 
     views = list_views(g.binder, user)
+
+    # The Markdown view renders the whole binder as one editable document.
+    if view.kind == "markdown":
+        from services.markdown_doc import _SETTABLE, _RESERVED, serialize_binder
+
+        field_keys = sorted(_RESERVED) + [
+            f.name.strip().lower() for f in fields if f.type in _SETTABLE
+        ]
+        return render_template(
+            "binder/view_markdown.html",
+            user=user,
+            workspace=g.workspace,
+            binder=g.binder,
+            view=view,
+            views=views,
+            statuses=statuses,
+            tags=tags,
+            role=g.workspace_role,
+            md_source=serialize_binder(g.binder),
+            tag_colors={(t.name or "").strip().lower(): t.color for t in tags},
+            field_keys=field_keys,
+        )
+
     template = f"binder/view_{view.kind}.html"
 
     return render_template(
@@ -208,6 +241,7 @@ def show() -> Any:
         views=views,
         view_cfg=cfg,
         statuses=statuses,
+        tags=tags,
         cards=sorted_cards,
         grouped=grouped,
         cards_by_status=cards_by_status,
@@ -316,6 +350,11 @@ def settings() -> Any:
         .where(Status.binder == g.binder)
         .order_by(Status.position, Status.id)
     )
+    tags = list(
+        Tag.select()
+        .where(Tag.binder == g.binder)
+        .order_by(Tag.position, Tag.id)
+    )
     fields = list_fields(g.binder)
     field_options_text = {
         f.id: serialize_select_options(config_for(f).get("options", []))
@@ -350,6 +389,7 @@ def settings() -> Any:
         workspace=g.workspace,
         binder=g.binder,
         statuses=statuses,
+        tags=tags,
         fields=fields,
         field_options_text=field_options_text,
         field_configs=field_configs,
@@ -468,6 +508,80 @@ def reorder_statuses() -> Any:
             continue
         Status.update(position=position).where(
             (Status.id == sid) & (Status.binder == g.binder)
+        ).execute()
+    return "", 204
+
+
+# ---------------------------------------------------------------------------
+# Tag CRUD  (mirrors Status — a per-binder, ordered, colored grouping label,
+# but without a category and with no "can't delete the last one" rule since a
+# binder can validly have zero tags.)
+# ---------------------------------------------------------------------------
+
+
+@bp.route("/tags/new", methods=["POST"])
+@requires("admin")
+def create_tag() -> Any:
+    name = request.form.get("name", "").strip()
+    color = request.form.get("color", "gray")
+    if not name:
+        flash("Tag name is required.", "error")
+        return redirect(url_for("binder.settings"))
+    if color not in _VALID_COLORS:
+        color = "gray"
+
+    last = (
+        Tag.select()
+        .where(Tag.binder == g.binder)
+        .order_by(Tag.position.desc())
+        .first()
+    )
+    position = (last.position + 1) if last else 0
+    Tag.create(binder=g.binder, name=name, color=color, position=position)
+    return redirect(url_for("binder.settings"))
+
+
+@bp.route("/tags/<int:tag_id>", methods=["POST"])
+@requires("admin")
+def update_tag(tag_id: int) -> Any:
+    try:
+        tag = Tag.get((Tag.id == tag_id) & (Tag.binder == g.binder))
+    except DoesNotExist:
+        abort(404)
+    name = request.form.get("name", "").strip()
+    color = request.form.get("color", tag.color)
+    if name:
+        tag.name = name
+    if color in _VALID_COLORS:
+        tag.color = color
+    tag.save()
+    return redirect(url_for("binder.settings"))
+
+
+@bp.route("/tags/<int:tag_id>/delete", methods=["POST"])
+@requires("admin")
+def delete_tag(tag_id: int) -> Any:
+    try:
+        tag = Tag.get((Tag.id == tag_id) & (Tag.binder == g.binder))
+    except DoesNotExist:
+        abort(404)
+    # Cards keep working — the FK is SET NULL, so deleting a tag just untags
+    # its cards (they fall into the "(no tag)" group).
+    tag.delete_instance()
+    return redirect(url_for("binder.settings"))
+
+
+@bp.route("/tags/reorder", methods=["POST"])
+@requires("admin")
+def reorder_tags() -> Any:
+    ids = request.form.getlist("tag_id")
+    for position, raw_id in enumerate(ids):
+        try:
+            tid = int(raw_id)
+        except ValueError:
+            continue
+        Tag.update(position=position).where(
+            (Tag.id == tid) & (Tag.binder == g.binder)
         ).execute()
     return "", 204
 
@@ -666,34 +780,20 @@ def reorder_fields() -> Any:
 # ---------------------------------------------------------------------------
 
 
-@bp.route("/views/new", methods=["POST"])
-@requires("admin")
-def create_view() -> Any:
-    name = request.form.get("name", "").strip()
-    kind = request.form.get("kind", "board")
-    if not name:
-        flash("View name is required.", "error")
-        return redirect(url_for("binder.show"))
-    if kind not in VALID_KINDS:
-        flash("Unknown view kind.", "error")
-        return redirect(url_for("binder.show"))
-
-    last = (
-        View.select()
-        .where(View.binder == g.binder)
-        .order_by(View.position.desc())
-        .first()
-    )
-    position = (last.position + 1) if last else 0
-    default_cfg = {"group_by": "status"} if kind != "table" else {}
-    view = View.create(
-        binder=g.binder,
-        name=name,
-        kind=kind,
-        is_shared=True,
-        position=position,
-        config_json=json.dumps(default_cfg),
-    )
+@bp.route("/views/<int:view_id>/kind", methods=["POST"])
+@requires("member")
+def set_view_kind(view_id: int) -> Any:
+    """Flip the main view's kind (List/Board/Table/Markdown). This is a display
+    choice on the single shared view, so any member may switch it — unlike the
+    filters/sort in update_view, which stay admin-only."""
+    try:
+        view = View.get((View.id == view_id) & (View.binder == g.binder))
+    except DoesNotExist:
+        abort(404)
+    kind = request.form.get("kind", "").strip()
+    if kind in VALID_KINDS:
+        view.kind = kind
+        view.save()
     return redirect(url_for("binder.show", view=view.id))
 
 
@@ -708,6 +808,12 @@ def update_view(view_id: int) -> Any:
     name = request.form.get("name", "").strip()
     if name:
         view.name = name
+
+    # The single main view can switch kind (Board/Table/List/Markdown) from the
+    # toolbar switcher.
+    kind = request.form.get("kind", "").strip()
+    if kind and kind in VALID_KINDS:
+        view.kind = kind
 
     cfg = parse_config(view)
 
@@ -730,6 +836,9 @@ def update_view(view_id: int) -> Any:
     status_ids = [int(x) for x in request.form.getlist("filter_status") if x.isdigit()]
     if status_ids:
         filters["status_ids"] = status_ids
+    tag_ids = [int(x) for x in request.form.getlist("filter_tag") if x.isdigit()]
+    if tag_ids:
+        filters["tag_ids"] = tag_ids
     raw_assignees = request.form.getlist("filter_assignee")
     assignees: list[Any] = []
     for x in raw_assignees:
@@ -761,7 +870,7 @@ def update_view(view_id: int) -> Any:
         filters["relations"] = relation_filters
     cfg["filters"] = filters
 
-    if view.kind == "table":
+    if view.kind in ("table", "list"):
         visible = [int(x) for x in request.form.getlist("visible_field") if x.isdigit()]
         if visible:
             cfg["visible_fields"] = visible
@@ -773,18 +882,48 @@ def update_view(view_id: int) -> Any:
     return redirect(url_for("binder.show", view=view.id))
 
 
-@bp.route("/views/<int:view_id>/delete", methods=["POST"])
-@requires("admin")
-def delete_view(view_id: int) -> Any:
-    try:
-        view = View.get((View.id == view_id) & (View.binder == g.binder))
-    except DoesNotExist:
-        abort(404)
-    remaining = View.select().where(View.binder == g.binder).count()
-    if remaining <= 1:
-        flash("Can't delete the only view — create another first.", "error")
-        return redirect(url_for("binder.show", view=view.id))
-    view.delete_instance()
+# ---------------------------------------------------------------------------
+# Markdown view: save the edited document back to the cards (full sync).
+# ---------------------------------------------------------------------------
+
+
+@bp.route("/markdown", methods=["POST"])
+@requires("member")
+def save_markdown() -> Any:
+    from services.markdown_doc import apply_document
+
+    text = request.form.get("doc", "")
+    res = apply_document(g.binder, text, current_user(), g.workspace_role)
+
+    # Autosave posts over fetch and just wants a lightweight ack (no reload,
+    # so the caret and scroll position are preserved). The change summary is
+    # returned in a header the editor can surface.
+    if request.headers.get("X-Requested-With") == "fetch":
+        summary = (
+            f"{res['created']} created, {res['updated']} updated, "
+            f"{res['archived']} archived"
+        )
+        resp = ("", 204)
+        from flask import make_response
+
+        r = make_response(*resp)
+        r.headers["X-Sync-Summary"] = summary
+        return r
+
+    parts = []
+    if res["created"]:
+        parts.append(f"{res['created']} created")
+    if res["updated"]:
+        parts.append(f"{res['updated']} updated")
+    if res["archived"]:
+        parts.append(f"{res['archived']} archived")
+    flash("Saved — " + (", ".join(parts) if parts else "no changes") + ".", "success")
+    for w in res["warnings"][:6]:
+        flash(w, "error")
+
+    view_id = request.form.get("view", "").strip()
+    if view_id.isdigit():
+        return redirect(url_for("binder.show", view=int(view_id)))
     return redirect(url_for("binder.show"))
 
 

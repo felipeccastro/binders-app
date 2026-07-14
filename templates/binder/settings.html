@@ -104,6 +104,54 @@
   </section>
 
   <section class="settings-section">
+    <h2 class="section-title">Tags</h2>
+    <p class="section-sub">
+      Tags are a second way to group cards (the default List view groups by tag).
+      A card has at most one. Drag to reorder.
+    </p>
+
+    <div class="card">
+      <ul class="status-list" id="tag-list">
+        {% for tag in tags %}
+          <li class="status-row" data-tag-id="{{ tag.id }}">
+            <span class="status-drag" title="Drag to reorder">⋮⋮</span>
+            <form method="post"
+                  action="{{ url_for('binder.update_tag', slug=workspace.slug, binder_slug=binder.slug, tag_id=tag.id) }}"
+                  class="status-form">
+              <span class="dot dot-{{ tag.color }}"></span>
+              <input type="text" name="name" value="{{ tag.name }}" required>
+              <select name="color">
+                {% for c in ['gray','blue','green','orange','red','purple','pink'] %}
+                  <option value="{{ c }}" {% if tag.color == c %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit">Save</button>
+            </form>
+            <form method="post"
+                  action="{{ url_for('binder.delete_tag', slug=workspace.slug, binder_slug=binder.slug, tag_id=tag.id) }}"
+                  onsubmit="return confirm('Delete tag {{ tag.name }}? Cards keep their data but lose this tag.')"
+                  style="display:contents">
+              <button type="submit" class="status-delete" title="Delete">✕</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <form method="post"
+            action="{{ url_for('binder.create_tag', slug=workspace.slug, binder_slug=binder.slug) }}"
+            class="status-add-form">
+        <input type="text" name="name" placeholder="New tag name" required>
+        <select name="color">
+          {% for c in ['gray','blue','green','orange','red','purple','pink'] %}
+            <option value="{{ c }}">{{ c }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit">Add tag</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="settings-section">
     <h2 class="section-title">Fields</h2>
     <p class="section-sub">
       Custom fields are saved on every card in this binder. Drag to reorder.
@@ -500,6 +548,22 @@
         const fd = new FormData();
         ids.forEach(id => fd.append('status_id', id));
         fetch('{{ url_for("binder.reorder_statuses", slug=workspace.slug, binder_slug=binder.slug) }}',
+              { method: 'POST', body: fd });
+      }
+    });
+  }
+
+  const tagList = document.getElementById('tag-list');
+  if (tagList) {
+    Sortable.create(tagList, {
+      handle: '.status-drag',
+      animation: 150,
+      onEnd() {
+        const ids = [...tagList.querySelectorAll('.status-row')]
+          .map(el => el.dataset.tagId);
+        const fd = new FormData();
+        ids.forEach(id => fd.append('tag_id', id));
+        fetch('{{ url_for("binder.reorder_tags", slug=workspace.slug, binder_slug=binder.slug) }}',
               { method: 'POST', body: fd });
       }
     });

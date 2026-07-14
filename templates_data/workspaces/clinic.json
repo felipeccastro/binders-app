@@ -77,6 +77,20 @@
           "aggregation": "sum",
           "result_type": "number"
         }
+      ],
+      "tags": [
+        {
+          "name": "Adult",
+          "color": "blue"
+        },
+        {
+          "name": "Pediatric",
+          "color": "green"
+        },
+        {
+          "name": "Senior",
+          "color": "orange"
+        }
       ]
     },
     {
@@ -161,6 +175,24 @@
           "expr": "DAYS({appointment_date}, TODAY())",
           "result_type": "number"
         }
+      ],
+      "tags": [
+        {
+          "name": "Consultation",
+          "color": "blue"
+        },
+        {
+          "name": "Follow-up",
+          "color": "green"
+        },
+        {
+          "name": "Procedure",
+          "color": "orange"
+        },
+        {
+          "name": "Telehealth",
+          "color": "purple"
+        }
       ]
     },
     {
@@ -236,6 +268,20 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        }
+      ],
+      "tags": [
+        {
+          "name": "Insurance",
+          "color": "blue"
+        },
+        {
+          "name": "Self-pay",
+          "color": "green"
+        },
+        {
+          "name": "Copay",
+          "color": "orange"
         }
       ],
       "automations": [
@@ -322,6 +368,24 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        }
+      ],
+      "tags": [
+        {
+          "name": "Scheduling",
+          "color": "blue"
+        },
+        {
+          "name": "Records",
+          "color": "green"
+        },
+        {
+          "name": "Billing",
+          "color": "orange"
+        },
+        {
+          "name": "General",
+          "color": "purple"
         }
       ]
     }

@@ -106,6 +106,24 @@
           "aggregation": "sum",
           "result_type": "number"
         }
+      ],
+      "tags": [
+        {
+          "name": "Enterprise",
+          "color": "blue"
+        },
+        {
+          "name": "SMB",
+          "color": "green"
+        },
+        {
+          "name": "Startup",
+          "color": "orange"
+        },
+        {
+          "name": "Nonprofit",
+          "color": "purple"
+        }
       ]
     },
     {
@@ -177,6 +195,24 @@
           "type": "formula",
           "expr": "DAYS({deadline}, TODAY())",
           "result_type": "number"
+        }
+      ],
+      "tags": [
+        {
+          "name": "Web",
+          "color": "blue"
+        },
+        {
+          "name": "Branding",
+          "color": "green"
+        },
+        {
+          "name": "Campaign",
+          "color": "orange"
+        },
+        {
+          "name": "Retainer",
+          "color": "purple"
         }
       ],
       "automations": [
@@ -265,6 +301,20 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        }
+      ],
+      "tags": [
+        {
+          "name": "Invoice",
+          "color": "blue"
+        },
+        {
+          "name": "Expense",
+          "color": "green"
+        },
+        {
+          "name": "Retainer",
+          "color": "orange"
         }
       ],
       "automations": [
@@ -386,6 +436,24 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        }
+      ],
+      "tags": [
+        {
+          "name": "Blog",
+          "color": "blue"
+        },
+        {
+          "name": "Social",
+          "color": "green"
+        },
+        {
+          "name": "Newsletter",
+          "color": "orange"
+        },
+        {
+          "name": "Video",
+          "color": "purple"
         }
       ]
     }

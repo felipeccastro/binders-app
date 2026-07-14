@@ -75,6 +75,20 @@
           "aggregation": "sum",
           "result_type": "number"
         }
+      ],
+      "tags": [
+        {
+          "name": "Beginner",
+          "color": "blue"
+        },
+        {
+          "name": "Intermediate",
+          "color": "green"
+        },
+        {
+          "name": "Advanced",
+          "color": "orange"
+        }
       ]
     },
     {
@@ -128,6 +142,20 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        }
+      ],
+      "tags": [
+        {
+          "name": "Full-time",
+          "color": "blue"
+        },
+        {
+          "name": "Part-time",
+          "color": "green"
+        },
+        {
+          "name": "Substitute",
+          "color": "orange"
         }
       ]
     },
@@ -202,6 +230,24 @@
           "via_relation_key": "students",
           "aggregation": "count"
         }
+      ],
+      "tags": [
+        {
+          "name": "Math",
+          "color": "blue"
+        },
+        {
+          "name": "Science",
+          "color": "green"
+        },
+        {
+          "name": "Language",
+          "color": "orange"
+        },
+        {
+          "name": "Arts",
+          "color": "purple"
+        }
       ]
     },
     {
@@ -247,6 +293,20 @@
           "type": "formula",
           "expr": "DAYS({due_date}, TODAY())",
           "result_type": "number"
+        }
+      ],
+      "tags": [
+        {
+          "name": "Tuition",
+          "color": "blue"
+        },
+        {
+          "name": "Materials",
+          "color": "green"
+        },
+        {
+          "name": "Late Fee",
+          "color": "orange"
         }
       ],
       "automations": [

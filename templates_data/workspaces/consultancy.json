@@ -89,6 +89,20 @@
           "aggregation": "sum",
           "result_type": "number"
         }
+      ],
+      "tags": [
+        {
+          "name": "Enterprise",
+          "color": "blue"
+        },
+        {
+          "name": "SMB",
+          "color": "green"
+        },
+        {
+          "name": "Public Sector",
+          "color": "orange"
+        }
       ]
     },
     {
@@ -160,6 +174,24 @@
           "type": "formula",
           "expr": "DAYS({deadline}, TODAY())",
           "result_type": "number"
+        }
+      ],
+      "tags": [
+        {
+          "name": "Strategy",
+          "color": "blue"
+        },
+        {
+          "name": "Implementation",
+          "color": "green"
+        },
+        {
+          "name": "Advisory",
+          "color": "orange"
+        },
+        {
+          "name": "Audit",
+          "color": "purple"
         }
       ],
       "automations": [
@@ -245,6 +277,20 @@
           "type": "textarea"
         }
       ],
+      "tags": [
+        {
+          "name": "Invoice",
+          "color": "blue"
+        },
+        {
+          "name": "Expense",
+          "color": "green"
+        },
+        {
+          "name": "Retainer",
+          "color": "orange"
+        }
+      ],
       "automations": [
         {
           "name": "Send receipt note when invoice is paid",
@@ -311,6 +357,24 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        }
+      ],
+      "tags": [
+        {
+          "name": "Playbook",
+          "color": "blue"
+        },
+        {
+          "name": "Template",
+          "color": "green"
+        },
+        {
+          "name": "Case Study",
+          "color": "orange"
+        },
+        {
+          "name": "Research",
+          "color": "purple"
         }
       ]
     }

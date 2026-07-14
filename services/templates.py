@@ -2,8 +2,9 @@
 
 Templates live in templates_data/workspaces/*.json. Each file has:
   - slug, name, description
-  - binders: [{name, slug, icon, statuses: [...], fields: [...], automations: [...]}]
+  - binders: [{name, slug, icon, statuses: [...], tags: [...], fields: [...], automations: [...]}]
     - status: {name, color, category}
+    - tag:    a plain name string, or {name, color}
     - field:  {name, key, type, ...type-specific config}
     - automation: {name, trigger_type, trigger_config, condition_expr, actions}
 
@@ -24,6 +25,7 @@ from models import (
     Binder,
     FieldDef,
     Status,
+    Tag,
     User,
     Workspace,
     seed_default_views,
@@ -260,6 +262,16 @@ def apply_template(
                 color=s.get("color", "gray"),
                 category=s.get("category", "open"),
                 position=s_pos,
+            )
+        for t_pos, t in enumerate(spec.get("tags") or []):
+            # A tag spec is either a plain name or {"name", "color"}.
+            if isinstance(t, str):
+                t = {"name": t}
+            Tag.create(
+                binder=binder,
+                name=t["name"],
+                color=t.get("color", "gray"),
+                position=t_pos,
             )
         seed_default_views(binder)
 

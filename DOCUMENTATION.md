@@ -15,8 +15,10 @@ fields, multiple views, automations, forms, search, and an AI assistant.
 - [Workspaces, members & roles](#workspaces-members--roles)
 - [Binders & cards](#binders--cards)
 - [Statuses](#statuses)
+- [Tags](#tags)
 - [Custom fields](#custom-fields)
 - [Views & filters](#views--filters)
+- [Markdown view](#markdown-view)
 - [Dashboard](#dashboard)
 - [Relations between binders](#relations-between-binders)
 - [Comments & @mentions](#comments--mentions)
@@ -104,25 +106,50 @@ Admins define custom fields per binder. Supported types (`services/fields.py`):
   stored. **Relation** fields enable rollups by linking cards across binders.
 - Computed and relation fields can't be set directly by imports or automations.
 
+## Tags
+
+- Alongside statuses, every binder has an ordered set of **tags** (name + color),
+  managed in binder settings just like statuses. A card carries **at most one
+  tag** (`Card.tag`).
+- A **status** is where a card sits in its workflow; a **tag** is a cross-cutting
+  theme/area/phase you group and filter by. The default List view groups by tag.
+- Tags are created in settings, by editing the Markdown view (`# heading`), or by
+  the AI (which is prompted to use them creatively when generating content).
+
 ## Views & filters
 
-Each binder can have multiple saved **views**, in three kinds:
+Each binder has **one main view** that remembers the display **kind** and its
+filters/sort/grouping. Switch the kind from the toolbar:
 
+- **List** *(default)* — dense, groupable listing; grouped by **tag** by default.
 - **Board** — kanban columns grouped by status (or another field).
 - **Table** — rows with inline editing and selectable visible columns.
-- **List** — dense, groupable listing.
+- **Markdown** — the whole binder as one editable Markdown document
+  (see below).
 
-Each view stores its own configuration:
+The view's configuration covers:
 
-- **Grouping** — by status, assignee, or a custom field.
+- **Grouping** — by tag, status, assignee, or a custom field.
 - **Sorting** — by title, due date, created/updated time, or position; asc/desc.
-- **Filters** — status, assignee (including a "me" alias), due date
+- **Filters** — tag, status, assignee (including a "me" alias), due date
   (overdue / today / this week / none / any), select & multi-select field
   values, and relation links.
-- **Visibility** — views are **shared** (all members) or **private** (just you).
 
-URL query parameters can override a view's saved filters for an ad-hoc look
-(e.g. filter by status/assignee without saving).
+The binder's **tags** appear in the toolbar as filter chips (replacing the old
+list of saved views). URL query parameters can override the saved filters for an
+ad-hoc look (e.g. `?tag=` or `?status=` without saving).
+
+## Markdown view
+
+The Markdown view renders a binder as a single document and edits back to the
+cards. The grammar: `# heading` → **tag**, `## heading` → **card title**, the
+body under a card → its **description** (full Markdown), and `key = value` lines
+→ **fields** (`status`, `assignee`, `due`, or any custom field by name).
+
+Saving is a **full sync**: cards are matched by title; a new `##` block creates a
+card, a dropped block archives one, and card order follows the document. Editing
+is beside a live, formatted preview. Saving reports what changed
+(created / updated / archived).
 
 ## Dashboard
 
@@ -286,7 +313,8 @@ The Peewee models in `models.py`:
 | `WorkspaceMember` | User ↔ workspace membership with a role |
 | `Binder` | A board/project within a workspace |
 | `Status` | A binder's status column (name, color, category, order) |
-| `Card` | An item: title, description, status, assignee, due date |
+| `Tag` | A binder's grouping tag (name, color, order); a card has at most one |
+| `Card` | An item: title, description, status, tag, assignee, due date |
 | `FieldDef` | A custom field definition (type + config) on a binder |
 | `FieldValue` | A card's value for a custom field |
 | `CardLink` | A relation link between two cards via a relation field |

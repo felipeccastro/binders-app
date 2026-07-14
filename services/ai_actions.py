@@ -37,6 +37,7 @@ from models import (
     FieldDef,
     Form,
     Status,
+    Tag,
     User,
     WorkspaceMember,
     seed_default_statuses,
@@ -125,6 +126,35 @@ def _find_in(rows: list, name: str, attr: str = "name"):
 
 def _find_status(binder: Binder, name: str) -> Status | None:
     return _find_in(list(Status.select().where(Status.binder == binder)), name)
+
+
+# Colours cycled when the AI creates tags without specifying one, so tags read
+# as distinct chips by default instead of all-gray. Mirrors the template palette.
+_TAG_PALETTE = ["blue", "green", "orange", "purple", "pink", "red"]
+
+
+def _next_tag_color(binder: Binder) -> str:
+    n = Tag.select().where(Tag.binder == binder).count()
+    return _TAG_PALETTE[n % len(_TAG_PALETTE)]
+
+
+def _resolve_tag(binder: Binder, name: str | None) -> Tag | None:
+    """Resolve a tag by name within a binder, creating it on demand (with a
+    cycled colour). Empty → None (i.e. untag). Tags are created lazily so the
+    assistant can tag freely."""
+    if name is None:
+        return None
+    name = name.strip()
+    if not name:
+        return None
+    existing = list(Tag.select().where(Tag.binder == binder))
+    found = _find_in(existing, name)
+    if found is not None:
+        return found
+    pos = (max((t.position for t in existing), default=-1)) + 1
+    return Tag.create(
+        binder=binder, name=name, color=_next_tag_color(binder), position=pos
+    )
 
 
 def _find_field(binder: Binder, name: str) -> FieldDef | None:
@@ -223,7 +253,7 @@ def _seed_custom_statuses(binder: Binder, specs: list) -> list[str]:
 
 
 def create_binder(workspace, actor, role, *, name: str, icon: str = "folder",
-                  statuses: Any = None) -> dict:
+                  statuses: Any = None, tags: Any = None) -> dict:
     if err := _need(role, "admin"):
         return {"error": err}
     name = (name or "").strip()
@@ -244,9 +274,15 @@ def create_binder(workspace, actor, role, *, name: str, icon: str = "folder",
     else:
         seed_default_statuses(binder)
         note = "Created with default statuses (Todo/In Progress/Done)."
+    tag_specs = [t for t in tags if str(t).strip()] if isinstance(tags, list) else []
+    tag_names: list[str] = []
+    for name_ in tag_specs:
+        tag_names.append(_resolve_tag(binder, str(name_)).name)
+    if tag_names:
+        note += f" Tags: {', '.join(tag_names)}."
     seed_default_views(binder)
     return {"ok": True, "binder": binder.name, "slug": binder.slug,
-            "note": note + " Board/Table/List views added."}
+            "note": note + " List/Board/Table/Markdown views added."}
 
 
 def rename_binder(workspace, actor, role, *, binder_name: str, new_name: str) -> dict:
@@ -308,6 +344,30 @@ def create_status(workspace, actor, role, *, binder_name: str, name: str,
         position=_next_position(Status, binder=binder),
     )
     return {"ok": True, "binder": binder.name, "status": name}
+
+
+def create_tag(workspace, actor, role, *, binder_name: str, name: str,
+               color: str | None = None) -> dict:
+    if err := _need(role, "admin"):
+        return {"error": err}
+    binder = _find_binder(workspace, binder_name)
+    if binder is None:
+        return {"error": f"No binder named {binder_name!r}."}
+    name = (name or "").strip()
+    if not name:
+        return {"error": "Tag name is required."}
+    existing = _find_in(list(Tag.select().where(Tag.binder == binder)), name)
+    if existing is not None:
+        return {"ok": True, "binder": binder.name, "tag": existing.name, "existing": True}
+    # Default to a cycled colour so tags aren't all gray unless one is given.
+    chosen = color if (color in COLORS) else _next_tag_color(binder)
+    Tag.create(
+        binder=binder,
+        name=name,
+        color=chosen,
+        position=_next_position(Tag, binder=binder),
+    )
+    return {"ok": True, "binder": binder.name, "tag": name, "color": chosen}
 
 
 def update_status(workspace, actor, role, *, binder_name: str, status_name: str,
@@ -790,7 +850,8 @@ def _apply_card_fields(card: Card, binder: Binder, fields: Any) -> list[str]:
 
 
 def create_card(workspace, actor, role, *, binder_name: str, title: str,
-                status_name: str | None = None, assignee: str | None = None,
+                status_name: str | None = None, tag_name: str | None = None,
+                assignee: str | None = None,
                 due_date: str | None = None, description: str | None = None,
                 fields: Any = None) -> dict:
     if err := _need(role, "member"):
@@ -805,6 +866,8 @@ def create_card(workspace, actor, role, *, binder_name: str, title: str,
     status = _find_status(binder, status_name) if status_name else None
     if status is None:
         status = Status.select().where(Status.binder == binder).order_by(Status.position).first()
+
+    tag = _resolve_tag(binder, tag_name) if tag_name else None
 
     assignee_user, aerr = _resolve_assignee(workspace, actor, assignee)
     if aerr:
@@ -823,6 +886,7 @@ def create_card(workspace, actor, role, *, binder_name: str, title: str,
         slug=unique_card_slug(binder, title),
         description_md=(description or "").strip(),
         status=status,
+        tag=tag,
         assignee=assignee_user,
         due_date=due,
         created_by=actor,
@@ -843,7 +907,8 @@ def create_card(workspace, actor, role, *, binder_name: str, title: str,
 
 
 def update_card(workspace, actor, role, *, card_id: int, title: str | None = None,
-                status_name: str | None = None, assignee: str | None = None,
+                status_name: str | None = None, tag_name: str | None = None,
+                assignee: str | None = None,
                 due_date: str | None = None, description: str | None = None,
                 fields: Any = None) -> dict:
     if err := _need(role, "member"):
@@ -877,6 +942,9 @@ def update_card(workspace, actor, role, *, card_id: int, title: str | None = Non
         if s is None:
             return {"error": f"No status named {status_name!r} in {binder.name!r}."}
         card.status = s
+    if tag_name is not None:
+        # "" clears the tag; a name resolves (creating the tag on demand).
+        card.tag = _resolve_tag(binder, tag_name)
     if assignee is not None:
         if assignee.strip() == "":
             card.assignee = None

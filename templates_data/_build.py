@@ -172,6 +172,52 @@ def build_status(name: str) -> dict:
     return {"name": name, "color": color, "category": category}
 
 
+# Tags carry a colour just like statuses; cycle a pleasant palette so a
+# binder's tags read as distinct chips without hand-picking each one.
+_TAG_PALETTE = ["blue", "green", "orange", "purple", "pink", "red"]
+
+
+def build_tags(names: list[str]) -> list[dict]:
+    return [
+        {"name": n, "color": _TAG_PALETTE[i % len(_TAG_PALETTE)]}
+        for i, n in enumerate(names)
+    ]
+
+
+# Cross-cutting grouping tags per binder, keyed by (workspace_slug, binder_slug).
+# A tag is what KIND a card is (segment/type/theme), distinct from its status
+# (where it is in its workflow). The default List view groups by these.
+BINDER_TAGS: dict[tuple[str, str], list[str]] = {
+    # SaaS
+    ("saas", "clients"):    ["Enterprise", "Mid-Market", "SMB", "Free"],
+    ("saas", "sales"):      ["Inbound", "Outbound", "Referral", "Expansion"],
+    ("saas", "support"):    ["Bug", "How-to", "Billing", "Feature Request"],
+    ("saas", "finance"):    ["Subscription", "One-off", "Refund"],
+    ("saas", "product"):    ["Feature", "Bug", "Improvement", "Research"],
+    ("saas", "operations"): ["Infra", "Security", "Process", "Hiring"],
+    # Agency
+    ("agency", "clients"):  ["Enterprise", "SMB", "Startup", "Nonprofit"],
+    ("agency", "projects"): ["Web", "Branding", "Campaign", "Retainer"],
+    ("agency", "finance"):  ["Invoice", "Expense", "Retainer"],
+    ("agency", "content"):  ["Blog", "Social", "Newsletter", "Video"],
+    # Clinic
+    ("clinic", "patients"):     ["Adult", "Pediatric", "Senior"],
+    ("clinic", "appointments"): ["Consultation", "Follow-up", "Procedure", "Telehealth"],
+    ("clinic", "billing"):      ["Insurance", "Self-pay", "Copay"],
+    ("clinic", "support"):      ["Scheduling", "Records", "Billing", "General"],
+    # School
+    ("school", "students"): ["Beginner", "Intermediate", "Advanced"],
+    ("school", "teachers"): ["Full-time", "Part-time", "Substitute"],
+    ("school", "classes"):  ["Math", "Science", "Language", "Arts"],
+    ("school", "billing"):  ["Tuition", "Materials", "Late Fee"],
+    # Consultancy
+    ("consultancy", "clients"):     ["Enterprise", "SMB", "Public Sector"],
+    ("consultancy", "engagements"): ["Strategy", "Implementation", "Advisory", "Audit"],
+    ("consultancy", "finance"):     ["Invoice", "Expense", "Retainer"],
+    ("consultancy", "knowledge"):   ["Playbook", "Template", "Case Study", "Research"],
+}
+
+
 def build_workspace(slug: str, name: str, description: str, binders_spec: list[dict]) -> dict:
     binder_slugs = {b["slug"] for b in binders_spec}
     binders: list[dict] = []
@@ -193,6 +239,9 @@ def build_workspace(slug: str, name: str, description: str, binders_spec: list[d
             "statuses": statuses,
             "fields": fields,
         }
+        tag_names = spec.get("tags") or BINDER_TAGS.get((slug, spec["slug"]))
+        if tag_names:
+            binder["tags"] = build_tags(tag_names)
         if spec.get("automations"):
             binder["automations"] = spec["automations"]
         binders.append(binder)

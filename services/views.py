@@ -6,17 +6,19 @@ A View has a `config_json` blob with the following shape (all optional):
     "filters": {
       "status_ids":   [int, ...],          # any-of
       "status_cat":   "open|in_progress|done|archived",
+      "tag_ids":      [int, ...],          # any-of
       "assignee_ids": [int, ..., "me"],    # "me" expands to current_user.id
       "due":          "overdue|today|week|none|any",
       "fields":       {"<field_id>": ["value", ...]}   # select / multi_select any-of
     },
     "sort":          {"by": "title|due_date|created_at|updated_at|position",
                       "dir": "asc|desc"},
-    "group_by":      "status|assignee|none|field:<field_id>",
+    "group_by":      "status|tag|assignee|none|field:<field_id>",
     "visible_fields": [<field_id>, ...]    # built-in cols always shown; this controls custom-field columns on Table
   }
 
-The board view is fundamentally `group_by: status`. The table view defaults to flat (group_by: none).
+The board view is fundamentally `group_by: status`. The default List view groups
+by `tag`. The table view defaults to flat (group_by: none).
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from typing import Any
 
 from peewee import fn
 
-from models import Card, CardLink, FieldDef, FieldValue, Status, View
+from models import Card, CardLink, FieldDef, FieldValue, Status, Tag, View
 
 
 # ---------------------------------------------------------------------------
@@ -56,6 +58,10 @@ def merge_query_overrides(cfg: dict, query: dict) -> dict:
         ids = [int(x) for x in query.getlist("status") if x.isdigit()]
         if ids:
             filters["status_ids"] = ids
+    if "tag" in query:
+        ids = [int(x) for x in query.getlist("tag") if x.isdigit()]
+        if ids:
+            filters["tag_ids"] = ids
     if "assignee" in query:
         raw = query.getlist("assignee")
         filters["assignee_ids"] = [
@@ -101,6 +107,7 @@ def filter_cards(
 
     status_ids = set(filters.get("status_ids") or [])
     status_cat = filters.get("status_cat")
+    tag_ids = set(filters.get("tag_ids") or [])
     assignee_ids = set(
         _resolve_assignee_ids(filters.get("assignee_ids") or [], current_user_id)
     )
@@ -151,6 +158,8 @@ def filter_cards(
             cat = status_categories.get(c.status_id)
             if cat != status_cat:
                 continue
+        if tag_ids and c.tag_id not in tag_ids:
+            continue
         if assignee_ids and c.assignee_id not in assignee_ids:
             continue
         if due:
@@ -253,6 +262,7 @@ def group_cards(
     users_by_id: dict[int, Any],
     fields_by_id: dict[int, FieldDef],
     values_by_card: dict[int, dict[int, FieldValue]],
+    tags: list[Tag] | None = None,
 ) -> tuple[list[dict], list[Card]]:
     """Group cards into (groups, ungrouped).
 
@@ -285,6 +295,29 @@ def group_cards(
                 "status": None, "cards": groups_by_id[None],
             })
         return out, []
+
+    if mode == "tag":
+        tag_list = tags or []
+        buckets_by_tag: dict[int | None, list[Card]] = {t.id: [] for t in tag_list}
+        buckets_by_tag[None] = []
+        for c in cards:
+            buckets_by_tag.setdefault(c.tag_id, []).append(c)
+        out_tag: list[dict] = []
+        for t in tag_list:
+            out_tag.append({
+                "key": t.id,
+                "label": t.name,
+                "color": t.color,
+                "tag": t,
+                "cards": buckets_by_tag.get(t.id, []),
+            })
+        # Untagged cards land in their own trailing group.
+        if buckets_by_tag.get(None):
+            out_tag.append({
+                "key": None, "label": "(no tag)", "color": None,
+                "tag": None, "cards": buckets_by_tag[None],
+            })
+        return out_tag, []
 
     if mode == "assignee":
         buckets: dict[int | None, list[Card]] = {}
@@ -409,6 +442,7 @@ def apply_view(
     fields_by_id: dict[int, FieldDef],
     values_by_card: dict[int, dict[int, FieldValue]],
     current_user_id: int | None,
+    tags: list[Tag] | None = None,
 ) -> tuple[list[Card], list[dict]]:
     """Return (sorted_flat_cards, grouped) after filter/sort/group."""
     filtered = filter_cards(
@@ -417,7 +451,8 @@ def apply_view(
     status_positions = {s.id: s.position for s in statuses}
     sorted_cards = sort_cards(filtered, cfg, status_positions)
     grouped, _ = group_cards(
-        sorted_cards, cfg, statuses, users_by_id, fields_by_id, values_by_card
+        sorted_cards, cfg, statuses, users_by_id, fields_by_id, values_by_card,
+        tags=tags,
     )
     return sorted_cards, grouped
 
@@ -427,7 +462,7 @@ def apply_view(
 # ---------------------------------------------------------------------------
 
 
-VALID_KINDS = ("board", "table", "list")
+VALID_KINDS = ("board", "table", "list", "markdown")
 VALID_SORT_BY = ("title", "due_date", "created_at", "updated_at", "position")
 
 

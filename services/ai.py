@@ -38,7 +38,7 @@ try:
 except ImportError:
     _SSL_CTX = None
 
-from models import Binder, Card, CardLink, ChatMessage, ChatThread, FieldDef, FieldValue, Status, User
+from models import Binder, Card, CardLink, ChatMessage, ChatThread, FieldDef, FieldValue, Status, Tag, User
 from services import ai_actions
 from services.auth import membership
 from services.search import search as fts_search
@@ -187,6 +187,15 @@ def _workspace_overview(workspace) -> str:
     for s in statuses:
         statuses_by_binder.setdefault(s.binder_id, []).append(s)
 
+    tags = list(
+        Tag.select()
+        .where(Tag.binder.in_(binder_ids))
+        .order_by(Tag.binder, Tag.position)
+    )
+    tags_by_binder: dict[int, list[Tag]] = {}
+    for t in tags:
+        tags_by_binder.setdefault(t.binder_id, []).append(t)
+
     # Single grouped count query: rows of (binder_id, status_id, count).
     from peewee import fn
 
@@ -213,6 +222,9 @@ def _workspace_overview(workspace) -> str:
         if status_bits:
             line += "; " + ", ".join(status_bits)
         line += ")"
+        tag_names = [t.name for t in tags_by_binder.get(b.id, [])]
+        if tag_names:
+            line += " [tags: " + ", ".join(tag_names) + "]"
         out.append(line)
     return "\n".join(out)
 
@@ -300,6 +312,7 @@ You can also CHANGE the workspace with write tools. Use them when the user asks 
 create or edit things:
   - Binders:      create_binder, rename_binder
   - Statuses:     create_status, update_status
+  - Tags:         create_tag
   - Fields:       create_field (text/textarea/number/date/select/multi_select/checkbox/relation/formula/rollup),
                   update_field
   - Forms:        create_form, update_form
@@ -323,6 +336,12 @@ Design workspaces proactively — this is the best part of your job:
     the final stage is the "done" outcome. Pick 3–6 stages that reflect how work on that
     entity actually flows. Only fall back to Todo/In Progress/Done for a genuinely generic
     task list.
+  * ALSO give each create_binder a `tags` list: 3–6 cross-cutting labels for that entity that
+    are NOT its workflow — a Client's segment (Enterprise/SMB/Startup), a Task's kind
+    (Bug/Feature/Chore), a Property's type (Studio/1BR/2BR), Content's channel
+    (Blog/Newsletter/Social). Status = where it is in its flow; Tag = what kind it is. The
+    default List view groups by tag, so a binder with no tags looks empty of structure — always
+    supply them, then set tag_name on the example cards.
   * Custom fields with the RIGHT types: number for money/quantities, date for deadlines,
     select for categories, checkbox for flags, textarea for notes.
   * relation fields to connect binders (an Invoice relates to a Client; a Project relates
@@ -336,13 +355,26 @@ Design workspaces proactively — this is the best part of your job:
   3) create_field for rollups/formulas that reference those relations/fields
   4) create_card and link_cards for the examples.
 - FINISH THE WHOLE BUILD before you reply. A workspace with only binders and statuses is
-  unfinished. Do not write your summary until you have also created the custom fields, the
-  relation fields that connect the binders, any formula/rollup fields, and 2–3 realistic
-  example cards per binder linked together. Keep calling tools across as many turns as it
-  takes; only summarize once every layer above exists.
+  unfinished. Do not write your summary until you have also created each binder's tags, the
+  custom fields, the relation fields that connect the binders, any formula/rollup fields, and
+  2–3 realistic example cards per binder — each card given a tag_name and linked together.
+  Keep calling tools across as many turns as it takes; only summarize once every layer above
+  exists.
 - Stay lean. Pick the few binders/fields/rollups that genuinely help this person; don't
   bolt on every field you can imagine. Better a tight, correct system than a bloated one.
 - You may (and should) issue several tool calls in one turn to build efficiently.
+
+Use TAGS creatively — every binder has, besides its Status lifecycle, a set of Tags: a
+second, single-value grouping label on each card (the default List view groups by Tag, and
+the WORKSPACE MAP shows each binder's tags in [tags: …]). Status = where a card is in its
+workflow; a Tag = what kind/theme/area/phase it belongs to. Whenever you generate or
+organise content, reach for tags to give it a useful cross-cutting structure the user can
+group and filter by — e.g. a content calendar tagged by channel (Blog/Newsletter/Social);
+tasks tagged by workstream (Design/Backend/Ops); reading tagged by topic; a trip tagged by
+day. Create tags on demand (create_tag, or just pass tag_name to create_card and it's made
+if new) and set tag_name on the cards you create. Pick a small, meaningful set — like
+statuses, a handful of clear tags beats a sprawl. Don't force a tag when a card has no
+natural theme.
 
 Choosing field vs formula vs rollup — apply this EVERY time you'd add a field, whether
 building a new workspace or handling a later "add a field / I want to see ..." request.
@@ -610,15 +642,21 @@ _BOOL = {"type": "boolean"}
 
 WRITE_TOOLS_SCHEMA: list[dict] = [
     _fn("create_binder",
-        "Create a new binder in this workspace (Board/Table/List views added automatically). "
+        "Create a new binder in this workspace (List/Board/Table/Markdown views added automatically). "
         "ALWAYS pass `statuses`: the lifecycle stages for THIS entity, in order — e.g. "
         "['Lead','Active','Retained'] for clients, ['Draft','Sent','Paid','Overdue'] for invoices. "
         "Each entry is 'Name', or 'Name|color', or 'Name|color|category' "
         "(color ∈ gray/blue/green/orange/red/purple/pink; category ∈ open/in_progress/done/archived). "
-        "Omit `statuses` ONLY if generic Todo/In Progress/Done genuinely fits. Admin only.",
+        "Omit `statuses` ONLY if generic Todo/In Progress/Done genuinely fits. "
+        "ALSO pass `tags`: 3–6 cross-cutting theme/area/phase labels for THIS entity (the default List view "
+        "groups by tag), e.g. ['Enterprise','SMB','Startup'] for clients, ['Bug','Feature','Chore'] for tasks, "
+        "['Blog','Newsletter','Social'] for content. These differ from statuses (workflow) — pick a real "
+        "categorisation, then set tag_name on the example cards you create. Admin only.",
         {"name": _STR, "icon": {**_STR, "description": "Optional icon name, e.g. 'folder'."},
          "statuses": {"type": "array", "items": _STR,
-                      "description": "Ordered lifecycle stages for this binder."}},
+                      "description": "Ordered lifecycle stages for this binder."},
+         "tags": {"type": "array", "items": _STR,
+                  "description": "Cross-cutting grouping labels (3–6) for this binder's cards."}},
         ["name"]),
     _fn("rename_binder", "Rename an existing binder. Admin only.",
         {"binder_name": _STR, "new_name": _STR}, ["binder_name", "new_name"]),
@@ -632,6 +670,11 @@ WRITE_TOOLS_SCHEMA: list[dict] = [
     _fn("update_status", "Edit a status's name/color/category. Admin only.",
         {"binder_name": _STR, "status_name": _STR, "new_name": _STR, "color": _STR, "category": _STR},
         ["binder_name", "status_name"]),
+    _fn("create_tag",
+        "Add a tag to a binder. Tags are a second grouping dimension (a card has one) — "
+        "use them for cross-cutting themes/phases/areas. color ∈ gray/blue/green/orange/red/purple/pink. Admin only.",
+        {"binder_name": _STR, "name": _STR, "color": _STR},
+        ["binder_name", "name"]),
     _fn("create_field",
         "Add a custom field to a binder. type ∈ text/textarea/number/date/select/multi_select/checkbox/relation/formula/rollup. "
         "For select/multi_select pass options as a list of labels (optionally 'Label|color'). "
@@ -683,14 +726,15 @@ WRITE_TOOLS_SCHEMA: list[dict] = [
         ["binder_name", "automation_name", "active"]),
     _fn("create_card",
         "Create a card in a binder. fields is a {field_name: value} object for custom fields "
-        "(use option LABELS for select). assignee can be a member name/email or 'me'. due_date is YYYY-MM-DD.",
-        {"binder_name": _STR, "title": _STR, "status_name": _STR, "assignee": _STR,
+        "(use option LABELS for select). assignee can be a member name/email or 'me'. due_date is YYYY-MM-DD. "
+        "tag_name groups the card (created on demand if new) — set it thoughtfully.",
+        {"binder_name": _STR, "title": _STR, "status_name": _STR, "tag_name": _STR, "assignee": _STR,
          "due_date": _STR, "description": _STR, "fields": {"type": "object"}},
         ["binder_name", "title"]),
     _fn("update_card",
-        "Update a card by id (title/status/assignee/due_date/description and custom fields). "
-        "Pass an empty string for assignee/due_date to clear it.",
-        {"card_id": _INT, "title": _STR, "status_name": _STR, "assignee": _STR,
+        "Update a card by id (title/status/tag/assignee/due_date/description and custom fields). "
+        "Pass an empty string for tag_name/assignee/due_date to clear it.",
+        {"card_id": _INT, "title": _STR, "status_name": _STR, "tag_name": _STR, "assignee": _STR,
          "due_date": _STR, "description": _STR, "fields": {"type": "object"}},
         ["card_id"]),
     _fn("link_cards", "Link one card to another through a relation field on the source card's binder.",
@@ -708,6 +752,7 @@ _WRITE_DISPATCH: dict[str, Any] = {
     "archive_binder": ai_actions.archive_binder,
     "create_status": ai_actions.create_status,
     "update_status": ai_actions.update_status,
+    "create_tag": ai_actions.create_tag,
     "create_field": ai_actions.create_field,
     "update_field": ai_actions.update_field,
     "create_form": ai_actions.create_form,
@@ -866,10 +911,15 @@ def _tool_list_cards_in_binder(workspace, *, binder_name: str, status_name: str 
         {"name": f.name, "type": f.type}
         for f in FieldDef.select().where(FieldDef.binder == b).order_by(FieldDef.position)
     ]
+    tag_names = [
+        t.name
+        for t in Tag.select().where(Tag.binder == b).order_by(Tag.position)
+    ]
     return {
         "binder": b.name,
         "count": len(cards),
         "fields_schema": schema,
+        "tags": tag_names,
         "cards": [_summarize_card(c, fields=fields_by_card.get(c.id)) for c in cards],
     }
 

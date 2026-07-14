@@ -138,6 +138,24 @@
           "aggregation": "sum",
           "result_type": "number"
         }
+      ],
+      "tags": [
+        {
+          "name": "Enterprise",
+          "color": "blue"
+        },
+        {
+          "name": "Mid-Market",
+          "color": "green"
+        },
+        {
+          "name": "SMB",
+          "color": "orange"
+        },
+        {
+          "name": "Free",
+          "color": "purple"
+        }
       ]
     },
     {
@@ -247,6 +265,24 @@
           "result_type": "number"
         }
       ],
+      "tags": [
+        {
+          "name": "Inbound",
+          "color": "blue"
+        },
+        {
+          "name": "Outbound",
+          "color": "green"
+        },
+        {
+          "name": "Referral",
+          "color": "orange"
+        },
+        {
+          "name": "Expansion",
+          "color": "purple"
+        }
+      ],
       "automations": [
         {
           "name": "Notify assignee when a deal is won",
@@ -348,6 +384,24 @@
           "result_type": "number"
         }
       ],
+      "tags": [
+        {
+          "name": "Bug",
+          "color": "blue"
+        },
+        {
+          "name": "How-to",
+          "color": "green"
+        },
+        {
+          "name": "Billing",
+          "color": "orange"
+        },
+        {
+          "name": "Feature Request",
+          "color": "purple"
+        }
+      ],
       "automations": [
         {
           "name": "Set new ticket due date to 3 days out",
@@ -424,6 +478,20 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
+        }
+      ],
+      "tags": [
+        {
+          "name": "Subscription",
+          "color": "blue"
+        },
+        {
+          "name": "One-off",
+          "color": "green"
+        },
+        {
+          "name": "Refund",
+          "color": "orange"
         }
       ],
       "automations": [
@@ -558,6 +626,24 @@
           "key": "notes",
           "type": "textarea"
         }
+      ],
+      "tags": [
+        {
+          "name": "Feature",
+          "color": "blue"
+        },
+        {
+          "name": "Bug",
+          "color": "green"
+        },
+        {
+          "name": "Improvement",
+          "color": "orange"
+        },
+        {
+          "name": "Research",
+          "color": "purple"
+        }
       ]
     },
     {
@@ -635,6 +721,24 @@
           "type": "formula",
           "expr": "DAYS({due_date}, TODAY())",
           "result_type": "number"
+        }
+      ],
+      "tags": [
+        {
+          "name": "Infra",
+          "color": "blue"
+        },
+        {
+          "name": "Security",
+          "color": "green"
+        },
+        {
+          "name": "Process",
+          "color": "orange"
+        },
+        {
+          "name": "Hiring",
+          "color": "purple"
         }
       ],
       "automations": [

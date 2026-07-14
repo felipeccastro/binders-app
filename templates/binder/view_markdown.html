@@ -1,0 +1,169 @@
+{% extends 'binder/_view_shell.html' %}
+
+{% block view_body %}
+<style>
+  .md-wrap { position: relative; }
+  .md-status {
+    position: absolute; top: 0; right: 0; z-index: 2;
+    font-size: .75rem; color: var(--muted);
+    background: var(--page-bg); padding: .1rem .45rem; border-radius: 6px;
+    pointer-events: none;
+  }
+
+  /* Single borderless source editor with inline "live" formatting. It stays
+     plain Markdown text (the # markers remain visible) — we only restyle each
+     line by its prefix, so the caret is never disturbed. No box: it uses the
+     full page width, with the page-body's margins as the only gutter. */
+  .md-edit {
+    min-height: 72vh;
+    padding: .1rem 0 2rem;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    outline: none;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .92rem;
+    line-height: 1.65;
+    caret-color: var(--text);
+  }
+  .md-edit > div { min-height: 1.2em; scroll-margin-top: 6rem; border-radius: 6px; }
+  .md-edit > div.md-jump { animation: mdJump 1.2s ease; }
+  @keyframes mdJump {
+    0%, 100% { background: transparent; }
+    20%      { background: var(--elevated); }
+  }
+
+  .mdl-h1 { font-size: 1.55rem; font-weight: 800; line-height: 1.3; margin-top: 1.1rem; }
+  .mdl-h1:first-child { margin-top: 0; }
+  .mdl-h2 { font-size: 1.2rem;  font-weight: 700; line-height: 1.35; margin-top: .7rem; color: var(--text); }
+  .mdl-h3 { font-size: 1rem;    font-weight: 600; color: var(--muted-hi); }
+  .mdl-field { color: var(--muted); }
+  .mdl-blank { }
+</style>
+
+<div class="md-wrap">
+  <span class="md-status" data-md-status></span>
+  <div class="md-edit"
+       contenteditable="plaintext-only"
+       spellcheck="false"
+       data-md-edit
+       data-action="{{ url_for('binder.save_markdown') }}"
+       data-view="{{ view.id }}"
+       data-csrf="{{ csrf_token() }}">{% for line in md_source.split('\n') %}<div class="mdl">{{ line }}{% if not line %}<br>{% endif %}</div>{% endfor %}</div>
+</div>
+{% endblock %}
+
+{# The Markdown view needs none of the shell's per-card dialogs. #}
+{% block dialogs %}{% endblock %}
+
+{% block view_scripts %}
+<script>
+(function () {
+  const editor = document.querySelector('[data-md-edit]');
+  const status = document.querySelector('[data-md-status]');
+  if (!editor) return;
+
+  const ACTION = editor.dataset.action;
+  const VIEW_ID = editor.dataset.view;
+  const CSRF = editor.dataset.csrf;
+  const TAG_COLORS = {{ tag_colors | tojson }};
+  const FIELD_KEYS = new Set({{ field_keys | tojson }});
+  const DOT = { gray:'#52525b', blue:'#60a5fa', green:'#34d399', orange:'#fb923c',
+                red:'#f87171', purple:'#c084fc', pink:'#f472b6' };
+
+  try { document.execCommand('defaultParagraphSeparator', false, 'div'); } catch (e) {}
+
+  // Classify one line block by its Markdown prefix — no text rewrite, so the
+  // caret stays put. Also tints tag headings with their tag colour.
+  function styleLine(el) {
+    const text = el.textContent;
+    el.classList.remove('mdl-h1', 'mdl-h2', 'mdl-h3', 'mdl-field', 'mdl-blank');
+    el.style.color = '';
+    const h = /^(#{1,6})\s+(.*\S)?/.exec(text);
+    if (h) {
+      const level = h[1].length;
+      if (level === 1) {
+        el.classList.add('mdl-h1');
+        const name = (h[2] || '').trim().toLowerCase();
+        const c = DOT[TAG_COLORS[name]];
+        if (c) el.style.color = c;
+      } else if (level === 2) {
+        el.classList.add('mdl-h2');
+      } else {
+        el.classList.add('mdl-h3');
+      }
+      return;
+    }
+    if (text.includes('=')) {
+      const key = text.slice(0, text.indexOf('=')).trim().toLowerCase();
+      if (FIELD_KEYS.has(key)) { el.classList.add('mdl-field'); return; }
+    }
+    if (text.trim() === '') el.classList.add('mdl-blank');
+  }
+
+  function restyle() {
+    // Only element children are line blocks; ignore stray text nodes.
+    for (const el of editor.children) styleLine(el);
+  }
+
+  // ── Autosave (full sync) ────────────────────────────────
+  let timer = null, saving = false, pending = false;
+
+  function scheduleSave() {
+    pending = true;
+    status.textContent = 'Editing…';
+    clearTimeout(timer);
+    timer = setTimeout(save, 1500);
+  }
+
+  async function save() {
+    if (saving) { scheduleSave(); return; }
+    saving = true; pending = false;
+    status.textContent = 'Saving…';
+    const body = new URLSearchParams();
+    body.set('doc', editor.innerText.replace(/\n$/, ''));
+    body.set('view', VIEW_ID);
+    body.set('_csrf_token', CSRF);
+    try {
+      const r = await fetch(ACTION, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'fetch',
+                   'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+      });
+      status.textContent = r.ok ? (r.headers.get('X-Sync-Summary') || 'Saved') : 'Save failed';
+    } catch (e) {
+      status.textContent = 'Save failed';
+    }
+    saving = false;
+    if (pending) scheduleSave();
+  }
+
+  // Toolbar tag chips scroll to their "# Tag" heading in the document.
+  document.querySelectorAll('[data-goto-tag]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const name = (btn.dataset.gotoTag || '').trim().toLowerCase();
+      for (const el of editor.children) {
+        const m = /^#\s+(.*\S)\s*$/.exec(el.textContent || '');
+        if (m && m[1].trim().toLowerCase() === name) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          el.classList.add('md-jump');
+          setTimeout(() => el.classList.remove('md-jump'), 1200);
+          break;
+        }
+      }
+    });
+  });
+
+  editor.addEventListener('input', () => { restyle(); scheduleSave(); });
+  // Save any unsent edits when leaving the page.
+  window.addEventListener('pagehide', () => { if (pending) navigator.sendBeacon &&
+    navigator.sendBeacon(ACTION, new URLSearchParams({ doc: editor.innerText.replace(/\n$/, ''),
+      view: VIEW_ID, _csrf_token: CSRF })); });
+
+  restyle();
+})();
+</script>
+{% endblock %}

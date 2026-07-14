@@ -1,35 +1,5 @@
-{# Create-view dialog #}
-{% if role in ('owner', 'admin') %}
-<dialog id="new-view">
-  <div class="dialog-head">
-    <span class="dialog-title">New view</span>
-    <button class="dialog-close" commandfor="new-view" command="close">✕</button>
-  </div>
-  <form method="post"
-        action="{{ url_for('binder.create_view', slug=workspace.slug, binder_slug=binder.slug) }}">
-    <div class="dialog-body">
-      <div class="field">
-        <label for="nv-name">Name</label>
-        <input type="text" id="nv-name" name="name" required placeholder="e.g. Sprint board">
-      </div>
-      <div class="field">
-        <label for="nv-kind">Kind</label>
-        <select id="nv-kind" name="kind">
-          <option value="board">Board</option>
-          <option value="table">Table</option>
-          <option value="list">List</option>
-        </select>
-      </div>
-    </div>
-    <div class="dialog-foot">
-      <button type="button" class="secondary" commandfor="new-view" command="close">Cancel</button>
-      <button type="submit">Create</button>
-    </div>
-  </form>
-</dialog>
-{% endif %}
-
-{# Configure-view dialog #}
+{# Configure-view dialog. One main view per binder — no create/delete here;
+   the toolbar switches its kind. #}
 <dialog id="view-config" class="task-dialog">
   <div class="dialog-head">
     <div class="dialog-head-left">
@@ -44,6 +14,7 @@
       {% set saved_filters = saved.get('filters', {}) %}
       {% set saved_sort = saved.get('sort', {}) %}
       {% set saved_status = saved_filters.get('status_ids') or [] %}
+      {% set saved_tags = saved_filters.get('tag_ids') or [] %}
       {% set saved_assignee = saved_filters.get('assignee_ids') or [] %}
 
       <div class="field">
@@ -56,6 +27,7 @@
         <select name="group_by">
           {% set gb = saved.get('group_by', 'none') %}
           <option value="none"    {% if gb == 'none' %}selected{% endif %}>None</option>
+          <option value="tag"     {% if gb == 'tag' %}selected{% endif %}>Tag</option>
           <option value="status"  {% if gb == 'status' %}selected{% endif %}>Status</option>
           <option value="assignee"{% if gb == 'assignee' %}selected{% endif %}>Assignee</option>
           {% for f in fields if f.type in ('select', 'multi_select', 'relation') %}
@@ -91,6 +63,21 @@
           {% endfor %}
         </div>
       </div>
+
+      {% if tags %}
+      <div class="task-meta-row">
+        <span class="task-meta-label">Tag filter</span>
+        <div class="pill-group">
+          {% for t in tags %}
+            <label class="pill">
+              <input type="checkbox" name="filter_tag" value="{{ t.id }}"
+                     {% if t.id in saved_tags %}checked{% endif %}>
+              <span class="dot dot-{{ t.color }}"></span> {{ t.name }}
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
 
       <div class="task-meta-row">
         <span class="task-meta-label">Assignee filter</span>
@@ -161,7 +148,7 @@
         </select>
       </div>
 
-      {% if view.kind == 'table' and fields %}
+      {% if view.kind in ('table', 'list') and fields %}
         <div class="task-meta-row">
           <span class="task-meta-label">Visible fields</span>
           {% set visible = saved.get('visible_fields') or fields | map(attribute='id') | list %}
@@ -178,30 +165,13 @@
       {% endif %}
     </div>
     <div class="task-dialog-foot">
-      {% if role in ('owner', 'admin') and views | length > 1 %}
-        {# `form="..."` attaches this button to the hidden delete form *outside*
-           the configure form. That keeps it from being the default submit when
-           the user presses Enter inside the configure form (which would
-           otherwise delete the view instead of saving it). #}
-        <button type="submit"
-                form="view-config-delete-{{ view.id }}"
-                data-confirm="Delete view “{{ view.name }}”? This can't be undone."
-                data-confirm-title="Delete this view?"
-                data-confirm-ok="Delete view"
-                class="btn-delete-task">Delete view</button>
-      {% else %}
-        <span></span>
-      {% endif %}
+      <span></span>
       <div class="task-dialog-foot-right">
         <button type="button" class="btn-cancel-task" commandfor="view-config" command="close">Cancel</button>
         <button type="submit" class="btn-save-task">Save</button>
       </div>
     </div>
   </form>
-  {% if role in ('owner', 'admin') and views | length > 1 %}
-    <form id="view-config-delete-{{ view.id }}" method="post" style="display:none"
-          action="{{ url_for('binder.delete_view', slug=workspace.slug, binder_slug=binder.slug, view_id=view.id) }}"></form>
-  {% endif %}
 </dialog>
 
 {# Relation-filter picker dialogs (multi-select). Their checkboxes drive the

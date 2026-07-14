@@ -1,5 +1,16 @@
 {% extends 'binder/_view_shell.html' %}
 
+{# Which custom fields to show inline. Mirrors the Table view's `visible_fields`
+   config (shared on the main view); when unset, show the first few so the row
+   stays readable. #}
+{% set _vis = view_cfg.get('visible_fields') if view_cfg is defined else none %}
+{% if _vis is none %}
+  {% set visible_fields = fields[:3] %}
+{% else %}
+  {% set visible_fields = fields | selectattr('id', 'in', _vis) | list %}
+{% endif %}
+{% set group_by = (view_cfg.get('group_by', 'tag') if view_cfg is defined else 'tag') %}
+
 {% block view_body %}
 {% if grouped %}
   {% for group in grouped %}
@@ -28,16 +39,57 @@
 {% endif %}
 {% endblock %}
 
+{# Compact inline value for a custom field — chips for selects, plain text
+   otherwise (empties are filtered out by the caller). #}
+{% macro list_value(f, fv, card) -%}
+  {%- if f.type == 'formula' -%}{{ formula_values_by_card.get(card.id, {}).get(f.id, '') }}
+  {%- elif f.type == 'rollup' -%}{{ rollup_values_by_card.get(card.id, {}).get(f.id, '') }}
+  {%- elif f.type in ('text', 'textarea') -%}{{ fv.value_text or '' }}
+  {%- elif f.type == 'number' -%}{{ fv.value_num if fv.value_num is not none else '' }}
+  {%- elif f.type == 'date' -%}{{ fv.value_date.strftime('%b %d, %Y') if fv.value_date else '' }}
+  {%- elif f.type == 'checkbox' -%}✓
+  {%- elif f.type == 'select' -%}
+    {%- set opt = (field_configs[f.id].get('options', []) | selectattr('value', 'equalto', fv.value_text) | list | first) -%}
+    {%- if opt -%}<span class="dot dot-{{ opt.color }}"></span>{{ opt.label }}{%- endif -%}
+  {%- elif f.type == 'multi_select' -%}
+    {%- set selected = (fv.value_json | fromjson) if fv.value_json else [] -%}
+    {%- for opt in field_configs[f.id].get('options', []) if opt.value in selected -%}
+      {{ opt.label }}{% if not loop.last %}, {% endif %}
+    {%- endfor -%}
+  {%- endif -%}
+{%- endmacro %}
+
 {% macro list_row(card) %}
   <li class="list-row" data-card-id="{{ card.id }}" data-card-open
       data-card-href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=binder.slug, card_slug=card.slug) }}">
     <div class="list-row-main">
-      {% if card.status_id %}
-        <span class="dot dot-{{ card.status.color }}" title="{{ card.status.name }}"></span>
-      {% endif %}
       <span class="list-row-title">{{ card.title }}</span>
     </div>
     <div class="list-row-meta">
+      {# Custom fields inline. #}
+      {% for f in visible_fields %}
+        {% set fv = values_by_card.get(card.id, {}).get(f.id) %}
+        {% set has = (f.type == 'formula' and formula_values_by_card.get(card.id, {}).get(f.id))
+                  or (f.type == 'rollup' and rollup_values_by_card.get(card.id, {}).get(f.id))
+                  or (f.type == 'checkbox' and fv and fv.value_bool)
+                  or (f.type not in ('formula', 'rollup', 'relation', 'checkbox') and fv is not none) %}
+        {% if has %}
+          <span class="list-field">
+            <span class="list-field-label">{{ f.name }}</span>
+            <span class="list-field-val">{{ list_value(f, fv, card) }}</span>
+          </span>
+        {% endif %}
+      {% endfor %}
+
+      {# Status as full text (unless the list is already grouped by status). #}
+      {% if group_by != 'status' and card.status_id %}
+        <span class="status-chip"><span class="dot dot-{{ card.status.color }}"></span> {{ card.status.name }}</span>
+      {% endif %}
+      {# Tag as a chip (unless already grouped by tag). #}
+      {% if group_by != 'tag' and card.tag_id %}
+        <span class="status-chip"><span class="dot dot-{{ card.tag.color }}"></span> {{ card.tag.name }}</span>
+      {% endif %}
+
       {% if card.due_date %}
         <span class="due-chip">{{ card.due_date.strftime('%b %d') }}</span>
       {% endif %}

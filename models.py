@@ -145,6 +145,22 @@ class Status(BaseModel):
         indexes = ((("binder", "position"), False),)
 
 
+class Tag(BaseModel):
+    """A binder's grouping label — the second grouping dimension alongside
+    Status. Modelled exactly like Status (per-binder, ordered, colored) but
+    without a category. A card carries at most one tag."""
+
+    id = AutoField()
+    binder = ForeignKeyField(Binder, backref="tags", on_delete="CASCADE")
+    name = CharField()
+    color = CharField(default="gray")  # gray | blue | green | orange | red | purple | pink
+    position = IntegerField(default=0)
+
+    class Meta:
+        database = db
+        indexes = ((("binder", "position"), False),)
+
+
 # ---------------------------------------------------------------------------
 # Card
 # ---------------------------------------------------------------------------
@@ -157,6 +173,7 @@ class Card(BaseModel):
     slug = CharField(default="")  # URL key, unique per binder (see unique_card_slug)
     description_md = TextField(default="")
     status = ForeignKeyField(Status, backref="cards", null=True, on_delete="SET NULL")
+    tag = ForeignKeyField(Tag, backref="cards", null=True, on_delete="SET NULL")
     assignee = ForeignKeyField(User, backref="assigned_cards", null=True)
     due_date = DateField(null=True)
     position = IntegerField(default=0)
@@ -169,6 +186,7 @@ class Card(BaseModel):
         database = db
         indexes = (
             (("binder", "status", "position"), False),
+            (("binder", "tag"), False),
             (("assignee",), False),
             (("due_date",), False),
         )
@@ -530,10 +548,11 @@ def seed_default_statuses(binder: Binder) -> list[Status]:
 # Default views
 # ---------------------------------------------------------------------------
 
+# A binder now has a single "main" view that remembers the chosen kind
+# (list/board/table/markdown) and its filters/sort/grouping. The default is a
+# List grouped by Tag — the new primary grouping dimension.
 DEFAULT_VIEWS: list[tuple[str, str, dict]] = [
-    ("Board", "board", {"group_by": "status"}),
-    ("Table", "table", {"sort": {"by": "position", "dir": "asc"}}),
-    ("List", "list", {"group_by": "status"}),
+    ("Main", "list", {"group_by": "tag"}),
 ]
 
 
@@ -682,6 +701,7 @@ ALL_MODELS = [
     WorkspaceMember,
     Binder,
     Status,
+    Tag,
     Card,
     FieldDef,
     FieldValue,
@@ -793,12 +813,29 @@ def _backfill_search_index_if_empty() -> None:
 
 
 def _backfill_default_views() -> None:
-    """Ensure every binder has at least one View row.
+    """Ensure every binder has exactly one "main" View row.
 
-    Phase 3 ships View; binders created before this commit have none. Seed
-    the defaults for them so the picker has something to show.
+    The product now uses a single main view per binder (kind is switched in
+    place) instead of a set of saved views. This backfill:
+      - seeds the default view for binders that have none, and
+      - collapses binders that still carry the old multi-view set down to one,
+        keeping the first List view if present (else the first view) and
+        deleting the rest. Idempotent: a binder already at one view is skipped.
     """
     for binder in Binder.select():
-        if View.select().where(View.binder == binder).exists():
+        views = list(
+            View.select()
+            .where(View.binder == binder)
+            .order_by(View.position, View.id)
+        )
+        if not views:
+            seed_default_views(binder)
             continue
-        seed_default_views(binder)
+        if len(views) == 1:
+            continue
+        keep = next((v for v in views if v.kind == "list"), views[0])
+        keep.position = 0
+        keep.save()
+        View.delete().where(
+            (View.binder == binder) & (View.id != keep.id)
+        ).execute()

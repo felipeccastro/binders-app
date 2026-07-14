@@ -49,46 +49,96 @@
       </a>
     {% endif %}
   </div>
-  <button class="btn-save-task btn-new-card" commandfor="new-card" command="show-modal"
-          aria-label="New card" title="New card (c)">
-    <svg class="btn-new-card-icon" viewBox="0 0 24 24" fill="none"
+  <button class="fab-new-card" commandfor="new-card" command="show-modal"
+          aria-label="New card" data-tip="New card (c)" data-tip-pos="below">
+    <svg class="fab-new-card-icon" viewBox="0 0 24 24" fill="none"
          stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
       <line x1="12" y1="5" x2="12" y2="19"/>
       <line x1="5" y1="12" x2="19" y2="12"/>
     </svg>
-    <span class="btn-new-card-label">New card</span>
-    <span class="nav-kbd btn-new-card-kbd">c</span>
   </button>
 </header>
 
+{% set view_kinds = [('list','List'), ('board','Board'),
+                     ('table','Table'), ('markdown','Markdown')] %}
+{% macro kind_icon(k) -%}
+<svg class="vk-icon" viewBox="0 0 24 24" width="18" height="18" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+{%- if k == 'list' -%}
+  <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+  <line x1="3.5" y1="6" x2="3.51" y2="6"/><line x1="3.5" y1="12" x2="3.51" y2="12"/><line x1="3.5" y1="18" x2="3.51" y2="18"/>
+{%- elif k == 'board' -%}
+  <rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/>
+{%- elif k == 'table' -%}
+  <rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="10" y1="4" x2="10" y2="20"/>
+{%- else -%}
+  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+  <line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>
+{%- endif -%}
+</svg>
+{%- endmacro %}
 <div class="view-toolbar">
-  <nav class="view-tabs">
-    {% for v in views %}
-      <a class="view-tab {% if v.id == view.id %}active{% endif %}"
-         href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=binder.slug, view=v.id) }}">
-        <span class="view-tab-icon">
-          {% if v.kind == 'board' %}▦
-          {% elif v.kind == 'table' %}▤
-          {% else %}☰{% endif %}
-        </span>
-        {{ v.name }}
-      </a>
-    {% endfor %}
-    {% if role in ('owner', 'admin') %}
-      <button class="view-tab view-add" commandfor="new-view" command="show-modal" type="button"
-              title="Add view">+</button>
+  <div class="view-toolbar-left">
+    {# The binder's tags, shown in place of the old saved-view list. On normal
+       views a chip filters the view to that tag. On the Markdown view it can't
+       filter (the document must show every card, or saving would archive the
+       hidden ones), so the chip instead scrolls to that tag's heading. #}
+    {% if tags %}
+      {% if view.kind == 'markdown' %}
+        <div class="tag-strip">
+          {% for t in tags %}
+            <button type="button" class="tag-chip dot-{{ t.color }}"
+                    data-goto-tag="{{ t.name }}">{{ t.name }}</button>
+          {% endfor %}
+        </div>
+      {% else %}
+        {% set active_tags = (view_cfg.get('filters', {}).get('tag_ids', []) if view_cfg is defined else []) %}
+        <div class="tag-strip">
+          {% for t in tags %}
+            <a class="tag-chip dot-{{ t.color }} {% if t.id in active_tags %}active{% endif %}"
+               href="{{ url_for('binder.show', view=view.id, tag=t.id) }}">{{ t.name }}</a>
+          {% endfor %}
+          {% if active_tags %}
+            <a class="tag-chip tag-clear" href="{{ url_for('binder.show', view=view.id) }}">✕ clear</a>
+          {% endif %}
+        </div>
+      {% endif %}
     {% endif %}
-  </nav>
+  </div>
 
   <div class="view-toolbar-right">
-    <button class="view-config-btn" commandfor="view-config" command="show-modal" type="button"
-            aria-label="Configure view">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
-           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/>
-      </svg>
-      <span class="view-config-label">Configure</span>
-    </button>
+    {# One main view per binder; this dropdown switches its KIND (persisted).
+       Closed, it shows just the current kind's icon. #}
+    <div class="view-kind-menu" data-kind-menu>
+      <button type="button" class="view-ctl-btn view-kind-btn"
+              data-kind-toggle aria-haspopup="true" aria-expanded="false"
+              data-tip="Switch view" data-tip-pos="below" aria-label="Switch view">
+        {{ kind_icon(view.kind) }}
+        <svg class="view-kind-caret" viewBox="0 0 24 24" width="12" height="12" fill="none"
+             stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="view-kind-list" data-kind-list hidden>
+        {% for k, label in view_kinds %}
+          <form method="post" action="{{ url_for('binder.set_view_kind', view_id=view.id) }}">
+            <input type="hidden" name="kind" value="{{ k }}">
+            <button type="submit" class="view-kind-item {% if view.kind == k %}active{% endif %}">
+              {{ kind_icon(k) }}{{ label }}
+            </button>
+          </form>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if view.kind != 'markdown' %}
+      <button class="view-ctl-btn view-config-btn" commandfor="view-config" command="show-modal" type="button"
+              aria-label="Configure view" title="Configure view">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/>
+        </svg>
+      </button>
+    {% endif %}
   </div>
 </div>
 </div>
@@ -121,7 +171,7 @@
 {# Cards open on their own page (binder.card_page) now — no per-card modals
    inlined here, which is what keeps a large board light. #}
 
-{# Config + new-view dialogs #}
+{# Configure-view dialog (filters/sort/grouping) #}
 {% include 'binder/_view_dialogs.html' %}
 
 {% if role in ('owner', 'admin') %}
@@ -143,6 +193,31 @@
       }
     });
   });
+
+  // View-kind dropdown. Delegated + wired once on `document` so it survives
+  // Turbo navigations (the menu markup is replaced on each visit, but this
+  // handler queries the live element at click time) without stacking.
+  if (!window.__kindMenuWired) {
+    window.__kindMenuWired = true;
+    const closeAll = () => document.querySelectorAll('[data-kind-list]').forEach(l => {
+      l.hidden = true;
+      const t = l.parentElement.querySelector('[data-kind-toggle]');
+      if (t) t.setAttribute('aria-expanded', 'false');
+    });
+    document.addEventListener('click', e => {
+      const toggle = e.target.closest('[data-kind-toggle]');
+      if (toggle) {
+        const list = toggle.parentElement.querySelector('[data-kind-list]');
+        const willOpen = list.hidden;
+        closeAll();
+        list.hidden = !willOpen;
+        toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        return;
+      }
+      if (!e.target.closest('[data-kind-list]')) closeAll();
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+  }
 </script>
 {% block view_scripts %}{% endblock %}
 {% endblock %}
