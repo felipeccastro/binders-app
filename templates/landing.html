@@ -17,6 +17,7 @@
   }
   .lp * { box-sizing: border-box; }
   .lp a { color: inherit; text-decoration: none; }
+  .lp code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .86em; background: var(--elevated); border: 1px solid var(--border-soft); padding: .03rem .32rem; border-radius: 5px; }
   .lp-wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.5rem; }
 
   /* ── Nav ── */
@@ -144,6 +145,27 @@
     background: radial-gradient(60% 120% at 50% 0%, rgba(129,140,248,.18), transparent 65%);
   }
 
+  /* capture flow mock */
+  .lp-capture-in {
+    display: flex; align-items: flex-start; gap: .55rem; margin: .9rem;
+    padding: .7rem .8rem; border-radius: 10px; font-size: .85rem;
+    background: var(--elevated); border: 1px solid var(--border-soft); color: var(--text);
+  }
+  .lp-capture-in .lp-spark { flex: 0 0 auto; color: var(--indigo); margin-top: .1rem; }
+  .lp-capture-arrow { text-align: center; color: var(--muted); font-size: .74rem; letter-spacing: .04em; padding: .1rem 0 .4rem; }
+  .lp-filed { margin: 0 .9rem .9rem; }
+  .lp-filed .lp-card { margin: 0; }
+  .lp-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
+  .lp-chip-t { font-size: .66rem; padding: .12rem .45rem; border-radius: 6px; background: var(--surface); border: 1px solid var(--border-soft); color: var(--muted-hi); display: inline-flex; align-items: center; gap: .3rem; }
+
+  /* markdown-as-a-system mock */
+  .lp-md { padding: 1rem 1.15rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82rem; line-height: 1.75; }
+  .lp-md .h1 { color: var(--indigo); font-weight: 800; }
+  .lp-md .h2 { color: var(--text); font-weight: 700; }
+  .lp-md .h3 { color: var(--muted-hi); }
+  .lp-md .f  { color: var(--muted); }
+  .lp-md .sp { height: .5rem; }
+
   /* footer */
   .lp-footer { border-top: 1px solid var(--border-soft); padding: 2.5rem 0; color: var(--muted); font-size: .9rem; }
   .lp-footer-inner { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
@@ -194,7 +216,7 @@
           <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Build your workspace</a>
           <a class="lp-btn lp-btn-ghost lp-btn-lg" href="{{ login_url }}">Log in</a>
         </div>
-        <p class="lp-cta-note">Start from a prompt, a template, or a spreadsheet — no setup, no workflow engineering.</p>
+        <p class="lp-cta-note">Start from a prompt, a template, or a spreadsheet — or just jot a note and let AI file it. No setup, no workflow engineering.</p>
       </div>
 
       <!-- Product mock -->
@@ -241,6 +263,70 @@
         <li><span class="x">✕</span> Onboarding docs scattered around</li>
         <li><span class="k">✓</span> <strong style="color:var(--text)">One connected workspace in Binders</strong></li>
       </ul>
+    </div>
+  </section>
+
+  <!-- Quick capture: nothing → organized automatically -->
+  <section class="lp-section">
+    <div class="lp-wrap lp-split">
+      <div>
+        <p class="lp-kicker">From nothing to organized</p>
+        <h2 class="lp-h2">Dump a thought. It files itself.</h2>
+        <p class="lp-sub">Type anything into the capture box — a name, a task, a whole paragraph. The AI reads it, picks the right binder, writes a clean title, tags it, and fills the fields it can infer. You start with a blank workspace and end up with an organized system, without deciding where anything goes.</p>
+        <ul class="lp-list">
+          <li><span class="k">✓</span> Routed to the right binder automatically</li>
+          <li><span class="k">✓</span> Titled, tagged, and filled from context</li>
+          <li><span class="k">✓</span> Nothing fits? It starts a Notes binder for you</li>
+        </ul>
+      </div>
+      <div class="lp-mock" aria-hidden="true">
+        <div class="lp-mock-bar"><i></i><i></i><i></i><span>Dashboard · quick capture</span></div>
+        <div class="lp-capture-in">
+          <svg class="lp-spark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+          <span>Chris Carter — new tenant, unit 4B, lease starts Aug 1</span>
+        </div>
+        <div class="lp-capture-arrow">↓ filed automatically</div>
+        <div class="lp-filed">
+          <div class="lp-card">
+            <b>Chris Carter</b>
+            <div class="lp-chips">
+              <span class="lp-chip-t"><span class="lp-sdot s-blue"></span> Tenants</span>
+              <span class="lp-chip-t">Unit 4B</span>
+              <span class="lp-chip-t">Lease · Aug 1</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Markdown view -->
+  <section class="lp-section alt">
+    <div class="lp-wrap lp-split">
+      <div class="lp-mock" aria-hidden="true">
+        <div class="lp-mock-bar"><i></i><i></i><i></i><span>Clients · Markdown view</span></div>
+        <div class="lp-md">
+          <div class="h1"># Enterprise</div>
+          <div class="h2">## Acme Studio</div>
+          <div class="h3">### Renewal call before month-end</div>
+          <div class="f">owner = Dana</div>
+          <div class="f">mrr = 12000</div>
+          <div class="sp"></div>
+          <div class="h1"># SMB</div>
+          <div class="h2">## Northwind Co</div>
+          <div class="f">status = Onboarding</div>
+        </div>
+      </div>
+      <div>
+        <p class="lp-kicker">Your system, as Markdown</p>
+        <h2 class="lp-h2">Write Markdown. Get a structured system.</h2>
+        <p class="lp-sub">Open any binder as a single Markdown document. Headings are your groups, <code>##</code> lines are cards, and <code>name = value</code> lines are fields. Edit the text and the cards update; rename a heading and everything re-tags. Draft in plain Markdown — or paste it in — and watch it become a real, filterable board.</p>
+        <ul class="lp-list">
+          <li><span class="k">✓</span> <code># heading</code> → a tag &nbsp; <code>##</code> → a card</li>
+          <li><span class="k">✓</span> Reorganize your tags just by editing headers</li>
+          <li><span class="k">✓</span> Round-trips both ways — read it, edit it, save it</li>
+        </ul>
+      </div>
     </div>
   </section>
 
@@ -302,6 +388,16 @@
           <h3>Forms, comments & files</h3>
           <p>Public intake forms create cards automatically; collaborate with @mentions, attachments, activity history, and notifications.</p>
         </div>
+        <div class="lp-feature">
+          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg></div>
+          <h3>Markdown view</h3>
+          <p>Edit a whole binder as one Markdown document — headings become tags, <code>##</code> lines become cards. Draft in Markdown, get structured data.</p>
+        </div>
+        <div class="lp-feature">
+          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div>
+          <h3>Quick capture</h3>
+          <p>Jot a note and the AI files it in the right binder — with a title, a tag, and fields filled from context. From blank to organized, automatically.</p>
+        </div>
       </div>
       <div class="lp-center" style="margin-top:2rem">
         <span class="lp-node">Recurring cards</span>
@@ -326,7 +422,7 @@
   <section class="lp-final">
     <div class="lp-wrap">
       <h2 class="lp-h2">Build your workspace in a minute.</h2>
-      <p class="lp-sub lp-center" style="margin-bottom:1.8rem">Describe what you do, start from a template, or import a spreadsheet — and watch it come together.</p>
+      <p class="lp-sub lp-center" style="margin-bottom:1.8rem">Describe what you do, jot a note, or import a spreadsheet — and watch it come together.</p>
       <div class="lp-cta-row" style="justify-content:center">
         <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Build your workspace</a>
         <a class="lp-btn lp-btn-ghost lp-btn-lg" href="{{ login_url }}">Log in</a>
