@@ -3804,8 +3804,24 @@ dialog::backdrop {
 .view-ctl-btn svg { display: block; }
 .vk-icon { display: block; }
 
-/* View-kind dropdown (JS-toggled). Closed, it shows only the current kind's
-   icon + a caret. */
+/* View-kind switch as a segmented icon group (all four kinds side by side). */
+.view-kind-group {
+  display: inline-flex; align-items: stretch; flex: 0 0 auto;
+  border: 1px solid var(--border-soft); border-radius: 6px;
+  background: var(--elevated); overflow: hidden;
+}
+.view-kind-seg {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 2.1rem; width: 2.4rem; padding: 0;
+  border: none; border-left: 1px solid var(--border-soft);
+  background: transparent; color: var(--muted); cursor: pointer;
+}
+.view-kind-seg:first-child { border-left: none; }
+.view-kind-seg:hover { color: var(--text); background: var(--surface); }
+.view-kind-seg.active { color: #fff; background: var(--indigo); }
+.view-kind-seg .vk-icon { display: block; }
+
+/* View-kind dropdown (JS-toggled) — kept for the commented-out fallback. */
 .view-kind-menu { position: relative; flex: 0 0 auto; }
 .view-kind-caret { color: var(--muted); }
 .view-kind-list {

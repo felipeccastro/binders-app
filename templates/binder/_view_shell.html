@@ -107,8 +107,24 @@
   </div>
 
   <div class="view-toolbar-right">
-    {# One main view per binder; this dropdown switches its KIND (persisted).
-       Closed, it shows just the current kind's icon. #}
+    {# One main view per binder; the KIND switch is persisted. A segmented
+       group shows all four kinds as icons; the active one is highlighted. #}
+    <div class="view-kind-group" role="group" aria-label="View type">
+      {% for k, label in view_kinds %}
+        <form method="post" action="{{ url_for('binder.set_view_kind', view_id=view.id) }}"
+              style="display:contents">
+          <input type="hidden" name="kind" value="{{ k }}">
+          <button type="submit" class="view-kind-seg {% if view.kind == k %}active{% endif %}"
+                  data-tip="{{ label }}" data-tip-pos="below" aria-label="{{ label }} view"
+                  {% if view.kind == k %}aria-current="true"{% endif %}>
+            {{ kind_icon(k) }}
+          </button>
+        </form>
+      {% endfor %}
+    </div>
+
+    {#- Previous implementation: a single icon button + dropdown menu. Kept in
+        case we want it back.
     <div class="view-kind-menu" data-kind-menu>
       <button type="button" class="view-ctl-btn view-kind-btn"
               data-kind-toggle aria-haspopup="true" aria-expanded="false"
@@ -129,6 +145,7 @@
         {% endfor %}
       </div>
     </div>
+    -#}
 
     {% if view.kind != 'markdown' %}
       <button class="view-ctl-btn view-config-btn" commandfor="view-config" command="show-modal" type="button"
@@ -194,9 +211,8 @@
     });
   });
 
-  // View-kind dropdown. Delegated + wired once on `document` so it survives
-  // Turbo navigations (the menu markup is replaced on each visit, but this
-  // handler queries the live element at click time) without stacking.
+  /* Previous view-kind dropdown behaviour — kept in case we revert from the
+     segmented button group to the single-icon dropdown.
   if (!window.__kindMenuWired) {
     window.__kindMenuWired = true;
     const closeAll = () => document.querySelectorAll('[data-kind-list]').forEach(l => {
@@ -218,6 +234,7 @@
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
   }
+  */
 </script>
 {% block view_scripts %}{% endblock %}
 {% endblock %}
