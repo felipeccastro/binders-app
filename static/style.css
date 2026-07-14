@@ -1475,6 +1475,29 @@ dialog::backdrop {
   text-overflow: ellipsis;
 }
 
+/* A binder row = the link + a hover-revealed 3-dots menu button. */
+.nav-binder-row { position: relative; display: flex; align-items: center; }
+.nav-binder-row .nav-binder { flex: 1; min-width: 0; }
+.nav-binder-menu {
+  position: absolute; right: 0.15rem; top: 50%; transform: translateY(-50%);
+  display: flex; align-items: center; justify-content: center;
+  width: 1.5rem; height: 1.5rem; padding: 0;
+  border: none; border-radius: 5px; background: transparent;
+  color: var(--muted); cursor: pointer; font-size: 1rem; line-height: 1;
+  opacity: 0; transition: opacity 0.1s, background 0.1s;
+}
+.nav-binder-row:hover .nav-binder-menu { opacity: 1; }
+.nav-binder-menu:hover { background: var(--border); color: var(--text); }
+@media (hover: none) { .nav-binder-menu { opacity: 1; } }
+
+/* "New binder" — a button styled like a nav binder link. */
+.nav-new-binder {
+  width: 100%; border: none; background: transparent; cursor: pointer;
+  font: inherit; font-size: 0.8125rem; color: var(--muted); text-align: left;
+}
+.nav-new-binder .binder-icon { font-size: 1rem; }
+.nav-new-binder:hover { color: var(--text); }
+
 /* ── Empty state ─────────────────────────────────────────── */
 
 .empty-state {

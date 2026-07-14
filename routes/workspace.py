@@ -81,6 +81,13 @@ def dashboard() -> Any:
 
 @bp.route("/", methods=["GET"])
 def show() -> Any:
+    # The standalone Binders page is gone — binders live in the sidebar now
+    # (with per-binder rename/archive + "New binder"). Keep this URL working by
+    # sending it to the dashboard.
+    return redirect(url_for("workspace.dashboard"))
+
+
+def _unused_binder_list() -> Any:
     from flask import g
 
     user = current_user()
@@ -137,7 +144,7 @@ def capture() -> Any:
         flash(f"Filed “{res['title']}” in {res['binder']}.", "success")
     else:
         flash(res.get("error", "Capture failed."), "error")
-    return redirect(url_for("workspace.show"))
+    return redirect(url_for("workspace.dashboard"))
 
 
 @bp.route("/binders/new", methods=["POST"])
@@ -148,7 +155,7 @@ def create_binder() -> Any:
     name = request.form.get("name", "").strip()
     if not name:
         flash("Binder name is required.", "error")
-        return redirect(url_for("workspace.show"))
+        return redirect(url_for("workspace.dashboard"))
 
     user = current_user()
     last = (
@@ -187,7 +194,7 @@ def rename_binder(binder_id: int) -> Any:
     if name:
         binder.name = name
         binder.save()
-    return redirect(url_for("workspace.show"))
+    return redirect(url_for("workspace.dashboard"))
 
 
 @bp.route("/binders/<int:binder_id>/archive", methods=["POST"])
@@ -204,7 +211,7 @@ def archive_binder(binder_id: int) -> Any:
         abort(404)
     binder.archived_at = datetime.datetime.now()
     binder.save()
-    return redirect(url_for("workspace.show"))
+    return redirect(url_for("workspace.dashboard"))
 
 
 @bp.route("/binders/reorder", methods=["POST"])

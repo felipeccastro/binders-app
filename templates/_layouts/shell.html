@@ -97,16 +97,6 @@
           </svg>
           Dashboard
         </a>
-        <a href="{{ url_for('workspace.show', slug=workspace.slug) }}"
-           class="nav-link {% if nav_active == 'binders' %}active{% endif %}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 7v13h18V7"/>
-            <path d="M8 7V4h8v3"/>
-            <line x1="3" y1="11" x2="21" y2="11"/>
-          </svg>
-          Binders
-        </a>
         <a href="{{ url_for('members.show', slug=workspace.slug) }}"
            class="nav-link {% if nav_active == 'members' %}active{% endif %}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
@@ -150,16 +140,30 @@
         </a>
       </div>
 
-      {% if binders %}
+      {% if binders or role in ('owner', 'admin') %}
       <div class="nav-section">
         <div class="nav-label">Binders</div>
         {% for b in binders %}
-          <a href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=b.slug) }}"
-             class="nav-link nav-binder {% if nav_active == 'binder' and binder is defined and binder and binder.id == b.id %}active{% endif %}">
-            <span class="binder-icon">📒</span>
-            <span class="binder-name">{{ b.name }}</span>
-          </a>
+          <div class="nav-binder-row">
+            <a href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=b.slug) }}"
+               class="nav-link nav-binder {% if nav_active == 'binder' and binder is defined and binder and binder.id == b.id %}active{% endif %}">
+              <span class="binder-icon">📒</span>
+              <span class="binder-name">{{ b.name }}</span>
+            </a>
+            {% if role in ('owner', 'admin') %}
+              <button type="button" class="nav-binder-menu"
+                      commandfor="binder-actions-{{ b.id }}" command="show-modal"
+                      aria-label="Binder actions">⋮</button>
+            {% endif %}
+          </div>
         {% endfor %}
+        {% if role in ('owner', 'admin') %}
+          <button type="button" class="nav-link nav-binder nav-new-binder"
+                  commandfor="new-binder" command="show-modal">
+            <span class="binder-icon">＋</span>
+            <span class="binder-name">New binder</span>
+          </button>
+        {% endif %}
       </div>
       {% endif %}
     </nav>
@@ -190,6 +194,51 @@
     {% block main %}{% endblock %}
   </main>
 </div>
+
+{% if workspace and role in ('owner', 'admin') %}
+{# Binder management, reachable from the sidebar on every page. #}
+<dialog id="new-binder">
+  <div class="dialog-head">
+    <span class="dialog-title">New binder</span>
+    <button class="dialog-close" commandfor="new-binder" command="close">✕</button>
+  </div>
+  <form method="post" action="{{ url_for('workspace.create_binder', slug=workspace.slug) }}">
+    <div class="dialog-body">
+      <div class="field">
+        <label for="nb-name">Name</label>
+        <input type="text" id="nb-name" name="name"
+               placeholder="e.g. Clients, Invoices, Tickets" required autofocus>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="secondary" commandfor="new-binder" command="close">Cancel</button>
+      <button type="submit">Create binder</button>
+    </div>
+  </form>
+</dialog>
+
+{% for b in binders %}
+<dialog id="binder-actions-{{ b.id }}">
+  <div class="dialog-head">
+    <span class="dialog-title">{{ b.name }}</span>
+    <button class="dialog-close" commandfor="binder-actions-{{ b.id }}" command="close">✕</button>
+  </div>
+  <div class="dialog-body">
+    <form method="post"
+          action="{{ url_for('workspace.rename_binder', slug=workspace.slug, binder_id=b.id) }}"
+          style="display:flex; gap:.5rem; margin-bottom:.75rem">
+      <input type="text" name="name" value="{{ b.name }}" required style="flex:1">
+      <button type="submit">Rename</button>
+    </form>
+    <form method="post"
+          action="{{ url_for('workspace.archive_binder', slug=workspace.slug, binder_id=b.id) }}"
+          onsubmit="return confirm('Archive this binder? Cards will be hidden until restored.')">
+      <button type="submit" class="btn-delete-task">Archive binder</button>
+    </form>
+  </div>
+</dialog>
+{% endfor %}
+{% endif %}
 
 {% if workspace %}
 <dialog id="cmd-palette" class="cmd-palette">

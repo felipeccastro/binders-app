@@ -1333,6 +1333,41 @@ def classify_capture(workspace, text: str) -> dict:
     return _json_object(_capture_completion(convo))
 
 
+def _ensure_notes_binder(workspace, actor):
+    """Find (or create) a catch-all "Notes" binder for captures that don't fit
+    any existing binder. Created directly (not via the admin-gated write tool)
+    so capture works for members too."""
+    for b in (
+        Binder.select()
+        .where((Binder.workspace == workspace) & (Binder.archived_at.is_null(True)))
+    ):
+        if (b.name or "").strip().lower() == "notes":
+            return b
+    from models import (
+        seed_default_statuses,
+        seed_default_views,
+        unique_binder_slug,
+    )
+
+    last = (
+        Binder.select()
+        .where(Binder.workspace == workspace)
+        .order_by(Binder.position.desc())
+        .first()
+    )
+    binder = Binder.create(
+        workspace=workspace,
+        slug=unique_binder_slug(workspace, "Notes"),
+        name="Notes",
+        icon="folder",
+        position=(last.position + 1) if last else 0,
+        created_by=actor,
+    )
+    seed_default_statuses(binder)
+    seed_default_views(binder)
+    return binder
+
+
 def quick_capture(workspace, actor, role, text: str) -> dict:
     """Classify a captured note and create the card. Returns
     {ok, binder, title, card_id, warnings} or {error}."""
@@ -1347,23 +1382,35 @@ def quick_capture(workspace, actor, role, text: str) -> dict:
         return {"error": "Couldn't read the AI response — try again."}
 
     binder = (data.get("binder") or "").strip()
+    # If the note doesn't fit any binder, fall back to a catch-all "Notes"
+    # binder (created on demand) rather than refusing the capture.
+    fell_back = False
     if not binder:
-        return {"error": "Couldn't tell which binder this belongs to. Add more detail."}
+        binder = _ensure_notes_binder(workspace, actor).name
+        fell_back = True
 
     title = (data.get("title") or text[:60]).strip()
     # Short note → it IS the title, so don't duplicate it in the description.
     # Long note → keep the full text as the description under the distilled title.
     description = "" if title.strip().lower() == text.lower() else text
-    res = ai_actions.create_card(
-        workspace, actor, role,
-        binder_name=binder,
-        title=title,
-        status_name=(data.get("status") or None),
-        tag_name=(data.get("tag") or None),
-        due_date=(data.get("due_date") or None),
-        description=description,
-        fields=(data.get("fields") if isinstance(data.get("fields"), dict) else None),
-    )
+
+    def _create(binder_name: str, *, with_extras: bool):
+        return ai_actions.create_card(
+            workspace, actor, role,
+            binder_name=binder_name,
+            title=title,
+            status_name=(data.get("status") if with_extras else None) or None,
+            tag_name=(data.get("tag") if with_extras else None) or None,
+            due_date=(data.get("due_date") if with_extras else None) or None,
+            description=description,
+            fields=(data.get("fields") if (with_extras and isinstance(data.get("fields"), dict)) else None),
+        )
+
+    res = _create(binder, with_extras=not fell_back)
+    # The model may have named a binder that doesn't exist — retry in Notes.
+    if res.get("error") and not fell_back:
+        binder = _ensure_notes_binder(workspace, actor).name
+        res = _create(binder, with_extras=False)
     if res.get("error"):
         return {"error": res["error"]}
     return {
