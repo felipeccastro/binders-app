@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- Rounded indigo tile + bold uppercase "B", matching the in-app logo-mark
-       (system-ui 800 white on --indigo-bg). -->
-  <rect width="32" height="32" rx="7.5" fill="#4f46e5"/>
-  <text x="16" y="16.5" fill="#fff"
-        font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-        font-size="21" font-weight="800"
-        text-anchor="middle" dominant-baseline="central">B</text>
-</svg>

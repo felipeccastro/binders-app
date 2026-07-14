@@ -26,8 +26,8 @@
 
 . AI landing page creator
 
-- Performance test (large seed)
-    - open one card per page instead of load all
+. Performance test (large seed)
+    . open one card per page instead of load all
 
 - Register page
     - public form
