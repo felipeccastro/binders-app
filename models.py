@@ -544,6 +544,26 @@ def seed_default_statuses(binder: Binder) -> list[Status]:
     return rows
 
 
+# Tags get a cycled colour palette so a fresh binder's tags read as distinct
+# chips. Generic starter set (easily renamed — including from the Markdown view).
+TAG_COLORS = ["blue", "green", "orange", "purple", "pink", "red"]
+DEFAULT_TAGS = ["Idea", "Task", "Follow-up", "Reference"]
+
+
+def seed_default_tags(binder: Binder, names: list[str] | None = None) -> list["Tag"]:
+    rows: list[Tag] = []
+    for pos, name in enumerate(names if names is not None else DEFAULT_TAGS):
+        rows.append(
+            Tag.create(
+                binder=binder,
+                name=name,
+                color=TAG_COLORS[pos % len(TAG_COLORS)],
+                position=pos,
+            )
+        )
+    return rows
+
+
 # ---------------------------------------------------------------------------
 # Default views
 # ---------------------------------------------------------------------------

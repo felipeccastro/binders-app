@@ -24,9 +24,24 @@
       </svg>
     </button>
     <div class="topbar-brand">
-      <div class="logo-mark">{{ workspace.name[0] | upper }}</div>
-      {{ workspace.name }}
+      {% if binder is defined and binder %}
+        <div class="logo-mark">📒</div>
+        <span class="topbar-brand-name">{{ binder.name }}</span>
+      {% else %}
+        <div class="logo-mark">{{ workspace.name[0] | upper }}</div>
+        <span class="topbar-brand-name">{{ workspace.name }}</span>
+      {% endif %}
     </div>
+    {% if binder is defined and binder %}
+      <button class="topbar-fab" commandfor="new-card" command="show-modal"
+              aria-label="New card" title="New card">
+        <svg viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <line x1="12" y1="4" x2="12" y2="20"/>
+          <line x1="4" y1="12" x2="20" y2="12"/>
+        </svg>
+      </button>
+    {% endif %}
   </header>
 
   {# ── Sidebar ── #}

@@ -4,7 +4,7 @@
 
 {% block main %}
 <div class="view-shell-stick">
-<header class="page-header">
+<header class="page-header page-header--binder">
   <div class="page-header-left">
     <h1 class="page-title">{{ binder.name }}</h1>
     {% if role in ('owner', 'admin') %}
@@ -123,8 +123,7 @@
       {% endfor %}
     </div>
 
-    {#- Previous implementation: a single icon button + dropdown menu. Kept in
-        case we want it back.
+    {# Compact single-icon dropdown — shown on mobile instead of the group. #}
     <div class="view-kind-menu" data-kind-menu>
       <button type="button" class="view-ctl-btn view-kind-btn"
               data-kind-toggle aria-haspopup="true" aria-expanded="false"
@@ -145,7 +144,6 @@
         {% endfor %}
       </div>
     </div>
-    -#}
 
     {% if view.kind != 'markdown' %}
       <button class="view-ctl-btn view-config-btn" commandfor="view-config" command="show-modal" type="button"
@@ -211,8 +209,8 @@
     });
   });
 
-  /* Previous view-kind dropdown behaviour — kept in case we revert from the
-     segmented button group to the single-icon dropdown.
+  // View-kind dropdown (mobile). Delegated + wired once on `document` so it
+  // survives Turbo navigations without stacking.
   if (!window.__kindMenuWired) {
     window.__kindMenuWired = true;
     const closeAll = () => document.querySelectorAll('[data-kind-list]').forEach(l => {
@@ -234,7 +232,6 @@
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
   }
-  */
 </script>
 {% block view_scripts %}{% endblock %}
 {% endblock %}

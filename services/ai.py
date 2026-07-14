@@ -1345,6 +1345,7 @@ def _ensure_notes_binder(workspace, actor):
             return b
     from models import (
         seed_default_statuses,
+        seed_default_tags,
         seed_default_views,
         unique_binder_slug,
     )
@@ -1364,6 +1365,7 @@ def _ensure_notes_binder(workspace, actor):
         created_by=actor,
     )
     seed_default_statuses(binder)
+    seed_default_tags(binder, ["Idea", "Task", "Follow-up", "Reference"])
     seed_default_views(binder)
     return binder
 

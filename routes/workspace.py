@@ -10,6 +10,7 @@ from models import (
     Card,
     Status,
     seed_default_statuses,
+    seed_default_tags,
     seed_default_views,
     unique_binder_slug,
 )
@@ -175,6 +176,7 @@ def create_binder() -> Any:
         created_by=user,
     )
     seed_default_statuses(binder)
+    seed_default_tags(binder)
     seed_default_views(binder)
     return redirect(url_for("binder.show", binder_slug=binder.slug))
 

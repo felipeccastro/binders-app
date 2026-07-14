@@ -3929,3 +3929,35 @@ dialog::backdrop {
 .capture-status.ok b { color: var(--text); }
 .capture-status.ok a { color: var(--indigo); }
 .capture-status.err { color: var(--red); }
+
+/* ── View switcher: segmented group (desktop) vs dropdown (mobile) ── */
+/* The single-icon dropdown is mobile-only; the segmented group is the default. */
+.view-kind-menu { display: none; }
+
+@media (max-width: 768px) {
+  .view-kind-group { display: none; }
+  .view-kind-menu { display: block; }
+
+  /* On a binder page the header collapses into the mobile topbar: the binder
+     name shows in the topbar, the action icons + the header FAB are hidden, and
+     the New Card FAB lives in the topbar instead. Two rows → one. */
+  .page-header--binder { display: none; }
+
+  .topbar-brand { min-width: 0; }
+  .topbar-brand-name {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  /* Small round New Card button on the topbar's right. */
+  .topbar-fab {
+    margin-left: auto; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.6rem; height: 2.6rem; border: none; border-radius: 50%;
+    background: var(--indigo); color: #fff; cursor: pointer;
+  }
+  /* Icon nearly fills the button so the + reads big without a big button. */
+  .topbar-fab svg {
+    stroke: #fff; fill: none; display: block;
+    width: 26px; height: 26px; stroke-width: 2.5;
+  }
+  .topbar-fab:active { transform: scale(0.94); }
+}

@@ -1,5 +1,5 @@
 """The Markdown view: serialize a binder to one Markdown document, and apply an
-edited document back to the cards (full sync).
+edited document back to the cards.
 
 Document grammar
 ----------------
@@ -15,13 +15,15 @@ matched to a custom field by name; a line whose key resolves to no field or
 built-in is treated as ordinary description text, so prose containing "=" is
 safe.
 
-Sync semantics (locked with the user): the document is the source of truth.
-Cards are matched to rows by title (case-insensitive). A titled block with no
-match is created; a non-archived card whose title is absent from the document
-is archived; card order follows document order; the tag comes from the enclosing
-``# heading``. Individual field / status / assignee / due lines are applied when
-present and left untouched when omitted (so deleting one line never silently
-wipes a value — only removing a whole ``##`` block archives a card).
+Sync semantics: cards are matched to rows by title (case-insensitive). A titled
+block with no match is created; a matched card is updated (its tag, description,
+order, and any field/status/assignee/due lines present). A card whose ``##``
+block is REMOVED from the document is archived. Because matching is by title,
+moving a card under a different ``# heading`` (its title still present) just
+re-tags it — it is NOT archived. The set of ``# headings`` is the binder's tag
+set (rename in place, add, remove, reorder); editing a header never removes a
+card's title, so retagging never archives. Individual field lines are applied
+when present and left untouched when omitted.
 """
 
 from __future__ import annotations
@@ -123,18 +125,20 @@ def serialize_binder(binder) -> str:
     has_tags = bool(tags)
     chunks: list[str] = []
 
-    def emit_group(heading: str | None, group_cards: list[Card]) -> None:
-        if not group_cards:
-            return
-        if heading is not None:
-            chunks.append(f"# {heading}")
-        for c in group_cards:
+    # Every tag is emitted as a `# heading` — even with no cards — so the
+    # document shows the complete tag set. Editing these headings (rename, add,
+    # remove, reorder) is how you edit the binder's tags (see apply_document).
+    for t in tags:
+        chunks.append(f"# {t.name}")
+        for c in by_tag.get(t.id, []):
             chunks.append(_card_block(c, fields, values_by_card.get(c.id, {})))
 
-    for t in tags:
-        emit_group(t.name, by_tag.get(t.id, []))
-    # Untagged: only labelled when there are real tags to distinguish from.
-    emit_group("(no tag)" if has_tags else None, by_tag.get(None, []))
+    untagged = by_tag.get(None, [])
+    if untagged:
+        if has_tags:
+            chunks.append("# (no tag)")
+        for c in untagged:
+            chunks.append(_card_block(c, fields, values_by_card.get(c.id, {})))
 
     return ("\n\n".join(chunks)).strip() + ("\n" if chunks else "")
 
@@ -144,13 +148,17 @@ def serialize_binder(binder) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _parse(text: str, binder) -> list[dict]:
+def _parse(text: str, binder) -> tuple[list[dict], list[str]]:
+    """Return (cards, tag_headings). tag_headings is the ordered, de-duplicated
+    list of `# ` headings — the document's declared tag set."""
     settable = {
         f.name.strip().lower(): f
         for f in list_fields(binder)
         if f.type in _SETTABLE
     }
     cards: list[dict] = []
+    tag_headings: list[str] = []
+    seen_headings: set[str] = set()
     current_tag: str | None = None
     card: dict | None = None
     desc_lines: list[str] = []
@@ -169,7 +177,14 @@ def _parse(text: str, binder) -> list[dict]:
         if level == 1:
             flush()
             name = m.group(2).strip()
-            current_tag = None if name.strip().lower() in _NO_TAG_LABELS else name
+            if name.strip().lower() in _NO_TAG_LABELS:
+                current_tag = None
+            else:
+                current_tag = name
+                low = name.strip().lower()
+                if low not in seen_headings:
+                    seen_headings.add(low)
+                    tag_headings.append(name.strip())
             continue
         if level == 2:
             flush()
@@ -214,7 +229,7 @@ def _parse(text: str, binder) -> list[dict]:
         desc_lines.append(raw)
 
     flush()
-    return cards
+    return cards, tag_headings
 
 
 # ---------------------------------------------------------------------------
@@ -225,19 +240,42 @@ def _parse(text: str, binder) -> list[dict]:
 _TAG_PALETTE = ["blue", "green", "orange", "purple", "pink", "red"]
 
 
-def _resolve_or_create_tag(binder, name: str | None) -> Tag | None:
-    if not name:
-        return None
-    low = name.strip().lower()
-    if low in _NO_TAG_LABELS:
-        return None
-    existing = list(Tag.select().where(Tag.binder == binder))
-    for t in existing:
-        if (t.name or "").strip().lower() == low:
-            return t
-    pos = (max((t.position for t in existing), default=-1)) + 1
-    color = _TAG_PALETTE[len(existing) % len(_TAG_PALETTE)]
-    return Tag.create(binder=binder, name=name.strip(), color=color, position=pos)
+def _sync_tags(binder, headings: list[str]) -> dict[str, Tag]:
+    """Make the binder's tag set match the document's `# headings`: rename in
+    place, reorder, and create missing. A heading with no name match is paired
+    positionally with an unmatched existing tag and treated as a RENAME (keeping
+    that tag's colour and its cards) rather than delete-and-recreate. Any tag
+    left unpaired is dropped later (after cards are reassigned). Returns
+    {lower_name: Tag}."""
+    existing = list(
+        Tag.select().where(Tag.binder == binder).order_by(Tag.position, Tag.id)
+    )
+    by_low: dict[str, Tag] = {(t.name or "").strip().lower(): t for t in existing}
+    heading_lows = {h.strip().lower() for h in headings}
+
+    # Rename: pair tags with no surviving heading ↔ headings with no tag, in order.
+    orphan_tags = [t for t in existing if (t.name or "").strip().lower() not in heading_lows]
+    new_headings = [h for h in headings if h.strip().lower() not in by_low]
+    for tag, new_name in zip(orphan_tags, new_headings):
+        by_low.pop((tag.name or "").strip().lower(), None)
+        tag.name = new_name.strip()
+        tag.save()  # persist the rename now (the reorder pass may not re-save it)
+        by_low[new_name.strip().lower()] = tag
+
+    out: dict[str, Tag] = {}
+    for pos, name in enumerate(headings):
+        low = name.strip().lower()
+        t = by_low.get(low)
+        if t is None:
+            color = _TAG_PALETTE[len(by_low) % len(_TAG_PALETTE)]
+            t = Tag.create(binder=binder, name=name.strip(), color=color, position=pos)
+            by_low[low] = t
+        elif t.position != pos or (t.name or "") != name.strip():
+            t.position = pos
+            t.name = name.strip()
+            t.save()
+        out[low] = t
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -251,7 +289,7 @@ def apply_document(binder, text: str, actor, role: str) -> dict:
     from services import ai_actions  # create_card/update_card reuse
 
     workspace = binder.workspace
-    parsed = _parse(text or "", binder)
+    parsed, tag_headings = _parse(text or "", binder)
 
     result = {"created": 0, "updated": 0, "archived": 0, "warnings": []}
 
@@ -268,10 +306,15 @@ def apply_document(binder, text: str, actor, role: str) -> dict:
     ordered_ids: list[int] = []
 
     with db.atomic():
+        # The document's headings ARE the binder's tag set: create/reorder to
+        # match, then (after cards are reassigned) drop any tag no longer listed.
+        tag_by_name = _sync_tags(binder, tag_headings)
+
         for pc in parsed:
             if not pc["title"]:
                 continue
-            tag = _resolve_or_create_tag(binder, pc["tag_name"])
+            tn = (pc["tag_name"] or "").strip().lower()
+            tag = tag_by_name.get(tn) if tn else None
             match = next(
                 (c for c in by_title.get(pc["title"].strip().lower(), []) if c.id not in used),
                 None,
@@ -315,7 +358,11 @@ def apply_document(binder, text: str, actor, role: str) -> dict:
                 result["created"] += 1
                 ordered_ids.append(cid)
 
-        # Full sync: archive any card the document dropped.
+        # A card whose ## block is REMOVED from the document is archived. This
+        # is keyed on the card title, so moving a card under a different # tag
+        # heading (its title still present) just re-tags it — it is not archived.
+        # Editing a # heading likewise never removes a card's title, so retagging
+        # never archives.
         now = datetime.datetime.now()
         for c in existing:
             if c.id in used:
@@ -328,5 +375,16 @@ def apply_document(binder, text: str, actor, role: str) -> dict:
         # Order follows the document.
         for pos, cid in enumerate(ordered_ids):
             Card.update(position=pos).where(Card.id == cid).execute()
+
+        # Full sync of the tag set: drop any tag whose heading was removed.
+        # Cards were already reassigned above; the FK is SET NULL regardless.
+        keep = {h.strip().lower() for h in tag_headings}
+        removed = 0
+        for t in list(Tag.select().where(Tag.binder == binder)):
+            if (t.name or "").strip().lower() not in keep:
+                t.delete_instance()
+                removed += 1
+        if removed:
+            result["tags_removed"] = removed
 
     return result
