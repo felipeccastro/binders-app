@@ -3858,3 +3858,35 @@ dialog::backdrop {
 .tag-chip.active { border-color: var(--text); font-weight: 600; }
 .tag-chip.tag-clear { color: var(--muted); }
 .tag-chip.tag-clear::before { display: none; }
+
+/* ── Quick capture (dashboard binder list) ───────────────── */
+.capture { margin: 0 0 1.5rem; }
+.capture-box { position: relative; }
+.capture-input {
+  display: block; width: 100%; box-sizing: border-box;
+  padding: 0.85rem 3.9rem 0.85rem 1rem;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: var(--text);
+  font-family: inherit; font-size: 0.95rem; line-height: 1.5;
+  resize: vertical; min-height: 3.2rem; outline: none;
+  transition: border-color 0.12s;
+}
+.capture-input::placeholder { color: var(--muted); }
+.capture-input:focus { border-color: var(--indigo); }
+.capture-fab {
+  position: absolute; right: 0.6rem; bottom: 0.6rem;
+  width: 2.8rem; height: 2.8rem; border: none; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--indigo); color: #fff; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  transition: opacity 0.12s, transform 0.08s;
+}
+.capture-fab:hover { opacity: 0.9; }
+.capture-fab:active { transform: scale(0.93); }
+.capture-fab:disabled { opacity: 0.5; cursor: default; }
+.capture-status { min-height: 1.2rem; margin-top: 0.4rem; padding-left: 0.15rem;
+  font-size: 0.8125rem; color: var(--muted); }
+.capture-status.ok { color: var(--muted-hi); }
+.capture-status.ok b { color: var(--text); }
+.capture-status.ok a { color: var(--indigo); }
+.capture-status.err { color: var(--red); }

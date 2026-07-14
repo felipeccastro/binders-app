@@ -1206,3 +1206,170 @@ def send_message(thread: ChatThread, user_text: str) -> tuple[ChatMessage, ChatM
     thread.save()
 
     return user_msg, assistant_msg
+
+
+# ---------------------------------------------------------------------------
+# Quick capture — dump a note, AI files it as a card in the right binder
+# ---------------------------------------------------------------------------
+
+CAPTURE_PROMPT = """You triage a quick captured note into ONE new card in an EXISTING binder.
+
+You are given today's date and a WORKSPACE SCHEMA: every binder with its statuses,
+tags, and fillable fields. Read the note and decide:
+  - binder: the name of the binder it belongs to, EXACTLY as listed (null if none fit).
+  - title: a short, specific card title (a few words, no trailing punctuation). Do NOT prepend
+    action verbs like "Add", "Create", "New". If the note is SHORT (a name or brief phrase),
+    use it verbatim as the title ("Chris Carter" → "Chris Carter"). If the note is LONG (a
+    sentence or paragraph), distil a concise title from it and leave the full text as the
+    description. Only phrase it as an action when the note itself describes one.
+  - status: a status name from THAT binder's list, if one is clearly implied (else omit).
+  - tag: ALWAYS set a tag — pick the best-fitting one from THAT binder's tags; only if none
+    genuinely fit, coin a concise new tag (1–2 words). Never leave it null or omit it.
+  - due_date: YYYY-MM-DD if the note implies a deadline/time ("tomorrow", "by Friday",
+    "next week"), resolved against today's date (else omit).
+  - fields: an object of {field name: value} for any of THAT binder's fields you can
+    confidently fill from the note. Use option LABELS for select fields. Omit fields you
+    can't determine — never guess.
+
+Respond with ONLY a JSON object, no prose or code fences. Omit keys you can't fill.
+Example: {"binder":"Clients","title":"Follow up with Acme","status":"Lead","tag":"Enterprise","fields":{"Company":"Acme"}}"""
+
+
+def _capture_schema(workspace) -> str:
+    """Compact per-binder schema (statuses, tags, fillable fields) for triage."""
+    binders = list(
+        Binder.select()
+        .where((Binder.workspace == workspace) & (Binder.archived_at.is_null(True)))
+        .order_by(Binder.position, Binder.id)
+    )
+    if not binders:
+        return "(no binders)"
+    lines: list[str] = []
+    for b in binders:
+        statuses = [s.name for s in Status.select().where(Status.binder == b).order_by(Status.position)]
+        tags = [t.name for t in Tag.select().where(Tag.binder == b).order_by(Tag.position)]
+        field_bits: list[str] = []
+        for f in FieldDef.select().where(FieldDef.binder == b).order_by(FieldDef.position):
+            if f.type in ("formula", "rollup", "relation"):
+                continue
+            bit = f"{f.name} ({f.type}"
+            if f.type in ("select", "multi_select"):
+                try:
+                    opts = [o["label"] for o in json.loads(f.config_json or "{}").get("options", [])]
+                except (ValueError, TypeError):
+                    opts = []
+                if opts:
+                    bit += ": " + "/".join(opts)
+            bit += ")"
+            field_bits.append(bit)
+        line = f'- "{b.name}"'
+        if statuses:
+            line += f"; statuses: {', '.join(statuses)}"
+        if tags:
+            line += f"; tags: {', '.join(tags)}"
+        if field_bits:
+            line += f"; fields: {', '.join(field_bits)}"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _capture_completion(convo: list[dict]) -> str:
+    """One JSON-only completion. Uses OpenAI's json_object mode when available,
+    else Ollama's json format. Returns the raw content string."""
+    key = _openai_key()
+    if key:
+        data = _http_json(
+            OPENAI_BASE_URL + "/chat/completions",
+            payload={
+                "model": OPENAI_MODEL,
+                "messages": convo,
+                "temperature": 0.2,
+                "max_tokens": 500,
+                "response_format": {"type": "json_object"},
+            },
+            headers={"Authorization": f"Bearer {key}"},
+        )
+        choices = data.get("choices") or []
+        if not choices:
+            raise LLMError(f"OpenAI returned no choices: {data}")
+        return (choices[0].get("message") or {}).get("content") or ""
+    msg = _post_ollama(convo, tools=None)
+    return (msg.get("content") or "").strip()
+
+
+def _json_object(raw: str) -> dict:
+    """Parse a JSON object out of a model response, tolerating stray prose or
+    code fences by falling back to the first {...} span."""
+    raw = (raw or "").strip()
+    try:
+        obj = json.loads(raw)
+        return obj if isinstance(obj, dict) else {}
+    except json.JSONDecodeError:
+        pass
+    i, j = raw.find("{"), raw.rfind("}")
+    if 0 <= i < j:
+        try:
+            obj = json.loads(raw[i : j + 1])
+            return obj if isinstance(obj, dict) else {}
+        except json.JSONDecodeError:
+            return {}
+    return {}
+
+
+def classify_capture(workspace, text: str) -> dict:
+    """Ask the model to triage a captured note into a card spec (see
+    CAPTURE_PROMPT). Returns the parsed dict; raises LLMError on transport
+    failure."""
+    today = datetime.date.today().isoformat()
+    system = (
+        CAPTURE_PROMPT
+        + f"\n\nToday's date is {today}.\n\nWORKSPACE SCHEMA:\n"
+        + _capture_schema(workspace)
+    )
+    convo = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": "NOTE:\n" + text.strip()},
+    ]
+    return _json_object(_capture_completion(convo))
+
+
+def quick_capture(workspace, actor, role, text: str) -> dict:
+    """Classify a captured note and create the card. Returns
+    {ok, binder, title, card_id, warnings} or {error}."""
+    text = (text or "").strip()
+    if not text:
+        return {"error": "Nothing to capture."}
+    try:
+        data = classify_capture(workspace, text)
+    except LLMError as e:
+        return {"error": f"AI is unavailable right now ({e})."}
+    except Exception:
+        return {"error": "Couldn't read the AI response — try again."}
+
+    binder = (data.get("binder") or "").strip()
+    if not binder:
+        return {"error": "Couldn't tell which binder this belongs to. Add more detail."}
+
+    title = (data.get("title") or text[:60]).strip()
+    # Short note → it IS the title, so don't duplicate it in the description.
+    # Long note → keep the full text as the description under the distilled title.
+    description = "" if title.strip().lower() == text.lower() else text
+    res = ai_actions.create_card(
+        workspace, actor, role,
+        binder_name=binder,
+        title=title,
+        status_name=(data.get("status") or None),
+        tag_name=(data.get("tag") or None),
+        due_date=(data.get("due_date") or None),
+        description=description,
+        fields=(data.get("fields") if isinstance(data.get("fields"), dict) else None),
+    )
+    if res.get("error"):
+        return {"error": res["error"]}
+    return {
+        "ok": True,
+        "binder": res.get("binder"),
+        "title": res.get("title"),
+        "card_id": res.get("card_id"),
+        "warnings": res.get("field_warnings", []),
+    }

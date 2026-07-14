@@ -64,12 +64,18 @@ def dashboard() -> Any:
     dashboard_row = get_or_create_dashboard(g.workspace, user)
     layout = parse_layout(dashboard_row)
     widgets = render_widgets(layout, g.workspace, user)
+    has_binders = (
+        Binder.select()
+        .where((Binder.workspace == g.workspace) & (Binder.archived_at.is_null(True)))
+        .exists()
+    )
     return render_template(
         "workspace/dashboard.html",
         user=user,
         workspace=g.workspace,
         role=g.workspace_role,
         widgets=widgets,
+        has_binders=has_binders,
     )
 
 
@@ -95,6 +101,43 @@ def show() -> Any:
         binder_counts=counts,
         role=g.workspace_role,
     )
+
+
+@bp.route("/capture", methods=["POST"])
+@requires("member")
+def capture() -> Any:
+    """Quick capture: a free-text note is triaged by the AI into a new card in
+    the right binder (title/status/tag/fields inferred). Posted in the
+    background from the dashboard; returns JSON for the fetch caller."""
+    from flask import g, jsonify
+
+    from services.ai import quick_capture
+
+    user = current_user()
+    text = request.form.get("text", "")
+    res = quick_capture(g.workspace, user, g.workspace_role, text)
+
+    if res.get("ok"):
+        try:
+            card = Card.get_by_id(res["card_id"])
+            res["url"] = url_for(
+                "binder.card_page",
+                slug=g.workspace.slug,
+                binder_slug=card.binder.slug,
+                card_slug=card.slug,
+            )
+        except DoesNotExist:
+            pass
+
+    if request.headers.get("X-Requested-With") == "fetch":
+        return jsonify(res), (200 if res.get("ok") else 422)
+
+    # Non-JS fallback: flash + redirect back to the binder list.
+    if res.get("ok"):
+        flash(f"Filed “{res['title']}” in {res['binder']}.", "success")
+    else:
+        flash(res.get("error", "Capture failed."), "error")
+    return redirect(url_for("workspace.show"))
 
 
 @bp.route("/binders/new", methods=["POST"])

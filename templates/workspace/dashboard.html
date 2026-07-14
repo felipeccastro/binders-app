@@ -32,6 +32,26 @@
 </header>
 
 <div class="page-body">
+  {% if has_binders %}
+    {# Quick capture: dump a note, the AI files it as a card in the right binder. #}
+    <form class="capture" method="post"
+          action="{{ url_for('workspace.capture', slug=workspace.slug) }}"
+          data-capture>
+      <div class="capture-box">
+        <textarea class="capture-input" name="text" rows="2" data-capture-input
+                  placeholder="Capture anything — the AI files it in the right binder…"></textarea>
+        <button type="submit" class="capture-fab" data-capture-submit
+                aria-label="Capture" data-tip="Capture (⌘↵)" data-tip-pos="below">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none"
+               stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="capture-status" data-capture-status aria-live="polite"></div>
+    </form>
+  {% endif %}
+
   <div class="dash-grid">
     {% for w in widgets %}
       <section class="dash-widget dash-widget-{{ w.kind }}">
@@ -96,4 +116,61 @@
     {% endfor %}
   </div>
 </div>
+{% endblock %}
+
+{% block page_scripts %}
+{% if has_binders %}
+<script>
+  // Quick capture: submit in the background (fetch), show where the AI filed it,
+  // then clear the box. ⌘/Ctrl+↵ submits; the ✓ FAB submits too.
+  (() => {
+  const form = document.querySelector('[data-capture]');
+  if (!form) return;
+  const input = form.querySelector('[data-capture-input]');
+  const status = form.querySelector('[data-capture-status]');
+  const fab = form.querySelector('[data-capture-submit]');
+  let busy = false;
+
+  async function submit() {
+    const text = input.value.trim();
+    if (!text || busy) return;
+    busy = true;
+    fab.disabled = true;
+    status.className = 'capture-status';
+    status.textContent = 'Filing…';
+    const body = new URLSearchParams({ text, _csrf_token: '{{ csrf_token() }}' });
+    try {
+      const r = await fetch(form.action, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'fetch',
+                   'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && data.ok) {
+        input.value = '';
+        status.className = 'capture-status ok';
+        const link = data.url
+          ? `<a href="${data.url}">${data.title}</a>` : (data.title || 'card');
+        status.innerHTML = `Filed in <b>${data.binder}</b>: ${link}`;
+      } else {
+        status.className = 'capture-status err';
+        status.textContent = (data && data.error) || 'Capture failed — try again.';
+      }
+    } catch (e) {
+      status.className = 'capture-status err';
+      status.textContent = 'Network error — try again.';
+    }
+    busy = false;
+    fab.disabled = false;
+  }
+
+  form.addEventListener('submit', e => { e.preventDefault(); submit(); });
+  input.addEventListener('keydown', e => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); submit(); }
+  });
+  input.focus();
+  })();
+</script>
+{% endif %}
 {% endblock %}
