@@ -23,6 +23,7 @@ from models import (  # noqa: E402
     Status,
     User,
     Workspace,
+    unique_card_slug,
 )
 from services.search import index_card  # noqa: E402
 
@@ -65,6 +66,7 @@ def make_card(
     card = Card.create(
         binder=binder,
         title=title,
+        slug=unique_card_slug(binder, title),
         description_md=description,
         status=s,
         assignee=assignee,

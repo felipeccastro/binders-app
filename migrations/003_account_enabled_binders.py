@@ -13,26 +13,33 @@ No data backfill: existing memberships/binders/invites default correctly
 
 from peewee import CharField, ForeignKeyField
 
-from models import Binder, Card, Invite, WorkspaceMember
+from models import Binder, Card, Invite, WorkspaceMember, _column_exists
 
 
 def migrate(migrator, database, **kwargs):
-    migrator.add_fields(
-        WorkspaceMember,
-        card=ForeignKeyField(
-            Card, backref="account_memberships", null=True, on_delete="SET NULL"
-        ),
-    )
-    migrator.add_fields(
-        Binder,
-        accounts_enabled=CharField(default="off"),
-    )
-    migrator.add_fields(
-        Invite,
-        card=ForeignKeyField(
-            Card, backref="invites", null=True, on_delete="CASCADE"
-        ),
-    )
+    # Guard each ALTER: on a freshly built DB migration 001 creates every table
+    # from the live models, so these columns already exist and SQLite would
+    # raise "duplicate column name". On an older DB that predates them, the
+    # columns are missing and get added here.
+    if not _column_exists("workspacemember", "card_id"):
+        migrator.add_fields(
+            WorkspaceMember,
+            card=ForeignKeyField(
+                Card, backref="account_memberships", null=True, on_delete="SET NULL"
+            ),
+        )
+    if not _column_exists("binder", "accounts_enabled"):
+        migrator.add_fields(
+            Binder,
+            accounts_enabled=CharField(default="off"),
+        )
+    if not _column_exists("invite", "card_id"):
+        migrator.add_fields(
+            Invite,
+            card=ForeignKeyField(
+                Card, backref="invites", null=True, on_delete="CASCADE"
+            ),
+        )
 
 
 def rollback(migrator, database, **kwargs):
