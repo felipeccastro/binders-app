@@ -49,6 +49,7 @@
       </a>
     {% endif %}
   </div>
+  {% if role != 'client' %}
   <button class="fab-new-card" commandfor="new-card" command="show-modal"
           aria-label="New card" data-tip="New card (c)" data-tip-pos="below">
     <svg class="fab-new-card-icon" viewBox="0 0 24 24" fill="none"
@@ -57,6 +58,7 @@
       <line x1="5" y1="12" x2="19" y2="12"/>
     </svg>
   </button>
+  {% endif %}
 </header>
 
 {% set view_kinds = [('list','List'), ('board','Board'),
@@ -181,7 +183,7 @@
 {% endblock %}
 
 {% block dialogs %}
-{% include 'binder/_new_card_dialog.html' %}
+{% if role != 'client' %}{% include 'binder/_new_card_dialog.html' %}{% endif %}
 
 {# Cards open on their own page (binder.card_page) now — no per-card modals
    inlined here, which is what keeps a large board light. #}

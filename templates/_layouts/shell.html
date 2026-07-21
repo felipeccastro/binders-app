@@ -101,6 +101,9 @@
     <nav class="sidebar-nav">
       <div class="nav-section">
         <div class="nav-label">Workspace</div>
+        {# Staff-only surfaces. Client accounts see only their binders +
+           notifications; these routes 403 for them server-side anyway. #}
+        {% if role != 'client' %}
         <a href="{{ url_for('workspace.dashboard', slug=workspace.slug) }}"
            class="nav-link {% if nav_active == 'dashboard' %}active{% endif %}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
@@ -140,6 +143,7 @@
           </svg>
           Chat
         </a>
+        {% endif %}
         <a href="{{ url_for('notifications.show', slug=workspace.slug) }}"
            data-notifications-link
            class="nav-link {% if nav_active == 'notifications' %}active{% endif %}">
@@ -255,7 +259,7 @@
 {% endfor %}
 {% endif %}
 
-{% if workspace %}
+{% if workspace and role != 'client' %}
 <dialog id="cmd-palette" class="cmd-palette">
   <input type="search" id="cmd-palette-input"
          placeholder="Search cards, jump to a binder…"

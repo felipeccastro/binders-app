@@ -22,6 +22,7 @@ from peewee import DoesNotExist
 from werkzeug.utils import secure_filename
 
 from models import Attachment, Binder, Card
+from services import visibility
 from services.activity import record as record_activity
 from services.auth import current_user, load_workspace
 
@@ -127,6 +128,8 @@ def upload(card_id: int) -> Any:
         card = Card.get((Card.id == card_id) & (Card.binder == g.binder))
     except DoesNotExist:
         abort(404)
+    if not visibility.can_see_card(getattr(g, "workspace_member", None), card):
+        abort(403)
     file = request.files.get("file")
     if not file or not file.filename:
         flash("Pick a file to upload.", "error")
@@ -166,6 +169,8 @@ def download(card_id: int, attachment_id: int) -> Any:
     except DoesNotExist:
         abort(404)
     if att.card.binder_id != g.binder.id:
+        abort(404)
+    if not visibility.can_see_card(getattr(g, "workspace_member", None), att.card):
         abort(404)
     abs_path = _stored_abs_path(att)
     if not os.path.exists(abs_path):

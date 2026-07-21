@@ -117,6 +117,43 @@
       </div>
     </form>
 
+    {# Account panel — only on account-enabled binders. The invite form is its
+       own POST (outside the auto-saving card form) and admin-only. #}
+    {% if account and account.enabled %}
+      <div class="task-account">
+        <div class="task-meta-row" style="align-items:center">
+          <span class="task-meta-label">Account</span>
+          {% if account.status == 'active' %}
+            <span class="badge badge-joined">Active</span>
+          {% elif account.status == 'invited' %}
+            <span class="badge badge-pending">Invited</span>
+          {% else %}
+            <span class="badge">No account</span>
+          {% endif %}
+        </div>
+        <p class="section-sub" style="margin:.1rem 0 .5rem">
+          {{ 'Full workspace access (agent).' if account.mode == 'agent'
+             else 'Signs in scoped to records related to this card (client).' }}
+        </p>
+        {% if account.status == 'active' %}
+          <p class="section-sub">Signed in as <strong>{{ account.email }}</strong>.</p>
+        {% elif role in ['owner', 'admin'] %}
+          <form method="post"
+                action="{{ url_for('card.invite', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+                class="task-account-form" style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <input type="email" name="email" placeholder="name@example.com"
+                   value="{{ account.email }}" required style="flex:1;min-width:12rem">
+            <button type="submit">{{ 'Resend invite' if account.status == 'invited' else 'Send invite' }}</button>
+          </form>
+          {% if account.status == 'invited' %}
+            <p class="section-sub" style="margin:.4rem 0 0">Invitation pending — sent to {{ account.email }}.</p>
+          {% endif %}
+        {% else %}
+          <p class="section-sub">No account yet.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+
     {# Inverse relations: other binders linking back to this card. #}
     {% if relations.inverse %}
       <div class="task-related">
@@ -145,6 +182,7 @@
       </div>
     {% endif %}
 
+    {% if role != 'client' %}
     <div class="task-dialog-delete">
       <form method="post"
             action="{{ url_for('card.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
@@ -152,6 +190,7 @@
         <button type="submit" class="btn-delete-task">Delete card</button>
       </form>
     </div>
+    {% endif %}
     </div>{# /task-main #}
 
     <aside class="task-side">

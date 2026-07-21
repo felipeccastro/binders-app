@@ -65,7 +65,22 @@ def _default_landing(user: User) -> str:
     spaces = user_workspaces(user)
     if not spaces:
         return url_for("auth.setup")
-    return url_for("workspace.dashboard", slug=spaces[0].slug)
+    ws = spaces[0]
+    # A client account has no access to the staff dashboard — land it on its own
+    # card, which is its portal "home" (its related records show as inverse
+    # relations there).
+    member = WorkspaceMember.get_or_none(
+        (WorkspaceMember.workspace == ws) & (WorkspaceMember.user == user)
+    )
+    if member and member.role == "client" and member.card_id:
+        card = member.card
+        return url_for(
+            "binder.card_page",
+            slug=ws.slug,
+            binder_slug=card.binder.slug,
+            card_slug=card.slug,
+        )
+    return url_for("workspace.dashboard", slug=ws.slug)
 
 
 def _seed_from_description(workspace: Workspace, user: User, description: str):
@@ -431,6 +446,10 @@ def register(token: str) -> Any:
                 workspace=invite.workspace,
                 user=user,
                 role=invite.role or "member",
+                # Account-enabled binder invites carry the card that represents
+                # this person; link the membership back to it so visibility and
+                # the card's Account panel resolve. Null for plain staff invites.
+                card=invite.card,
             )
         invite.accepted = True
         invite.save()

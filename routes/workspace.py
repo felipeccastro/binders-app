@@ -61,6 +61,22 @@ def _open_binders():
 def dashboard() -> Any:
     from flask import g
 
+    # The dashboard widgets aggregate across the whole workspace, so it's not a
+    # client surface — send a client to its own card ("home") instead.
+    if getattr(g, "workspace_role", None) == "client":
+        member = getattr(g, "workspace_member", None)
+        if member and member.card_id:
+            card = member.card
+            return redirect(
+                url_for(
+                    "binder.card_page",
+                    slug=g.workspace.slug,
+                    binder_slug=card.binder.slug,
+                    card_slug=card.slug,
+                )
+            )
+        abort(403)
+
     user = current_user()
     dashboard_row = get_or_create_dashboard(g.workspace, user)
     layout = parse_layout(dashboard_row)

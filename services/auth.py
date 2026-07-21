@@ -72,7 +72,11 @@ def membership(workspace: Workspace, user: User) -> WorkspaceMember | None:
         return None
 
 
-_ROLE_RANK = {"member": 1, "admin": 2, "owner": 3}
+# "client" ranks below "member" so every @requires("member")/@requires("admin")
+# view excludes client accounts automatically — they get read access only to
+# cards related to their own card (see services/visibility.py), never the admin
+# surfaces (settings, fields, automations, member management).
+_ROLE_RANK = {"client": 1, "member": 2, "admin": 3, "owner": 4}
 
 
 def role_at_least(role: str, minimum: str) -> bool:
@@ -99,6 +103,9 @@ def load_workspace(slug: str) -> Workspace:
         abort(404)
     g.workspace = workspace
     g.workspace_role = member.role
+    # Stash the membership so downstream code (visibility scoping, the
+    # current_account helper) can read role + linked card without re-querying.
+    g.workspace_member = member
     return workspace
 
 

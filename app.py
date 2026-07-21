@@ -193,6 +193,7 @@ def create_app() -> Flask:
             "user": None,
             "unread_count": 0,
             "google_enabled": False,
+            "current_account": None,
         }
         try:
             safe["google_enabled"] = google_oauth.is_configured()
@@ -202,6 +203,7 @@ def create_app() -> Flask:
             user = current_user()
             spaces = user_workspaces(user) if user else []
             ws = getattr(g, "workspace", None)
+            member = getattr(g, "workspace_member", None)
             ws_binders: list[Binder] = []
             if ws is not None:
                 ws_binders = list(
@@ -211,6 +213,14 @@ def create_app() -> Flask:
                     )
                     .order_by(Binder.position, Binder.id)
                 )
+                # Client accounts only see binders that hold records related to
+                # them; staff/agents see all. Keeps the sidebar honest.
+                from services import visibility
+
+                ws_binders = visibility.filter_binders(member, ws_binders)
+                current_account = visibility.account_context(member)
+            else:
+                current_account = None
             n_unread = unread_count(user, ws) if (user and ws) else 0
         except Exception:  # noqa: BLE001
             return safe
@@ -222,6 +232,7 @@ def create_app() -> Flask:
             "role": getattr(g, "workspace_role", None),
             "user": user,
             "unread_count": n_unread,
+            "current_account": current_account,
         })
         return safe
 

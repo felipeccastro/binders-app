@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from flask import Blueprint, g, render_template, request, url_for
+from flask import Blueprint, abort, g, render_template, request, url_for
 from peewee import DoesNotExist
 
 from models import Binder, Card
@@ -19,6 +19,9 @@ def _load(endpoint: str | None, values: dict[str, Any] | None) -> None:
         return
     slug = values.pop("slug")
     load_workspace(slug)
+    # Search spans the whole workspace and isn't scoped per client yet.
+    if getattr(g, "workspace_role", None) == "client":
+        abort(403)
 
 
 @bp.url_defaults
