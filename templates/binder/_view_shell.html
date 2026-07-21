@@ -109,6 +109,9 @@
   </div>
 
   <div class="view-toolbar-right">
+    {# View-kind switching and configuration change the shared saved view, so
+       they're staff-only — a client just gets the binder's default view. #}
+    {% if role != 'client' %}
     {# One main view per binder; the KIND switch is persisted. A segmented
        group shows all four kinds as icons; the active one is highlighted. #}
     <div class="view-kind-group" role="group" aria-label="View type">
@@ -156,6 +159,7 @@
         </svg>
       </button>
     {% endif %}
+    {% endif %}{# /role != client #}
   </div>
 </div>
 </div>
@@ -188,8 +192,8 @@
 {# Cards open on their own page (binder.card_page) now — no per-card modals
    inlined here, which is what keeps a large board light. #}
 
-{# Configure-view dialog (filters/sort/grouping) #}
-{% include 'binder/_view_dialogs.html' %}
+{# Configure-view dialog (filters/sort/grouping) — staff only. #}
+{% if role != 'client' %}{% include 'binder/_view_dialogs.html' %}{% endif %}
 
 {% if role in ('owner', 'admin') %}
   {% include 'binder/_import_dialog.html' %}
