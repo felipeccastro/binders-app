@@ -21,6 +21,8 @@ from models import (
     View,
     WorkspaceMember,
 )
+from services import visibility
+from services.accounts import account_state
 from services.activity import humanize as humanize_activity
 from services.auth import current_user, load_workspace, requires
 from services.comments import render_mentions
@@ -126,6 +128,10 @@ def _resolve_view(view_id: str | None, user) -> View | None:
 @bp.route("/", methods=["GET"])
 def show() -> Any:
     user = current_user()
+    member = getattr(g, "workspace_member", None)
+    # A client account may only open binders that hold records related to it.
+    if not visibility.can_see_binder(member, g.binder):
+        abort(404)
     view = _resolve_view(request.args.get("view"), user)
     if view is None:
         abort(404)
@@ -141,8 +147,12 @@ def show() -> Any:
         .order_by(Tag.position, Tag.id)
     )
     cards = list(
-        Card.select()
-        .where((Card.binder == g.binder) & (Card.archived_at.is_null(True)))
+        visibility.scope_cards(
+            member,
+            Card.select().where(
+                (Card.binder == g.binder) & (Card.archived_at.is_null(True))
+            ),
+        )
     )
     fields = list_fields(g.binder)
     fields_by_id = {f.id: f for f in fields}
@@ -186,8 +196,10 @@ def show() -> Any:
     # For the view-config modal: pickable target cards per relation field.
     from services.relations import related_binder as _related_binder
 
+    # The relation filter picker lists candidate cards across target binders —
+    # don't hand a client the full set of titles it otherwise can't see.
     relation_filter_options: dict[int, dict[str, Any]] = {}
-    for f in fields:
+    for f in ([] if visibility.is_client(member) else fields):
         if f.type != "relation":
             continue
         target = _related_binder(f)
@@ -207,6 +219,35 @@ def show() -> Any:
         }
 
     views = list_views(g.binder, user)
+
+    # The Markdown view renders (and edits) the whole binder as one document —
+    # it bypasses per-card scoping and is a full-sync editing surface, so it's
+    # staff-only. A client landing here falls back to the scoped list view.
+    if view.kind == "markdown" and visibility.is_client(member):
+        return render_template(
+            "binder/view_list.html",
+            user=user,
+            workspace=g.workspace,
+            binder=g.binder,
+            view=view,
+            views=[],
+            view_cfg=cfg,
+            statuses=statuses,
+            tags=tags,
+            cards=sorted_cards,
+            grouped=grouped,
+            cards_by_status=cards_by_status,
+            users=users,
+            role=g.workspace_role,
+            render_md=render_md,
+            fields=fields,
+            values_by_card=values_by_card,
+            field_configs=field_configs,
+            formula_values_by_card=formula_values_by_card,
+            rollup_values_by_card=rollup_values_by_card,
+            valid_sort_by=VALID_SORT_BY,
+            relation_filter_options=relation_filter_options,
+        )
 
     # The Markdown view renders the whole binder as one editable document.
     if view.kind == "markdown":
@@ -277,6 +318,9 @@ def card_page(card_slug: str) -> Any:
     )
     if card is None:
         abort(404)
+    # A client may only open cards related (one hop) to their own card.
+    if not visibility.can_see_card(getattr(g, "workspace_member", None), card):
+        abort(404)
 
     statuses = list(
         Status.select()
@@ -320,6 +364,7 @@ def card_page(card_slug: str) -> Any:
         binder=g.binder,
         role=g.workspace_role,
         card=card,
+        account=account_state(card),
         statuses=statuses,
         users=users,
         fields=fields,
@@ -404,6 +449,26 @@ def settings() -> Any:
         valid_action_types=VALID_ACTION_TYPES,
         role=g.workspace_role,
     )
+
+
+_VALID_ACCOUNT_MODES = {"off", "agent", "client"}
+
+
+@bp.route("/accounts", methods=["POST"])
+@requires("admin")
+def set_accounts() -> Any:
+    """Turn this binder into an identity source (or off again).
+
+    "agent" → invited cards sign in as member-level accounts (full workspace).
+    "client" → invited cards sign in scoped to cards related to their own card.
+    """
+    mode = request.form.get("accounts_enabled", "off").strip()
+    if mode not in _VALID_ACCOUNT_MODES:
+        mode = "off"
+    g.binder.accounts_enabled = mode
+    g.binder.save()
+    flash("Account settings saved.", "success")
+    return redirect(url_for("binder.settings", slug=g.workspace.slug, binder_slug=g.binder.slug))
 
 
 # ---------------------------------------------------------------------------

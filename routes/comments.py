@@ -6,6 +6,7 @@ from flask import Blueprint, abort, flash, g, redirect, request, url_for
 from peewee import DoesNotExist
 
 from models import Binder, Card, Comment
+from services import visibility
 from services.auth import current_user, load_workspace
 from services.comments import create_comment, delete_comment
 
@@ -58,6 +59,8 @@ def new(card_id: int) -> Any:
         card = Card.get((Card.id == card_id) & (Card.binder == g.binder))
     except DoesNotExist:
         abort(404)
+    if not visibility.can_see_card(getattr(g, "workspace_member", None), card):
+        abort(403)
     body = request.form.get("body", "")
     if create_comment(card, current_user(), body) is None:
         flash("Comment can't be empty.", "error")

@@ -42,6 +42,9 @@ def _load(endpoint: str | None, values: dict[str, Any] | None) -> None:
         )
     except DoesNotExist:
         abort(404)
+    # CSV export dumps every card in the binder unscoped — staff/agents only.
+    if getattr(g, "workspace_role", None) == "client":
+        abort(403)
     g.binder = binder
 
 

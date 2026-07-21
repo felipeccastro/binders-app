@@ -6,7 +6,9 @@
      href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=chip_binder_slug, card_slug=linked.slug) }}">
     {{ linked.title }}
   </a>
+  {% if role != 'client' %}
   <button form="rel-unlink-{{ chip_card_id }}-{{ chip_field_id }}"
           name="target_card_id" value="{{ linked.id }}"
           type="submit" class="rel-chip-x" title="Unlink">✕</button>
+  {% endif %}
 </li>

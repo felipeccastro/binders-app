@@ -16,7 +16,7 @@
           {% include 'card/_card.html' %}
         {% endfor %}
       </div>
-      {% if group.get('status') %}
+      {% if group.get('status') and role != 'client' %}
         <div class="col-add">
           <button class="col-add-trigger" type="button">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none"

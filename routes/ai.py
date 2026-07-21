@@ -33,6 +33,9 @@ def _load(endpoint: str | None, values: dict[str, Any] | None) -> None:
         return
     slug = values.pop("slug")
     load_workspace(slug)
+    # The AI assistant reads and writes across the whole workspace — staff only.
+    if getattr(g, "workspace_role", None) == "client":
+        abort(403)
 
 
 @bp.url_defaults

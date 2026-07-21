@@ -2,23 +2,27 @@
 
 import calendar
 import datetime
+import secrets
 import uuid
 from typing import Any
 
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
 from peewee import DoesNotExist
 
-from models import Binder, Card, FieldDef, Status, User, WorkspaceMember, unique_card_slug
-from services.auth import current_user, load_workspace
+from models import Binder, Card, FieldDef, Invite, Status, User, WorkspaceMember, unique_card_slug
+from services import accounts, visibility
+from services.auth import current_user, load_workspace, requires
 from services.activity import record as record_activity
 from services.automations import (
     fire_card_created, fire_status_changed,
 )
 from services.fields import apply_form
+from services.mailer import Mailer, MailerError
 from services.markdown import render_md
 from services.notifications import unread_count as notification_unread_count
 from services.relations import add_link, remove_link, related_binder_id
 from services.search import delete_card as desearch_card, index_card
+from services.urls import public_url
 
 
 bp = Blueprint("card", __name__, url_prefix="/w/<slug>/b/<binder_slug>/cards")
@@ -50,6 +54,13 @@ def _add_slugs(endpoint: str, values: dict[str, Any]) -> None:
         values["slug"] = g.workspace.slug
     if hasattr(g, "binder") and "binder_slug" not in values:
         values["binder_slug"] = g.binder.slug
+
+
+def _require_card_access(card: Card) -> None:
+    """Guard a card write for the current member. No-op for staff/agents; a
+    client may only touch cards within their visible (related) set."""
+    if not visibility.can_see_card(getattr(g, "workspace_member", None), card):
+        abort(403)
 
 
 def _board_url() -> str:
@@ -152,6 +163,7 @@ def _step_date(base: datetime.date, freq: str, i: int) -> datetime.date:
 
 
 @bp.route("/new", methods=["POST"])
+@requires("member")
 def create() -> Any:
     user = current_user()
     title = request.form.get("title", "").strip()
@@ -217,6 +229,7 @@ def update(card_id: int) -> Any:
         card = Card.get((Card.id == card_id) & (Card.binder == g.binder))
     except DoesNotExist:
         abort(404)
+    _require_card_access(card)
 
     user = current_user()
 
@@ -291,6 +304,7 @@ def move(card_id: int) -> Any:
         card = Card.get((Card.id == card_id) & (Card.binder == g.binder))
     except DoesNotExist:
         abort(404)
+    _require_card_access(card)
 
     user = current_user()
     old_status_id = card.status_id
@@ -330,6 +344,7 @@ def move(card_id: int) -> Any:
 
 
 @bp.route("/<int:card_id>/delete", methods=["POST"])
+@requires("member")
 def delete(card_id: int) -> Any:
     try:
         card = Card.get((Card.id == card_id) & (Card.binder == g.binder))
@@ -338,6 +353,74 @@ def delete(card_id: int) -> Any:
     desearch_card(card.id)
     card.delete_instance()
     return redirect(_board_url())
+
+
+# ---------------------------------------------------------------------------
+# Accounts (account-enabled binders)
+# ---------------------------------------------------------------------------
+
+
+@bp.route("/<int:card_id>/invite", methods=["POST"])
+@requires("admin")
+def invite(card_id: int) -> Any:
+    """Send (or re-send) an account invitation for this card.
+
+    Only valid on account-enabled binders. Creates an Invite bound to the card
+    with the role implied by the binder's account mode (agent → member,
+    client → client), then emails it — falling back to surfacing the link if
+    email isn't configured."""
+    try:
+        card = Card.get(
+            (Card.id == card_id)
+            & (Card.binder == g.binder)
+            & (Card.archived_at.is_null(True))
+        )
+    except DoesNotExist:
+        abort(404)
+
+    mode = accounts.binder_mode(g.binder)
+    if mode == "off":
+        abort(404)
+
+    if accounts.account_member(card) is not None:
+        flash("This card already has an active account.", "error")
+        return redirect(_card_url(card))
+
+    email = request.form.get("email", "").strip().lower()
+    if not email:
+        flash("An email address is required to send an invite.", "error")
+        return redirect(_card_url(card))
+
+    role = accounts.role_for_mode(mode)
+    inv = accounts.pending_invite(card)
+    if inv is None or inv.email != email:
+        inv = Invite.create(
+            workspace=g.workspace,
+            email=email,
+            token=secrets.token_urlsafe(32),
+            role=role,
+            card=card,
+            invited_by=current_user(),
+        )
+    elif inv.role != role:
+        # Keep a re-used invite in step with the binder's current mode.
+        inv.role = role
+        inv.save()
+
+    invite_url = public_url("auth.register", token=inv.token)
+    try:
+        Mailer.send_invite(
+            invite=inv,
+            invite_url=invite_url,
+            message="",
+            inviter=current_user(),
+            workspace=g.workspace,
+        )
+        flash(f"Invite sent to {email}.", "success")
+    except MailerError:
+        flash(f"Invite created — share this link: {invite_url}", "success")
+
+    return redirect(_card_url(card))
 
 
 # ---------------------------------------------------------------------------
@@ -378,6 +461,7 @@ def _resolve_target_card(card_id_raw: str | None, field: FieldDef) -> Card | Non
 
 
 @bp.route("/<int:card_id>/link", methods=["POST"])
+@requires("member")
 def link(card_id: int) -> Any:
     try:
         card = Card.get((Card.id == card_id) & (Card.binder == g.binder))
@@ -425,6 +509,7 @@ def link(card_id: int) -> Any:
 
 
 @bp.route("/<int:card_id>/unlink", methods=["POST"])
+@requires("member")
 def unlink(card_id: int) -> Any:
     try:
         card = Card.get((Card.id == card_id) & (Card.binder == g.binder))

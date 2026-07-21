@@ -57,6 +57,47 @@
   {% set ref_keys = fields | rejectattr('type', 'equalto', 'relation') | map(attribute='key') | list %}
 
   <section class="settings-section">
+    <h2 class="section-title">Enable accounts</h2>
+    <p class="section-sub">
+      Turn every card in this binder into an identity source. Each card gains a
+      “Send&nbsp;invite” action; once accepted, the person signs in as an account
+      linked to their card.
+    </p>
+
+    <div class="card">
+      <form method="post"
+            action="{{ url_for('binder.set_accounts', slug=workspace.slug, binder_slug=binder.slug) }}"
+            class="accounts-form">
+        <label class="radio-row">
+          <input type="radio" name="accounts_enabled" value="off"
+                 {% if binder.accounts_enabled not in ('agent', 'client') %}checked{% endif %}>
+          <span style="display:flex;flex-direction:column;gap:.1rem">
+            <strong>Disabled</strong>
+            <small style="color:var(--muted)">Cards in this binder can’t sign in.</small>
+          </span>
+        </label>
+        <label class="radio-row">
+          <input type="radio" name="accounts_enabled" value="agent"
+                 {% if binder.accounts_enabled == 'agent' %}checked{% endif %}>
+          <span style="display:flex;flex-direction:column;gap:.1rem">
+            <strong>Agent accounts</strong>
+            <small style="color:var(--muted)">Full workspace access (staff, employees, consultants).</small>
+          </span>
+        </label>
+        <label class="radio-row">
+          <input type="radio" name="accounts_enabled" value="client"
+                 {% if binder.accounts_enabled == 'client' %}checked{% endif %}>
+          <span style="display:flex;flex-direction:column;gap:.1rem">
+            <strong>Client accounts</strong>
+            <small style="color:var(--muted)">See only records related to their own card (clients, students, patients).</small>
+          </span>
+        </label>
+        <button type="submit">Save</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="settings-section">
     <h2 class="section-title">Statuses</h2>
     <p class="section-sub">
       Statuses are the columns on your board. Drag to reorder.

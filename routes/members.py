@@ -23,6 +23,9 @@ def _load(endpoint: str | None, values: dict[str, Any] | None) -> None:
     if slug is None:
         abort(404)
     load_workspace(slug)
+    # The member roster isn't a client surface.
+    if getattr(g, "workspace_role", None) == "client":
+        abort(403)
 
 
 @bp.url_defaults

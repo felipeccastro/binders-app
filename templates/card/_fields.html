@@ -113,7 +113,7 @@
                     {% include 'card/_rel_chip.html' %}
                   {% endwith %}
                 {% endfor %}
-                {% if candidates %}
+                {% if candidates and role != 'client' %}
                   <li>
                     <button type="button" class="rel-add-btn"
                             commandfor="rel-pick-{{ card.id }}-{{ f.id }}" command="show-modal">

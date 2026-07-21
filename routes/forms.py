@@ -1,4 +1,4 @@
-"""Form routes — both the public /f/<ws>/<form> page and the admin builder."""
+"""Form routes — both the public /f/<ws>/<binder>/<form> page and the admin builder."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from services.markdown import render_md
 
 
 # ---------------------------------------------------------------------------
-# Public-facing form: /f/<ws>/<form>
+# Public-facing form: /f/<ws>/<binder>/<form>
 # ---------------------------------------------------------------------------
 
 public_bp = Blueprint("forms_public", __name__, url_prefix="/f")
@@ -62,7 +62,9 @@ def _client_ip() -> str:
     return request.remote_addr or "0.0.0.0"
 
 
-def _load_public_form(ws_slug: str, form_slug: str) -> tuple[Workspace, Form]:
+def _load_public_form(
+    ws_slug: str, binder_slug: str, form_slug: str
+) -> tuple[Workspace, Form]:
     try:
         ws = Workspace.get(
             (Workspace.slug == ws_slug) & (Workspace.archived_at.is_null(True))
@@ -70,11 +72,15 @@ def _load_public_form(ws_slug: str, form_slug: str) -> tuple[Workspace, Form]:
     except DoesNotExist:
         abort(404)
     try:
+        # Form slugs are unique per binder, not per workspace, so the binder
+        # slug is required to identify a form unambiguously — every binder's
+        # "Intake form" otherwise shares the slug "intake-form".
         form = (
             Form.select()
             .join(Binder)
             .where(
                 (Binder.workspace == ws)
+                & (Binder.slug == binder_slug)
                 & (Form.slug == form_slug)
                 & (Form.archived_at.is_null(True))
                 & (Binder.archived_at.is_null(True))
@@ -86,10 +92,10 @@ def _load_public_form(ws_slug: str, form_slug: str) -> tuple[Workspace, Form]:
     return ws, form
 
 
-@public_bp.route("/<ws_slug>/<form_slug>", methods=["GET"])
+@public_bp.route("/<ws_slug>/<binder_slug>/<form_slug>", methods=["GET"])
 @public
-def show(ws_slug: str, form_slug: str) -> Any:
-    ws, form = _load_public_form(ws_slug, form_slug)
+def show(ws_slug: str, binder_slug: str, form_slug: str) -> Any:
+    ws, form = _load_public_form(ws_slug, binder_slug, form_slug)
     entries = expand_fields(form)
     return render_template(
         "forms/public.html",
@@ -102,10 +108,10 @@ def show(ws_slug: str, form_slug: str) -> Any:
     )
 
 
-@public_bp.route("/<ws_slug>/<form_slug>", methods=["POST"])
+@public_bp.route("/<ws_slug>/<binder_slug>/<form_slug>", methods=["POST"])
 @public
-def submit(ws_slug: str, form_slug: str) -> Any:
-    ws, form = _load_public_form(ws_slug, form_slug)
+def submit(ws_slug: str, binder_slug: str, form_slug: str) -> Any:
+    ws, form = _load_public_form(ws_slug, binder_slug, form_slug)
 
     # Honeypot: any value in `website` means we're talking to a bot.
     if request.form.get("website", "").strip():

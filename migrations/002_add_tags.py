@@ -8,17 +8,22 @@ on a database that predates tags simply adds the table and column.
 
 from peewee import ForeignKeyField
 
-from models import Card, Tag
+from models import Card, Tag, _column_exists
 
 
 def migrate(migrator, database, **kwargs):
+    # create_model is IF-NOT-EXISTS-safe. The Card.tag column, however, is
+    # already present on a freshly built DB (migration 001 creates every table
+    # from the live models, which now include Card.tag), so guard the ALTER —
+    # SQLite raises "duplicate column name" otherwise.
     migrator.create_model(Tag)
-    migrator.add_fields(
-        Card,
-        tag=ForeignKeyField(
-            Tag, backref="cards", null=True, on_delete="SET NULL"
-        ),
-    )
+    if not _column_exists("card", "tag_id"):
+        migrator.add_fields(
+            Card,
+            tag=ForeignKeyField(
+                Tag, backref="cards", null=True, on_delete="SET NULL"
+            ),
+        )
 
 
 def rollback(migrator, database, **kwargs):

@@ -14,6 +14,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import create_app  # noqa: E402
+import random  # noqa: E402
+
 from models import (  # noqa: E402
     Binder,
     Card,
@@ -21,8 +23,11 @@ from models import (  # noqa: E402
     FieldDef,
     FieldValue,
     Status,
+    Tag,
     User,
     Workspace,
+    seed_default_tags,
+    unique_card_slug,
 )
 from services.search import index_card  # noqa: E402
 
@@ -65,6 +70,7 @@ def make_card(
     card = Card.create(
         binder=binder,
         title=title,
+        slug=unique_card_slug(binder, title),
         description_md=description,
         status=s,
         assignee=assignee,
@@ -580,12 +586,33 @@ def seed_side_hustle() -> None:
         make_card(tasks_b, title, status, description=notes, due=due)
 
 
+def assign_random_tags() -> None:
+    """Give every card a random tag from its binder's tags.
+
+    Tags themselves are created by the workspace templates; make_card predates
+    the tag feature and never set Card.tag, so without this pass every seeded
+    card is untagged and the default List view (grouped by tag) shows one big
+    "Untagged" pile. A binder created outside a template (e.g. side-hustle) may
+    have no tags yet — seed the defaults there so its cards can be tagged too.
+    """
+    for binder in Binder.select():
+        tags = list(
+            Tag.select().where(Tag.binder == binder).order_by(Tag.position, Tag.id)
+        )
+        if not tags:
+            tags = seed_default_tags(binder)
+        for card in Card.select().where(Card.binder == binder):
+            card.tag = random.choice(tags)
+            card.save()
+
+
 def main() -> None:
     app = create_app()
     with app.app_context():
         seed_acme_school()
         seed_acme_saas()
         seed_side_hustle()
+        assign_random_tags()
         # Quick totals.
         for ws in Workspace.select():
             for b in Binder.select().where(Binder.workspace == ws):

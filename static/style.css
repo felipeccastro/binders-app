@@ -1325,7 +1325,8 @@ dialog::backdrop {
   .task-dialog .task-attachments,
   .task-dialog .task-comments,
   .task-dialog .task-activity,
-  .task-dialog .task-related {
+  .task-dialog .task-related,
+  .task-dialog .task-account {
     padding-left: 0.75rem;
     padding-right: 0.75rem;
   }
@@ -2274,6 +2275,14 @@ dialog::backdrop {
   flex-direction: column;
   gap: 0.875rem;
 }
+
+/* Account panel: sits outside the auto-saving card form, so it needs the same
+   horizontal inset as the body plus a divider (mirrors .task-related). */
+.task-account {
+  padding: 1rem 1.75rem 1.25rem;
+  border-top: 1px solid var(--border-soft);
+}
+.task-account .task-account-form { margin-top: 0.5rem; }
 
 .related-group {
   background: var(--page-bg);

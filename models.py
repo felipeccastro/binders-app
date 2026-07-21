@@ -9,6 +9,7 @@ from peewee import (
     DatabaseProxy,
     DateField,
     DateTimeField,
+    DeferredForeignKey,
     FloatField,
     ForeignKeyField,
     IntegerField,
@@ -102,7 +103,20 @@ class WorkspaceMember(BaseModel):
     id = AutoField()
     workspace = ForeignKeyField(Workspace, backref="members", on_delete="CASCADE")
     user = ForeignKeyField(User, backref="memberships", on_delete="CASCADE")
-    role = CharField(default="member")  # owner | admin | member
+    role = CharField(default="member")  # owner | admin | member | client
+    # Account-enabled binders (see Binder.accounts_enabled) let a card become an
+    # identity source: the person is tracked as a card AND can sign in. When that
+    # happens their membership points back at the card that represents them. Null
+    # for ordinary staff members who aren't tied to any card. "Agent" accounts get
+    # role=member (full workspace scope); "client" accounts get role=client (they
+    # see only cards related to their own card — see services/visibility.py).
+    card = DeferredForeignKey(
+        "Card",  # forward ref: Card is defined below
+        backref="account_memberships",
+        null=True,
+        on_delete="SET NULL",
+        column_name="card_id",
+    )
     created_at = DateTimeField(default=datetime.datetime.now)
 
     class Meta:
@@ -122,6 +136,11 @@ class Binder(BaseModel):
     name = CharField()
     icon = CharField(default="folder")
     type = CharField(default="standard")  # standard | user
+    # When set, every card in this binder becomes an identity source: it gains a
+    # "Send Invite" action and, once accepted, the invitee signs in as an account
+    # linked to that card. "agent" → member-level (full workspace) access;
+    # "client" → scoped to cards related to their own card. See WorkspaceMember.card.
+    accounts_enabled = CharField(default="off")  # off | agent | client
     position = IntegerField(default=0)
     archived_at = DateTimeField(null=True)
     created_by = ForeignKeyField(User, backref="created_binders", null=True)
@@ -391,6 +410,12 @@ class Invite(BaseModel):
     email = CharField()
     token = CharField(unique=True)
     role = CharField(default="member")
+    # Set when this invite comes from an account-enabled binder's card ("Send
+    # Invite"): on acceptance the new member is linked back to this card. Null for
+    # ordinary workspace-member invites. See routes/auth.register.
+    # Card is already defined above, so a concrete FK works here (unlike
+    # WorkspaceMember.card, which must defer because it precedes Card).
+    card = ForeignKeyField(Card, backref="invites", null=True, on_delete="CASCADE")
     invited_by = ForeignKeyField(User, backref="sent_invites")
     accepted = BooleanField(default=False)
     created_at = DateTimeField(default=datetime.datetime.now)
