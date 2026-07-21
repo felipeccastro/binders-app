@@ -26,7 +26,7 @@
   {% endfor %}
 
   {% if form %}
-    {% set public_url = url_for('forms_public.show', ws_slug=workspace.slug, form_slug=form.slug, _external=True) %}
+    {% set public_url = url_for('forms_public.show', ws_slug=workspace.slug, binder_slug=binder.slug, form_slug=form.slug, _external=True) %}
     <section class="form-share">
       <div class="form-share-head">
         <svg class="form-share-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"

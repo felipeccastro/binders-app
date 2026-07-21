@@ -231,7 +231,7 @@ activity tracking.
 - Build **public intake forms** per binder: choose whether to collect a
   title/description, which custom fields to expose, and defaults (status,
   assignee). Forms have Markdown intro and success messages.
-- Forms are reachable without logging in at `/f/<workspace>/<form>`. A
+- Forms are reachable without logging in at `/f/<workspace>/<binder>/<form>`. A
   submission creates a card in the target binder with the provided values.
 - Spam protection: per-IP rate limiting (6 / 10 min) and a hidden honeypot
   field.

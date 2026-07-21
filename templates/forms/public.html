@@ -22,7 +22,7 @@
         <div class="alert error">{{ err }}</div>
       {% endfor %}
 
-      <form method="post" data-turbo="false" action="{{ url_for('forms_public.submit', ws_slug=workspace.slug, form_slug=form.slug) }}"
+      <form method="post" data-turbo="false" action="{{ url_for('forms_public.submit', ws_slug=workspace.slug, binder_slug=form.binder.slug, form_slug=form.slug) }}"
             class="public-form" autocomplete="off">
         {# Honeypot — bots fill anything they see; legit users never touch it #}
         <div class="hp" aria-hidden="true">
