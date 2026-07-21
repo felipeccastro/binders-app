@@ -76,7 +76,7 @@ def main() -> None:
         init_db()
         user = User.create(
             name="Test User",
-            email="test@example.com",
+            email="demo@example.com",
             password=generate_password_hash("password"),
         )
         create_workspace(user, "acme-school", "Acme School", "school")
@@ -85,11 +85,12 @@ def main() -> None:
         seed_sample.seed_acme_school()
         seed_sample.seed_acme_saas()
         seed_sample.seed_side_hustle()
+        seed_sample.assign_random_tags()
 
         for workspace in Workspace.select().order_by(Workspace.id):
             binder_count = Binder.select().where(Binder.workspace == workspace).count()
             print(f"{workspace.slug}: {binder_count} binders")
-        print("login: test@example.com / password")
+        print("login: demo@example.com / password")
 
 
 if __name__ == "__main__":
