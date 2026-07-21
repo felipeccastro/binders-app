@@ -42,19 +42,30 @@
   </script>
   <script>
     (function () {
-      var meta = document.querySelector('meta[name="csrf-token"]');
-      var token = meta && meta.getAttribute('content');
-      if (!token) return;
+      // Read the token LIVE from the meta tag every time, never captured once:
+      // Turbo swaps the <body> and re-renders the <head> on navigation without
+      // re-running this script, and login rotates the session token. A token
+      // captured at first load goes stale after login, so the first POST on a
+      // Turbo-navigated page fails CSRF (400) until a full reload re-runs this.
+      function currentToken() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        return meta && meta.getAttribute('content');
+      }
 
       function stamp(form) {
         if (!form || !form.method || form.method.toLowerCase() === 'get') return;
-        if (!form.querySelector('input[name="_csrf_token"]')) {
-          var input = document.createElement('input');
+        var token = currentToken();
+        if (!token) return;
+        var input = form.querySelector('input[name="_csrf_token"]');
+        if (!input) {
+          input = document.createElement('input');
           input.type = 'hidden';
           input.name = '_csrf_token';
-          input.value = token;
           form.appendChild(input);
         }
+        // Always refresh to the current token — a form may have been stamped on
+        // a prior page whose token has since rotated.
+        input.value = token;
       }
 
       // Stamp the token into every POST form up front, on initial load and on
@@ -82,8 +93,9 @@
         var url = (typeof input === 'string') ? input : (input && input.url) || window.location.href;
         var sameOrigin = new URL(url, window.location.href).origin === window.location.origin;
         if (sameOrigin && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+          var token = currentToken();
           var headers = new Headers(init.headers || {});
-          if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', token);
+          if (token && !headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', token);
           init.headers = headers;
         }
         return nativeFetch(input, init);
