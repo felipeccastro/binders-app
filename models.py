@@ -601,11 +601,30 @@ DEFAULT_VIEWS: list[tuple[str, str, dict]] = [
 ]
 
 
-def seed_default_views(binder: Binder) -> list["View"]:
+def seed_default_views(
+    binder: Binder, view_spec: dict | None = None
+) -> list["View"]:
+    """Create a binder's initial main view.
+
+    Pass ``view_spec`` (``{"kind": ..., "config": {...}}``, e.g. from a
+    template) to override the default List-grouped-by-tag view — for
+    example a status-grouped board (kanban) or a table.
+    """
     import json as _json
 
+    if view_spec:
+        views = [
+            (
+                "Main",
+                view_spec.get("kind", "list"),
+                view_spec.get("config") or {},
+            )
+        ]
+    else:
+        views = DEFAULT_VIEWS
+
     rows: list[View] = []
-    for pos, (name, kind, cfg) in enumerate(DEFAULT_VIEWS):
+    for pos, (name, kind, cfg) in enumerate(views):
         rows.append(
             View.create(
                 binder=binder,

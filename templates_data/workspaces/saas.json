@@ -299,7 +299,13 @@
             }
           ]
         }
-      ]
+      ],
+      "view": {
+        "kind": "board",
+        "config": {
+          "group_by": "status"
+        }
+      }
     },
     {
       "name": "Support",
@@ -430,7 +436,13 @@
             }
           ]
         }
-      ]
+      ],
+      "view": {
+        "kind": "board",
+        "config": {
+          "group_by": "status"
+        }
+      }
     },
     {
       "name": "Finance",
@@ -512,7 +524,10 @@
             }
           ]
         }
-      ]
+      ],
+      "view": {
+        "kind": "table"
+      }
     },
     {
       "name": "Product",

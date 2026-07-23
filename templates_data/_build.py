@@ -244,6 +244,8 @@ def build_workspace(slug: str, name: str, description: str, binders_spec: list[d
             binder["tags"] = build_tags(tag_names)
         if spec.get("automations"):
             binder["automations"] = spec["automations"]
+        if spec.get("view"):
+            binder["view"] = spec["view"]
         binders.append(binder)
     return {
         "slug": slug,
@@ -279,7 +281,8 @@ SAAS = build_workspace(
              "via_relation_key": "invoices", "target_field_key": "amount",
              "aggregation": "sum", "result_type": "number"},
         ]},
-        {"name": "Sales", "slug": "sales", "icon": "trending-up", "statuses": [
+        {"name": "Sales", "slug": "sales", "icon": "trending-up",
+         "view": {"kind": "board", "config": {"group_by": "status"}}, "statuses": [
             "New", "Contacted", "Proposal", "Negotiation", "Won", "Lost",
         ], "fields": [
             "company", "contact_name", "value", "expected_close_date",
@@ -294,7 +297,8 @@ SAAS = build_workspace(
              "actions": [{"type": "notify_assignee",
                           "config": {"message": "{title} was marked won. Create the onboarding handoff."}}]},
         ]},
-        {"name": "Support", "slug": "support", "icon": "headphones", "statuses": [
+        {"name": "Support", "slug": "support", "icon": "headphones",
+         "view": {"kind": "board", "config": {"group_by": "status"}}, "statuses": [
             "New", "Triaged", "Waiting", "Resolved",
         ], "fields": [
             "severity", "client_relation", "assignee", "due_date",
@@ -313,7 +317,8 @@ SAAS = build_workspace(
         ]},
         # Finance loses `client_relation` — Clients now defines the relation
         # forward, which lets us roll up invoices on the Client card.
-        {"name": "Finance", "slug": "finance", "icon": "dollar-sign", "statuses": [
+        {"name": "Finance", "slug": "finance", "icon": "dollar-sign",
+         "view": {"kind": "table"}, "statuses": [
             "Draft", "Pending", "Paid", "Overdue",
         ], "fields": [
             "amount", "due_date", "paid_date",

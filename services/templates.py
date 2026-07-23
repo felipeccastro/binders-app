@@ -273,7 +273,7 @@ def apply_template(
                 color=t.get("color", "gray"),
                 position=t_pos,
             )
-        seed_default_views(binder)
+        seed_default_views(binder, spec.get("view"))
 
     # Pass 2: custom fields — defer rollups so target fields exist first.
     # binder_field_keys[binder_id][field_key] = field_id
