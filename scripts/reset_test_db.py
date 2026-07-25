@@ -54,6 +54,17 @@ def create_workspace(user: User, slug: str, name: str, template: str) -> Workspa
     return workspace
 
 
+def create_admin_workspace() -> None:
+    user = User.create(
+        name="Binders Admin",
+        email="service@binders.app",
+        password=generate_password_hash("password"),
+    )
+    workspace = Workspace.create(slug="admin", name="Binders", owner=user)
+    WorkspaceMember.create(workspace=workspace, user=user, role="owner")
+    apply_template(workspace, "saas", user)
+
+
 def create_side_hustle(user: User) -> None:
     workspace = Workspace.create(slug="side-hustle", name="Side Hustle", owner=user)
     WorkspaceMember.create(workspace=workspace, user=user, role="owner")
@@ -82,6 +93,7 @@ def main() -> None:
         create_workspace(user, "acme-school", "Acme School", "school")
         create_workspace(user, "acme-saas", "Acme SaaS", "saas")
         create_side_hustle(user)
+        create_admin_workspace()
         seed_sample.seed_acme_school()
         seed_sample.seed_acme_saas()
         seed_sample.seed_side_hustle()
