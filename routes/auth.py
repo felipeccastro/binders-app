@@ -31,6 +31,7 @@ from models import (
     unique_workspace_slug,
 )
 from services import google_oauth
+from services.admin_workspace import record_signup_as_client
 from services.auth import login_user, membership, public, user_workspaces
 from services.google_oauth import GoogleOAuthError
 from services.mailer import Mailer, MailerError
@@ -199,6 +200,8 @@ def setup() -> Any:
             return render_template(
                 "auth/setup.html", templates=list_templates()
             )
+
+        record_signup_as_client(user, company=org)
 
         workspace = Workspace.create(
             slug=unique_workspace_slug(org),
@@ -528,6 +531,7 @@ def google_callback() -> Any:
         # set one in Settings (or via the reset flow), after which either method
         # works for the same account.
         user = User.create(name=name, email=email, password="")
+        record_signup_as_client(user)
         created = True
 
     login_user(user)
