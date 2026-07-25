@@ -70,6 +70,8 @@
   .lp-lede { font-size: 1.18rem; color: var(--muted-hi); max-width: 34ch; margin: 0 0 1.9rem; }
   .lp-cta-row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
   .lp-cta-note { font-size: .85rem; color: var(--muted); margin-top: 1rem; }
+  .lp-link { color: var(--indigo); text-decoration: underline; text-underline-offset: 2px; }
+  .lp-link:hover { color: var(--text); }
 
   /* ── Hero product mock ── */
   .lp-mock {
@@ -189,6 +191,7 @@
 {% block body %}
 {% set signup_url = url_for('auth.setup') %}
 {% set login_url = url_for('auth.login') %}
+{% set demo_url = url_for('auth.login', demo=1) %}
 <div class="lp">
 
   <!-- Nav -->
@@ -199,6 +202,7 @@
       </a>
       <nav class="lp-nav-links">
         <a class="lp-btn lp-btn-ghost lp-hide-sm" href="#features">Features</a>
+        <a class="lp-btn lp-btn-ghost lp-hide-sm" href="{{ demo_url }}">View demo</a>
         <a class="lp-btn lp-btn-ghost" href="{{ login_url }}">Log in</a>
         <a class="lp-btn lp-btn-primary" href="{{ signup_url }}">Get started</a>
       </nav>
@@ -216,7 +220,7 @@
           <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Build your workspace</a>
           <a class="lp-btn lp-btn-ghost lp-btn-lg" href="{{ login_url }}">Log in</a>
         </div>
-        <p class="lp-cta-note">Start from a prompt, a template, or a spreadsheet — or just jot a note and let AI file it. No setup, no workflow engineering.</p>
+        <p class="lp-cta-note">Start from a prompt, a template, or a spreadsheet — or just jot a note and let AI file it. No setup, no workflow engineering. Or <a class="lp-link" href="{{ demo_url }}">view a live demo</a> — no account needed.</p>
       </div>
 
       <!-- Product mock -->

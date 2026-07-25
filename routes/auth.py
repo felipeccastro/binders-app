@@ -52,6 +52,12 @@ _reset_email_limit = RateLimiter(max_hits=3, window_seconds=900)  # 3 / 15 min /
 _login_ip_limit = RateLimiter(max_hits=10, window_seconds=900)    # 10 / 15 min / IP
 _login_email_limit = RateLimiter(max_hits=5, window_seconds=900)  # 5 / 15 min / email
 
+# Seeded by scripts/reset_test_db.py. The landing page's "View demo" link
+# opens /login?demo=1, which prefills these — kept as a flag rather than
+# passing the password in the query string.
+DEMO_EMAIL = "demo@example.com"
+DEMO_PASSWORD = "password"
+
 
 def _password_error(password: str) -> str | None:
     if len(password) < _MIN_PASSWORD_LEN:
@@ -143,8 +149,13 @@ def login() -> Any:
         except DoesNotExist:
             pass
         flash("Invalid email or password.", "error")
+        return render_template("auth/login.html")
 
-    return render_template("auth/login.html")
+    prefill_email = DEMO_EMAIL if request.args.get("demo") else ""
+    prefill_password = DEMO_PASSWORD if request.args.get("demo") else ""
+    return render_template(
+        "auth/login.html", prefill_email=prefill_email, prefill_password=prefill_password
+    )
 
 
 @bp.route("/logout", methods=["POST"])
