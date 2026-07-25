@@ -80,29 +80,36 @@ def create_side_hustle(user: User) -> None:
     seed_default_views(binder)
 
 
+def seed_all() -> None:
+    """Wipe and reseed the database. Assumes an app context is already active
+    (the caller either entered one itself, as main() does for CLI use, or is
+    already inside one, as a live Flask request handler is)."""
+    drop_everything()
+    init_db()
+    user = User.create(
+        name="Test User",
+        email="demo@example.com",
+        password=generate_password_hash("password"),
+    )
+    create_workspace(user, "acme-school", "Acme School", "school")
+    create_workspace(user, "acme-saas", "Acme SaaS", "saas")
+    create_side_hustle(user)
+    create_admin_workspace()
+    seed_sample.seed_acme_school()
+    seed_sample.seed_acme_saas()
+    seed_sample.seed_side_hustle()
+    seed_sample.assign_random_tags()
+
+    for workspace in Workspace.select().order_by(Workspace.id):
+        binder_count = Binder.select().where(Binder.workspace == workspace).count()
+        print(f"{workspace.slug}: {binder_count} binders")
+    print("login: demo@example.com / password")
+
+
 def main() -> None:
     app = create_app()
     with app.app_context():
-        drop_everything()
-        init_db()
-        user = User.create(
-            name="Test User",
-            email="demo@example.com",
-            password=generate_password_hash("password"),
-        )
-        create_workspace(user, "acme-school", "Acme School", "school")
-        create_workspace(user, "acme-saas", "Acme SaaS", "saas")
-        create_side_hustle(user)
-        create_admin_workspace()
-        seed_sample.seed_acme_school()
-        seed_sample.seed_acme_saas()
-        seed_sample.seed_side_hustle()
-        seed_sample.assign_random_tags()
-
-        for workspace in Workspace.select().order_by(Workspace.id):
-            binder_count = Binder.select().where(Binder.workspace == workspace).count()
-            print(f"{workspace.slug}: {binder_count} binders")
-        print("login: demo@example.com / password")
+        seed_all()
 
 
 if __name__ == "__main__":

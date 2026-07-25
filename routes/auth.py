@@ -24,6 +24,7 @@ from models import (
     User,
     Workspace,
     WorkspaceMember,
+    is_postgres,
     seed_default_statuses,
     seed_default_views,
     slugify,
@@ -131,7 +132,15 @@ def _seed_from_description(workspace: Workspace, user: User, description: str):
 @public
 def login() -> Any:
     if User.select().count() == 0:
-        return redirect(url_for("auth.setup"))
+        if is_postgres():
+            return redirect(url_for("auth.setup"))
+        # Local/dev SQLite database with nothing in it yet — self-heal by
+        # reseeding rather than bouncing to /setup, so a fresh clone can just
+        # hit "View demo" without anyone having to remember to run the seed
+        # script first. Never done against Postgres (production).
+        from scripts.reset_test_db import seed_all
+
+        seed_all()
 
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
