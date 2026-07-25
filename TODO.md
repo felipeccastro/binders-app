@@ -29,12 +29,16 @@
 . Performance test (large seed)
     . open one card per page instead of load all
 
+. add Demo button to landing page
+
 - hide comments from view by default (remember choice)
     add toggle comments icon in top right corner
     centralize page
     attachments become round button in lower right corner of description
 - remove due date from seed fields
-    - delete becomes trash icon in top right corner
+    - remove Overdue and Due Soon from dashboard 
+    - replace with Recent and Pinned (more binders-like)
+- delete becomes archive icon in top right corner
 
 - fields are only title/description/type/status at first
   type/status are only small inline tags (between title and description)
@@ -63,28 +67,33 @@ paste a bunch of links and ask AI to create cards for each
 
 - add attachments to the capture anything input
 - extract picture/details from link, auto categorize using title etc
-- ask AI for a specific card: aside column like comments but with chat for this card
+? ask AI for a specific card: aside column like comments but with chat for this card
 
-- Register page
-    - public form
-    - Canonical Binder - Clients
+Admin Binders:
+. Register page
+    . signup
+    . Canonical Binder - Clients
 - Help / support
-    - Canonical Binder - Support 
+    - contact support modal
+    . Canonical Binder - Support
 - Billing
-    - Canonical Binder - Finance
+    - generate repeat invoices
+    . Canonical Binder - Finance
 - Stripe setup
 
-- Limits per tier (AI chats, uploads, rows)
+- Limits per tier (AI chats, uploads, cards)
+    - free up to 300 cards
 
 - Production environment
 - Offsite Backup Backblaze
 - Save attachments to Postgres or Backblaze
 - Wire app domain
 
-- show to Rachel 
+- show to Rachel
 
-- Demo site
-    - Reset every hour
+. Demo site
+    . link from landing
+    - readonly (save no changes)
 
 Launch
 - Hacker News
