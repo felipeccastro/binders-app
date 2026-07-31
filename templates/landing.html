@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Binders — the AI workspace that builds itself around your work{% endblock %}
+{% block title %}Binders — the client tracker your clients can log into{% endblock %}
 
 {% block head %}
 <style>
@@ -213,23 +213,23 @@
   <section class="lp-hero">
     <div class="lp-wrap lp-hero-grid">
       <div>
-        <span class="lp-eyebrow"><span class="dot"></span> The AI workspace that adapts to how you work</span>
-        <h1 class="lp-h1">Describe your work. <span class="lp-grad-text">Watch Binders build it.</span></h1>
-        <p class="lp-lede">No fixed fields, no rigid categories. Tell Binders what you do and it shapes the boards, fields, and connections around it — your clients, cases, inventory, whatever you actually run on.</p>
+        <span class="lp-eyebrow"><span class="dot"></span> For agencies, consultancies, clinics & studios</span>
+        <h1 class="lp-h1">The client tracker <span class="lp-grad-text">your clients can log into.</span></h1>
+        <p class="lp-lede">Track clients, projects, and invoices on one board — then send any client a login. They see exactly their own work: no other clients, no separate portal tool, no status-update emails.</p>
         <div class="lp-cta-row">
-          <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Build your workspace</a>
+          <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Start free</a>
           <a class="lp-btn lp-btn-ghost lp-btn-lg" href="{{ login_url }}">Log in</a>
         </div>
-        <p class="lp-cta-note">Start from a prompt, a template, or a spreadsheet — or just jot a note and let AI file it. No setup, no workflow engineering. Or <a class="lp-link" href="{{ demo_url }}">view a live demo</a> — no account needed.</p>
+        <p class="lp-cta-note">Describe your business and the AI builds the workspace — clients, projects, intake forms, the lot. Or start from a template or a spreadsheet. <a class="lp-link" href="{{ demo_url }}">View a live demo</a> — no account needed.</p>
       </div>
 
       <!-- Product mock -->
       <div class="lp-mock" aria-hidden="true">
-        <div class="lp-mock-bar"><i></i><i></i><i></i><span>New workspace · from a prompt</span></div>
+        <div class="lp-mock-bar"><i></i><i></i><i></i><span>Clients · your pipeline, with a portal per card</span></div>
         <div class="lp-prompt">
-          <svg class="lp-spark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
-          <span class="lp-typed">"Track my clients, their onboarding, and billing"</span>
-          <span class="lp-built"><span class="lp-sdot s-green"></span> built</span>
+          <svg class="lp-spark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg>
+          <span class="lp-typed">Invite sent to chris@acmestudio.com</span>
+          <span class="lp-built"><span class="lp-sdot s-green"></span> portal active</span>
         </div>
         <div class="lp-board">
           <div class="lp-col">
@@ -255,48 +255,61 @@
   <section class="lp-section alt">
     <div class="lp-wrap lp-split">
       <div>
-        <p class="lp-kicker">Why nothing fits</p>
-        <h2 class="lp-h2">Every tool makes you work its way.</h2>
-        <p class="lp-sub">Each app forces its own shape onto your work, so it ends up scattered across five places that don’t connect. Binders flips it around — it molds to what you do and pulls the scatter into one workspace, without enterprise software or a migration project.</p>
+        <p class="lp-kicker">Why another tool</p>
+        <h2 class="lp-h2">Your work is in one place. Your clients are everywhere else.</h2>
+        <p class="lp-sub">The board knows the project, the spreadsheet knows the invoice — and the client knows neither, so they're in your inbox asking for an update. Binders keeps the work and the client in the same system, where they can see it themselves.</p>
       </div>
       <ul class="lp-list">
-        <li><span class="x">✕</span> A board for work</li>
-        <li><span class="x">✕</span> A spreadsheet for billing</li>
-        <li><span class="x">✕</span> Another spreadsheet for clients</li>
-        <li><span class="x">✕</span> Support messages somewhere else</li>
-        <li><span class="x">✕</span> Onboarding docs scattered around</li>
-        <li><span class="k">✓</span> <strong style="color:var(--text)">One connected workspace in Binders</strong></li>
+        <li><span class="x">✕</span> A board for projects</li>
+        <li><span class="x">✕</span> A spreadsheet for invoices</li>
+        <li><span class="x">✕</span> Status updates typed into email</li>
+        <li><span class="x">✕</span> Intake in a separate forms tool</li>
+        <li><span class="x">✕</span> “Can you resend that file?”</li>
+        <li><span class="k">✓</span> <strong style="color:var(--text)">One workspace — with a login for every client</strong></li>
       </ul>
     </div>
   </section>
 
-  <!-- Quick capture: nothing → organized automatically -->
+  <!-- Client portal: every card can be a login -->
   <section class="lp-section">
     <div class="lp-wrap lp-split">
       <div>
-        <p class="lp-kicker">From nothing to organized</p>
-        <h2 class="lp-h2">Dump a thought. It files itself.</h2>
-        <p class="lp-sub">Type anything into the capture box — a name, a task, a whole paragraph. The AI reads it, picks the right binder, writes a clean title, tags it, and fills the fields it can infer. You start with a blank workspace and end up with an organized system, without deciding where anything goes.</p>
+        <p class="lp-kicker">The portal is built in</p>
+        <h2 class="lp-h2">Every card can become a login.</h2>
+        <p class="lp-sub">Enable accounts on your Clients binder and each card grows a <strong style="color:var(--text)">Send invite</strong> button. Your client signs in to the same workspace — scoped to their own card and the work linked to it. Other clients simply don't exist for them.</p>
         <ul class="lp-list">
-          <li><span class="k">✓</span> Routed to the right binder automatically</li>
-          <li><span class="k">✓</span> Titled, tagged, and filled from context</li>
-          <li><span class="k">✓</span> Nothing fits? It starts a Notes binder for you</li>
+          <li><span class="k">✓</span> They see their card, plus their linked projects & invoices</li>
+          <li><span class="k">✓</span> No cross-client leakage — visibility is one link deep, enforced everywhere</li>
+          <li><span class="k">✓</span> Staff tools stay staff-only: search, exports, other binders</li>
         </ul>
       </div>
       <div class="lp-mock" aria-hidden="true">
-        <div class="lp-mock-bar"><i></i><i></i><i></i><span>Dashboard · quick capture</span></div>
-        <div class="lp-capture-in">
-          <svg class="lp-spark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
-          <span>Chris Carter — new tenant, unit 4B, lease starts Aug 1</span>
-        </div>
-        <div class="lp-capture-arrow">↓ filed automatically</div>
-        <div class="lp-filed">
+        <div class="lp-mock-bar"><i></i><i></i><i></i><span>Clients · Acme Studio</span></div>
+        <div class="lp-filed" style="margin:.9rem">
           <div class="lp-card">
-            <b>Chris Carter</b>
+            <b>Acme Studio</b>
             <div class="lp-chips">
-              <span class="lp-chip-t"><span class="lp-sdot s-blue"></span> Tenants</span>
-              <span class="lp-chip-t">Unit 4B</span>
-              <span class="lp-chip-t">Lease · Aug 1</span>
+              <span class="lp-chip-t"><span class="lp-sdot s-amber"></span> Active</span>
+              <span class="lp-chip-t">2 projects</span>
+              <span class="lp-chip-t">Invoice #42 · unpaid</span>
+            </div>
+          </div>
+        </div>
+        <div class="lp-capture-arrow">↓ Send invite → chris@acmestudio.com signs in</div>
+        <div class="lp-mock-bar" style="border-top:1px solid var(--border-soft)"><i></i><i></i><i></i><span>Chris's view · only Acme's work</span></div>
+        <div class="lp-filed" style="margin:.9rem">
+          <div class="lp-card">
+            <b>Website redesign</b>
+            <div class="lp-chips">
+              <span class="lp-chip-t"><span class="lp-sdot s-blue"></span> In progress</span>
+              <span class="lp-chip-t">Due Aug 15</span>
+            </div>
+          </div>
+          <div class="lp-card" style="margin-top:.55rem">
+            <b>Invoice #42</b>
+            <div class="lp-chips">
+              <span class="lp-chip-t"><span class="lp-sdot s-amber"></span> Sent</span>
+              <span class="lp-chip-t">$2,400</span>
             </div>
           </div>
         </div>
@@ -334,19 +347,36 @@
     </div>
   </section>
 
-  <!-- Connected records -->
+  <!-- Quick capture: nothing → organized automatically -->
   <section class="lp-section">
-    <div class="lp-wrap">
-      <p class="lp-kicker">One workspace, every role</p>
-      <h2 class="lp-h2">Everyone sees their own view of the same work.</h2>
-      <p class="lp-sub">Give each person a view built for their role — filtered boards, personal dashboards, and the right permissions — while the whole team works off the same connected data. No exports, no copies, no version drift.</p>
-      <div class="lp-connect">
-        <span class="lp-node center">One shared workspace</span>
-        <span class="lp-node">Sales → pipeline</span>
-        <span class="lp-node">Support → tickets</span>
-        <span class="lp-node">Finance → billing</span>
-        <span class="lp-node">Ops → delivery board</span>
-        <span class="lp-node">Leadership → dashboards</span>
+    <div class="lp-wrap lp-split">
+      <div>
+        <p class="lp-kicker">From nothing to organized</p>
+        <h2 class="lp-h2">Dump a thought. It files itself.</h2>
+        <p class="lp-sub">Type anything into the capture box — a name, a task, a whole paragraph. The AI reads it, picks the right binder, writes a clean title, tags it, and fills the fields it can infer. Notes from a client call become records, without deciding where anything goes.</p>
+        <ul class="lp-list">
+          <li><span class="k">✓</span> Routed to the right binder automatically</li>
+          <li><span class="k">✓</span> Titled, tagged, and filled from context</li>
+          <li><span class="k">✓</span> Nothing fits? It starts a Notes binder for you</li>
+        </ul>
+      </div>
+      <div class="lp-mock" aria-hidden="true">
+        <div class="lp-mock-bar"><i></i><i></i><i></i><span>Dashboard · quick capture</span></div>
+        <div class="lp-capture-in">
+          <svg class="lp-spark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+          <span>Chris Carter — new tenant, unit 4B, lease starts Aug 1</span>
+        </div>
+        <div class="lp-capture-arrow">↓ filed automatically</div>
+        <div class="lp-filed">
+          <div class="lp-card">
+            <b>Chris Carter</b>
+            <div class="lp-chips">
+              <span class="lp-chip-t"><span class="lp-sdot s-blue"></span> Tenants</span>
+              <span class="lp-chip-t">Unit 4B</span>
+              <span class="lp-chip-t">Lease · Aug 1</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -355,27 +385,32 @@
   <section class="lp-section alt" id="features">
     <div class="lp-wrap">
       <div class="lp-center" style="max-width:720px">
-        <p class="lp-kicker">Bends to fit your work</p>
+        <p class="lp-kicker">Runs your whole client operation</p>
         <h2 class="lp-h2">Everything you need, nothing you don’t.</h2>
-        <p class="lp-sub lp-center">Powerful where it counts, lightweight everywhere else.</p>
+        <p class="lp-sub lp-center">The ops half is as strong as the portal half.</p>
       </div>
       <div class="lp-features">
+        <div class="lp-feature">
+          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg></div>
+          <h3>Client portal & onboarding</h3>
+          <p>Send an invite from any card and your client signs in to a scoped view of just their own work — no separate app to set up, no cross-client leakage.</p>
+        </div>
+        <div class="lp-feature">
+          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+          <h3>Intake forms, comments & files</h3>
+          <p>Public forms turn new-client intake and requests into cards automatically; collaborate with @mentions, attachments, activity history, and notifications.</p>
+        </div>
+        <div class="lp-feature">
+          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v4H4z"/><path d="M4 12h10v8H4z"/><path d="M18 12h2v8h-2z"/></svg></div>
+          <h3>Custom fields & rollups</h3>
+          <p>Text, dates, selects, relations — plus formula and rollup fields that put totals like “unpaid invoices” right on the client’s card.</p>
+        </div>
         <div class="lp-feature">
           <div class="lp-ficon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
           </div>
           <h3>Board, table & list views</h3>
           <p>See the same data as a kanban board, a spreadsheet-style table, or a grouped list — with saved filters and sorting.</p>
-        </div>
-        <div class="lp-feature">
-          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v4H4z"/><path d="M4 12h10v8H4z"/><path d="M18 12h2v8h-2z"/></svg></div>
-          <h3>Custom fields & rollups</h3>
-          <p>Text, dates, selects, relations, and computed formula & rollup fields that aggregate across linked cards.</p>
-        </div>
-        <div class="lp-feature">
-          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 1 3 3v1a6 6 0 0 1 6 6 9 9 0 0 1-9 9 9 9 0 0 1-9-9 6 6 0 0 1 6-6V5a3 3 0 0 1 3-3z"/></svg></div>
-          <h3>AI that builds for you</h3>
-          <p>Describe what you need and it creates the boards, cards, fields, and automations — or ask it anything about your workspace. Runs on OpenAI or a local model.</p>
         </div>
         <div class="lp-feature">
           <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M8 16l3-4 3 2 4-6"/></svg></div>
@@ -385,12 +420,12 @@
         <div class="lp-feature">
           <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div>
           <h3>Spreadsheet import & export</h3>
-          <p>Upload CSV or Excel — including multi-sheet workbooks — and Binders builds the cards, fields, and structure. Export anytime.</p>
+          <p>Bring your client list from CSV or Excel — multi-sheet workbooks too — and Binders builds the cards, fields, and structure. Export anytime.</p>
         </div>
         <div class="lp-feature">
-          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
-          <h3>Forms, comments & files</h3>
-          <p>Public intake forms create cards automatically; collaborate with @mentions, attachments, activity history, and notifications.</p>
+          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 1 3 3v1a6 6 0 0 1 6 6 9 9 0 0 1-9 9 9 9 0 0 1-9-9 6 6 0 0 1 6-6V5a3 3 0 0 1 3-3z"/></svg></div>
+          <h3>AI that builds for you</h3>
+          <p>Describe your business and it creates the binders, cards, fields, and automations — or ask it anything about your workspace. Runs on OpenAI or a local model.</p>
         </div>
         <div class="lp-feature">
           <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg></div>
@@ -401,11 +436,6 @@
           <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div>
           <h3>Quick capture</h3>
           <p>Jot a note and the AI files it in the right binder — with a title, a tag, and fields filled from context. From blank to organized, automatically.</p>
-        </div>
-        <div class="lp-feature">
-          <div class="lp-ficon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg></div>
-          <h3>Client portal & onboarding</h3>
-          <p>Turn any binder into a client portal: send an invite from a card, and your client signs in to a scoped view of just their own work — no separate app to set up, no cross-client leakage.</p>
         </div>
       </div>
       <div class="lp-center" style="margin-top:2rem">
@@ -422,18 +452,18 @@
   <section class="lp-section">
     <div class="lp-wrap lp-center" style="max-width:720px">
       <p class="lp-kicker">Software that stays light</p>
-      <h2 class="lp-h2">The simplicity of Trello. The structure of a real system.</h2>
-      <p class="lp-sub lp-center">Start with one board and let it grow into whatever your work needs — without ever turning into bloated ERP software.</p>
+      <h2 class="lp-h2">The simplicity of Trello. The client experience of a portal suite.</h2>
+      <p class="lp-sub lp-center">No implementation project, no per-client setup, no ERP. Start with your client list and switch on the portal when you're ready.</p>
     </div>
   </section>
 
   <!-- Final CTA -->
   <section class="lp-final">
     <div class="lp-wrap">
-      <h2 class="lp-h2">Build your workspace in a minute.</h2>
-      <p class="lp-sub lp-center" style="margin-bottom:1.8rem">Describe what you do, jot a note, or import a spreadsheet — and watch it come together.</p>
+      <h2 class="lp-h2">Your clients could be logging in today.</h2>
+      <p class="lp-sub lp-center" style="margin-bottom:1.8rem">Describe your business, import your client spreadsheet, or start from a template — then send your first invite.</p>
       <div class="lp-cta-row" style="justify-content:center">
-        <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Build your workspace</a>
+        <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ signup_url }}">Start free</a>
         <a class="lp-btn lp-btn-ghost lp-btn-lg" href="{{ login_url }}">Log in</a>
       </div>
     </div>
