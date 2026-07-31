@@ -25,6 +25,8 @@ Money — must exist before launch
 - Limits per tier (AI chats, uploads, cards)
     - free up to 300 cards
     - client logins never count as seats
+- price $19-49 per staff seat; don't underprice — $9 signals toy, incumbents
+  charge $30-100, and trust wins this market, not cheap
 - Billing: generate repeat invoices
     . Canonical Binder - Finance
 
@@ -37,8 +39,32 @@ Trust — before people move client data in
     - contact support modal
     . Canonical Binder - Support
 
+Portal experience — the client view is a product, not the staff UI with holes
+The client logs in weekly to answer: what's the status? what do you need from
+me? what do I owe? where are my files? Design the portal as those 4 answers.
+- client home page: land on "Hi Chris — here's where everything stands"
+  (their projects + statuses, open invoices, recent updates; fixed layout
+  composed from their card + one-hop data, zero configuration)
+- "Needs your attention" block at top: cards assigned to the client or in a
+  "waiting on client" status — the portal does the chasing, not your inbox
+- workspace branding on client-facing views: logo + accent color (agencies
+  won't send clients into someone else's product; keep the small footer badge)
+- magic-link sign-in for clients (they log in monthly, they WILL forget
+  passwords; invites are already email-based)
+- "since your last visit" activity feed: status changes, comments, files on
+  their cards (same rendering becomes the weekly digest email later)
+- client language: comments -> "Messages"; a single "Your files" area across
+  all their cards; don't leak internal status names ("Blocked") — nudge
+  client-friendly names when portal is on, or show the status category
+- later: approvals — a card in "Waiting on approval" shows the client an
+  Approve button (proofs, quotes, invoices — one primitive covers all)
+Top two for the launch window: client home page + "needs your attention".
+
 Portal & onboarding polish
 - "invite your first client" moment after signup (portal-first onboarding)
+- "Powered by Binders" badge on client-facing portal views (free tier) —
+  every client who logs in is a prospect; this is the distribution loop
+  (how Calendly/HoneyBook grew)
 - public read-only share link for a binder (viral loop)
 - Notify all accounts in this card when changed to status (in-app; email above)
 - hide comments from view by default (remember choice)
@@ -67,6 +93,8 @@ AI
 Validation & launch
 - show to Rachel
 - show to 10 people who run client work (agency owners, consultants, tutors)
+- seed the demo to tell the portal story: an agency with clients, one card
+  portal-enabled, so a visitor sees "what my client would see" in 60 seconds
 . Demo site
     . link from landing
     - readonly (save no changes)
@@ -114,3 +142,38 @@ Done
 . Register page
     . signup
     . Canonical Binder - Clients
+
+Principles (advice, 2026-07-31)
+- The portal is a hypothesis, not a religion. Talk to 10 client-work people
+  THIS WEEK, before building email/Stripe. If they shrug at the portal but
+  light up at something else, follow the light.
+- Paywall = the portal, not card count. Free for solo/internal use; paid the
+  moment you invite your first client. Charges for the differentiator, and
+  every paying customer validates the bet.
+- Niche down one more level for launch: pick ONE vertical (whichever the 10
+  conversations respond to). Vertical landing pages (same template, different
+  words/mock) + comparison pages ("Binders vs Dubsado") for high-intent search.
+- The scoping logic is the entire brand now. One cross-client leak is
+  company-ending. Adversarial test suite for visible_card_ids / one-hop rule:
+  every route and surface (search, exports, attachments, notifications, AI RAG
+  context) tried as a client. Do a client-role security pass before launch.
+- Instrument the moment of truth: workspace created -> first client card ->
+  first invite sent -> client logged in. If tracking one thing: invites sent.
+- Set a launch date (~6 weeks) and let it cut scope. Email + Stripe are
+  required; most of "portal polish" and "calm feel" is not. Anything that
+  doesn't serve "a stranger pays for the portal" slips past the date.
+- Honesty guardrail: HoneyBook/Dubsado bundle contracts, scheduling, payment
+  collection. Sell "your ops board, where clients can log in" — not "a
+  HoneyBook replacement" — until the invoicing story is real.
+- Mom Test the 10 conversations: ask what they use today and what it costs
+  BEFORE showing anything. "Would you pay?" lies; "what do you pay now?"
+  doesn't. Pitch only after.
+- Do things that don't scale: personally migrate the first ~10 customers'
+  spreadsheets (white-glove onboarding). It converts, and it teaches exactly
+  where the import wizard hurts.
+- Start the audience before the launch: post the build as you go (the
+  "Binders tracks its own signups in Binders" dogfooding story is good
+  material), so HN/PH day isn't day one of audience-building.
+- Answer every support message personally and fast at this stage — early
+  users' requests are the roadmap, and small businesses buy from people
+  they trust.
