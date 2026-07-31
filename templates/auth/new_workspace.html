@@ -65,7 +65,12 @@
       </details>
 
       <div style="margin-top: 1.25rem; display: flex; gap: 0.5rem; justify-content: flex-end">
-        <a class="btn-cancel-task" href="{{ url_for('home') }}">Cancel</a>
+        {% if cancel_slug %}
+          <a class="btn-cancel-task" href="{{ url_for('workspace.dashboard', slug=cancel_slug) }}">Cancel</a>
+        {% else %}
+          <button type="submit" formaction="{{ url_for('auth.logout') }}" formmethod="post"
+                  formnovalidate class="btn-cancel-task">Log out</button>
+        {% endif %}
         <button type="submit" class="btn-save-task">Create workspace</button>
       </div>
     </form>

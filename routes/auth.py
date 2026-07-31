@@ -275,10 +275,16 @@ def new_workspace() -> Any:
         slug_input = request.form.get("slug", "").strip()
         template_slug = request.form.get("template", "blank")
         describe = request.form.get("describe", "").strip()
+        spaces = user_workspaces(user)
+        cancel_slug = spaces[0].slug if spaces else None
+
         if not org:
             flash("Workspace name is required.", "error")
             return render_template(
-                "auth/new_workspace.html", templates=list_templates(), org=org
+                "auth/new_workspace.html",
+                templates=list_templates(),
+                org=org,
+                cancel_slug=cancel_slug,
             )
 
         # The slug is the workspace's globally-unique URL key. Honour an
@@ -296,6 +302,7 @@ def new_workspace() -> Any:
                 templates=list_templates(),
                 org=org,
                 slug=slug_input,
+                cancel_slug=cancel_slug,
             )
 
         workspace = Workspace.create(
@@ -328,7 +335,12 @@ def new_workspace() -> Any:
 
         return redirect(url_for("workspace.show", slug=workspace.slug))
 
-    return render_template("auth/new_workspace.html", templates=list_templates())
+    spaces = user_workspaces(user)
+    return render_template(
+        "auth/new_workspace.html",
+        templates=list_templates(),
+        cancel_slug=spaces[0].slug if spaces else None,
+    )
 
 
 def _seed_starter_binder(workspace: Workspace, user: User) -> "Binder":
