@@ -811,6 +811,13 @@ dialog::backdrop {
   overflow: hidden;
 }
 
+/* The new-card dialog has no .task-dialog-cols inner columns to scroll
+   independently (unlike the full task-edit dialog), so its form content
+   needs the scroll container itself to scroll. */
+#new-card .task-dialog-scroll {
+  overflow-y: auto;
+}
+
 /* Two-column card: the form/relations on the left, a comments + activity rail
    on the right. Each column scrolls on its own so a long thread never pushes
    the form out of view. Collapses to a single scrolling column on mobile. */
