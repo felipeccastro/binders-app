@@ -11,8 +11,10 @@ fields, multiple views, automations, forms, search, and an AI assistant.
 
 ## Contents
 
-- [Accounts & sign-in](#accounts--sign-in)
+- [Public site & sign-in](#public-site--sign-in)
 - [Workspaces, members & roles](#workspaces-members--roles)
+- [Getting started: templates & the AI builder](#getting-started-templates--the-ai-builder)
+- [Account-enabled binders & client access](#account-enabled-binders--client-access)
 - [Binders & cards](#binders--cards)
 - [Statuses](#statuses)
 - [Tags](#tags)
@@ -31,15 +33,23 @@ fields, multiple views, automations, forms, search, and an AI assistant.
 - [Import & export](#import--export)
 - [Search & command palette](#search--command-palette)
 - [AI chat assistant](#ai-chat-assistant)
-- [Workspace templates](#workspace-templates)
 - [Settings & appearance](#settings--appearance)
 - [Interface & behavior](#interface--behavior)
 - [Data model reference](#data-model-reference)
 
 ---
 
-## Accounts & sign-in
+## Public site & sign-in
 
+- The logged-out **landing page** (`/`) is a single-page marketing site: a
+  prompt-driven hero ("Describe your work. Watch Binders build it."), sections
+  on quick capture, the Markdown view, connected records, and a feature grid
+  (views, custom fields & rollups, the AI builder, dashboards & automations,
+  import/export, forms, client portal & onboarding).
+- **"View demo"** on the landing page opens the login form with demo
+  credentials pre-filled (`demo@example.com`); you still click Log in to enter.
+  On a fresh SQLite dev database, logging in self-heals by seeding demo data
+  first instead of redirecting to setup.
 - **Email + password** sign-in, with a password policy (8+ chars, at least one
   letter and one digit).
 - **Google sign-in** ("Continue with Google") appears on the login and setup
@@ -48,31 +58,79 @@ fields, multiple views, automations, forms, search, and an AI assistant.
   account can later set a password from Settings to enable email login too.
 - **Forgot password** sends a single-use, 30-minute reset link by email.
 - **First run** routes the very first user to `/setup` to create their account
-  and first workspace. After that, new people join by **invitation** (or Google
-  sign-in, if enabled).
+  and first workspace; anyone who's signed in but belongs to no workspace is
+  sent to create one the same way. After that, new people join by
+  **invitation** (or Google sign-in, if enabled).
+- Every self-serve signup (first-run setup or a fresh Google account) is
+  logged as a card in Binders' own internal "admin" workspace, tracking new
+  signees as Free clients — Binders runs its own customer tracking on Binders.
 
 ## Workspaces, members & roles
 
 - Each user can belong to multiple **workspaces**; everything else is scoped to a
   workspace (`/w/<slug>/…`).
-- **Members & roles**: `owner`, `admin`, and `member`.
+- **Members & roles**: `owner`, `admin`, `member`, and `client`.
+  - *Client* — scoped access tied to a single card (see
+    [Account-enabled binders](#account-enabled-binders--client-access)); can't
+    reach workspace-wide surfaces (search, export, member roster, AI, other
+    binders' data).
   - *Member* — work with cards (create, edit, comment, attach).
   - *Admin* — also manage workspace structure (binders, statuses, fields, views,
     automations, forms) and members.
   - *Owner* — full control.
 - **Invitations**: admins/owners invite people by email; the invite carries the
   role and a one-time registration link. Invites can also be sent as email when
-  Postmark is configured.
+  Postmark is configured. Client invites are instead sent from a specific card
+  (see below).
+
+## Getting started: templates & the AI builder
+
+When creating a workspace (first-run `/setup`, or `/workspaces/new` for an
+existing user who joins with none), the same form offers two ways to start:
+
+- **Describe it** — a free-text box ("Describe what you want to manage").
+  Submitting redirects to an animated **building** page (spinning logo,
+  rotating status text — "Designing your binders…", "Wiring up rollups and
+  formulas…") while the AI assistant designs the workspace from scratch:
+  binders, a realistic **status lifecycle** per binder (e.g. a Client binder
+  gets Lead → Active → Retained → Churned, not a generic Todo/Done), tags,
+  custom fields, relations, rollups, automations, and a few example cards.
+  When it finishes you land inside the first binder it built.
+- **Pick a template** — prebuilt starters (Agency, Clinic, Consultancy, SaaS,
+  School, or a blank starter binder) applied instantly, the same templates the
+  AI chat assistant can also apply on request. Templates apply **idempotently**
+  — re-running skips binders that already exist.
+
+## Account-enabled binders & client access
+
+A binder can turn any of its cards into a **login** for the person or company
+that card represents — useful for a client, patient, or student roster:
+
+- In binder settings, **enable accounts** in one of two modes: *agent* (full
+  staff-level access — for employees or consultants) or *client* (scoped
+  access — for outside people who should only see their own record).
+- Each card in an accounts-enabled binder gets a **Send invite** action. Once
+  accepted, that person signs in as a `client` (or `agent`) workspace member
+  tied back to the card they were invited from.
+- A **client** sees only their own card plus cards directly linked to it (one
+  relation hop — e.g. their invoices or projects), never anything beyond that,
+  and never other clients' records. They share the normal workspace UI but
+  with staff-only controls (the view-kind switcher, view configuration,
+  member management, search, export, AI chat, other binders) hidden.
 
 ## Binders & cards
 
 - A **binder** is a container of cards (a board/project). Admins create, rename,
-  reorder (drag-and-drop), and archive binders.
+  reorder (drag-and-drop), and archive binders — all from the sidebar, which is
+  also where binders are created and managed (there's no separate binders list
+  page).
 - A **card** has a title, a Markdown **description**, an optional **assignee**
   (a workspace member), an optional **due date**, a **status**, and any custom
   field values.
-- Cards are edited in a modal that **auto-saves** each field change; the
-  description uses a rich `contenteditable` editor.
+- Opening a card takes you to its own **full page** (not a modal) that
+  **auto-saves** each field change; the description uses a rich
+  `contenteditable` editor. Creating a *new* card still uses a quick modal
+  (shortcut: press **c** anywhere in a binder).
 - Cards can be deleted, and they accumulate an [activity log](#activity-log),
   [comments](#comments--mentions), and [attachments](#attachments).
 
@@ -119,13 +177,17 @@ Admins define custom fields per binder. Supported types (`services/fields.py`):
 ## Views & filters
 
 Each binder has **one main view** that remembers the display **kind** and its
-filters/sort/grouping. Switch the kind from the toolbar:
+filters/sort/grouping. A segmented icon group in the toolbar switches the kind
+(a compact dropdown on mobile):
 
 - **List** *(default)* — dense, groupable listing; grouped by **tag** by default.
 - **Board** — kanban columns grouped by status (or another field).
 - **Table** — rows with inline editing and selectable visible columns.
 - **Markdown** — the whole binder as one editable Markdown document
   (see below).
+
+[Client](#account-enabled-binders--client-access) accounts don't see the
+kind switcher or view configuration — they get the binder's default view.
 
 The view's configuration covers:
 
@@ -161,6 +223,12 @@ A per-user, per-workspace dashboard of widgets:
 - **Upcoming** — cards due within the next 7 days.
 
 The widget layout is stored per user, so each member gets their own dashboard.
+
+The dashboard also has a **quick capture** box: type or paste a free-text
+note and the AI reads the workspace's binders (their statuses, tags, and
+fields) to file it as a new card in the best-fitting binder — inferring
+title, status, tag, due date, and field values, and falling back to a
+"Notes" binder if nothing fits.
 
 ## Relations between binders
 
@@ -211,7 +279,8 @@ and emits overdue / due-soon notifications, de-duplicated per day.
 Per-binder rules with **trigger → (optional) condition → actions**:
 
 - **Triggers** — `card_created`, `status_changed` (optionally to a specific
-  status), or `field_changed` (for a specific field).
+  status), `field_changed` (for a specific field), or `due_date_reached`
+  (checked daily; fires on the due date, or N days before/after it).
 - **Condition** — an optional formula expression (same engine as formula fields)
   that must be true for the actions to run.
 - **Actions** (one or more) — set status, set a field value, set the due date to
@@ -248,7 +317,7 @@ activity tracking.
 ## Search & command palette
 
 - A **⌘K command palette** searches binders (by name) and cards across the
-  workspace.
+  workspace; pressing Enter jumps straight to the top result.
 - Card search is powered by **SQLite FTS5** (porter stemming, unicode
   tokenization) over card titles, descriptions, and comments, returning matching
   snippets.
@@ -267,18 +336,17 @@ workspace:
 - **Reads** — workspace structure, card details, member list, and search.
 - **Writes** — create/edit binders, statuses, fields, relations, automations,
   forms, and cards. Write tools respect the same role permissions as the UI.
+- **Date-aware** — today's date is part of its context, so it resolves
+  relative phrases ("next Monday", "in 3 days") to real dates. Ask it "what's
+  due next week?" or tell it "remind me to follow up with Acme on Friday" and
+  it creates (or reuses) a Reminders binder, a due-dated card, and a one-time
+  automation that notifies you when the date hits — no manual setup.
 - **Confirmation** — destructive actions (e.g. archiving a binder) are held as
   *pending* and rendered with Apply / Cancel buttons; nothing happens until you
   confirm.
 - **Threads & citations** — conversations are saved as threads; assistant
   messages cite the cards used as context, and a rolling window of recent
   messages is kept for continuity.
-
-## Workspace templates
-
-When creating a workspace (or via the AI), you can apply a **template** that
-bootstraps a set of binders, statuses, fields, and automations. Templates are
-applied idempotently — re-running skips binders that already exist.
 
 ## Settings & appearance
 
@@ -298,6 +366,11 @@ applied idempotently — re-running skips binders that already exist.
   board columns (recording activity and firing automations).
 - **Card auto-save** posts each field change over `fetch` and keeps the editor
   open.
+- **Mobile layout** collapses the sidebar/header into a single topbar (binder
+  name, a New Card FAB, a compact view-kind dropdown in place of the desktop
+  segmented switcher).
+- Themed **404/403/500** error pages; the 500 page stays up even if the
+  triggering error left the database session in a broken transaction.
 - Installable as a **PWA** (manifest + icons).
 
 ---
@@ -310,8 +383,8 @@ The Peewee models in `models.py`:
 | --- | --- |
 | `User` | Account: email, name, password hash (empty for Google-only) |
 | `Workspace` | Top-level tenant; slug, name, owner, locale/currency |
-| `WorkspaceMember` | User ↔ workspace membership with a role |
-| `Binder` | A board/project within a workspace |
+| `WorkspaceMember` | User ↔ workspace membership with a role (owner/admin/member/client), optionally tied to a card |
+| `Binder` | A board/project within a workspace; `accounts_enabled` (off/agent/client) |
 | `Status` | A binder's status column (name, color, category, order) |
 | `Tag` | A binder's grouping tag (name, color, order); a card has at most one |
 | `Card` | An item: title, description, status, tag, assignee, due date |
@@ -325,7 +398,7 @@ The Peewee models in `models.py`:
 | `Dashboard` | A user's per-workspace dashboard widget layout |
 | `View` | A saved board/table/list view with filters/sort/grouping |
 | `Form` | A public intake form definition |
-| `Invite` | A pending workspace invitation token |
+| `Invite` | A pending workspace invitation token, optionally tied to a card (client/agent invites) |
 | `PasswordReset` | A single-use, expiring password-reset token |
 | `ChatThread` | An AI chat conversation |
 | `ChatMessage` | A message within a chat thread (with citations/pending action) |
