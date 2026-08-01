@@ -8,8 +8,15 @@ become a portal login. Pricing shape: charge staff seats; client logins
 unlimited and free.
 
 Decided (reverses some earlier notes below the line):
+- Product stays horizontal; MARKETING leads with the portal. The wedge is a
+  sequence, not a TAM cap — it picks who we reach first, not who we can ever
+  serve. (Fable + ChatGPT converged on this; the only real disagreement was
+  what the homepage says.)
 - KEEP formulas, rollups, repeat cards, automations — they power invoices
-  ("total unpaid" rollup on the client card) and portal views.
+  ("total unpaid" rollup on the client card) and portal views. Client-visible
+  numbers must be deterministic, never AI-computed on demand.
+- ...but FREEZE the formula surface: no lookups, no pivots, no nested
+  formulas, no charts. Refuse the Airtable rabbit hole.
 - KEEP due dates prominent — client work runs on deadlines.
 - The "calm text-document" feel stays as the product's texture, not a pivot.
 
@@ -22,11 +29,14 @@ Email — portal table stakes (clients live in email, not in our app)
 
 Money — must exist before launch
 - Stripe setup
-- Limits per tier (AI chats, uploads, cards)
-    - free up to 300 cards
-    - client logins never count as seats
-- price $19-49 per staff seat; don't underprice — $9 signals toy, incumbents
-  charge $30-100, and trust wins this market, not cheap
+- capability tiers, not card caps as the headline:
+    Free — core editing, generous card allowance, basic AI
+    Pro — heavy AI (chats, tidy, housekeeping) + power features, so solo
+          pros who never invite a client still have a reason to pay
+    Team — client accounts, members, permissions
+    - card caps only as a backstop; client logins never count as seats
+- price Team at $19-49 per staff seat; don't underprice — $9 signals toy,
+  incumbents charge $30-100, and trust wins this market, not cheap
 - Billing: generate repeat invoices
     . Canonical Binder - Finance
 
@@ -85,6 +95,10 @@ Calm feel (texture, not a separate product)
 
 AI
 - use a stronger model for the workspace-build step (it's the first impression)
+- suggested AI before ambient AI: notice → ask → one-click Apply ("4 cards
+  could be merged", "this looks done", "duplicate sections") — then graduate
+  only safe janitor behaviors (formatting, linking, archiving) to ambient.
+  Many tiny reliable behaviors, not one do-everything agent.
 - add attachments to the capture anything input
 - extract picture/details from link, auto categorize using title etc
 - Automations -> Agent
@@ -93,6 +107,10 @@ AI
 Validation & launch
 - show to Rachel
 - show to 10 people who run client work (agency owners, consultants, tutors)
+- pitch both one-liners to each: "a calm AI workspace that keeps itself
+  organized" vs "the client tracker your clients can log into" — whichever
+  gets "what does it cost / can I try it" (not polite nodding) wins the
+  homepage; rewrite the landing accordingly
 - seed the demo to tell the portal story: an agency with clients, one card
   portal-enabled, so a visitor sees "what my client would see" in 60 seconds
 . Demo site
