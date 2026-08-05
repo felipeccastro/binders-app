@@ -208,13 +208,26 @@
 {% block page_scripts %}
 {% include 'card/_scripts.html' %}
 <script>
-  // Click a card preview → open its inlined dialog (drag-vs-click guard so a
-  // board drag doesn't count as a click). Delegated on the document so the
-  // cost is one listener no matter how many cards the view holds; falls back
-  // to the card's own page if its dialog somehow isn't on the page.
-  // Remove-then-add so Turbo body swaps don't stack duplicates — a second
-  // handler would call showModal() on an already-open dialog and throw.
+  // Opening a card: click a preview, or arrive with ?card=<id>. Both go through
+  // openCard, which is also what tells the server the card was opened — the
+  // dialogs are already inlined, so this ping is the only trace a board open
+  // leaves (the standalone card page records its own, server-side).
   (() => {
+    const openCard = id => {
+      const d = document.getElementById('edit-card-' + id);
+      if (!d) return false;
+      if (!d.open) d.showModal();
+      window.bRecordCardVisit(
+        `/w/{{ workspace.slug }}/b/{{ binder.slug }}/cards/${id}/visit`);
+      return true;
+    };
+
+    // Click a card preview → open its inlined dialog (drag-vs-click guard so a
+    // board drag doesn't count as a click). Delegated on the document so the
+    // cost is one listener no matter how many cards the view holds; falls back
+    // to the card's own page if its dialog somehow isn't on the page.
+    // Remove-then-add so Turbo body swaps don't stack duplicates — a second
+    // handler would call showModal() on an already-open dialog and throw.
     let startX = 0, startY = 0, startEl = null;
     document.removeEventListener('mousedown', window.__bCardDown);
     window.__bCardDown = e => {
@@ -228,19 +241,15 @@
       const el = e.target.closest('[data-card-open]');
       if (!el || el !== startEl) return;
       if (Math.abs(e.clientX - startX) >= 5 || Math.abs(e.clientY - startY) >= 5) return;
-      const d = document.getElementById('edit-card-' + el.dataset.cardId);
-      if (d) { if (!d.open) d.showModal(); }
-      else if (el.dataset.cardHref) window.location.href = el.dataset.cardHref;
+      if (!openCard(el.dataset.cardId) && el.dataset.cardHref) {
+        window.location.href = el.dataset.cardHref;
+      }
     };
     document.addEventListener('mouseup', window.__bCardUp);
-  })();
 
-  // Deep link into a card without leaving the board: ?card=<id> opens it.
-  (() => {
-    const id = new URLSearchParams(window.location.search).get('card');
-    if (!id) return;
-    const d = document.getElementById('edit-card-' + id);
-    if (d && !d.open) d.showModal();
+    // Deep link into a card without leaving the board: ?card=<id> opens it.
+    const deepLinked = new URLSearchParams(window.location.search).get('card');
+    if (deepLinked) openCard(deepLinked);
   })();
 
   // View-kind dropdown (mobile). Delegated + wired once on `document` so it

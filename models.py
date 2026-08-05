@@ -335,6 +335,48 @@ class Notification(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Per-user card signals (recently opened / pinned)
+# ---------------------------------------------------------------------------
+
+
+class CardVisit(BaseModel):
+    """The last time a user opened a card.
+
+    One row per (user, card): re-opening a card bumps `viewed_at` instead of
+    appending, so the table stays the size of the working set and "recently
+    opened" is a plain ORDER BY. Private to the user — nobody else sees it.
+    """
+
+    id = AutoField()
+    user = ForeignKeyField(User, backref="card_visits", on_delete="CASCADE")
+    card = ForeignKeyField(Card, backref="visits", on_delete="CASCADE")
+    viewed_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = (
+            (("user", "card"), True),
+            (("user", "viewed_at"), False),
+        )
+
+
+class CardPin(BaseModel):
+    """A card a user pinned to their own dashboard. Private to that user."""
+
+    id = AutoField()
+    user = ForeignKeyField(User, backref="card_pins", on_delete="CASCADE")
+    card = ForeignKeyField(Card, backref="pins", on_delete="CASCADE")
+    created_at = DateTimeField(default=datetime.datetime.now)
+
+    class Meta:
+        database = db
+        indexes = (
+            (("user", "card"), True),
+            (("user", "created_at"), False),
+        )
+
+
+# ---------------------------------------------------------------------------
 # Dashboard
 # ---------------------------------------------------------------------------
 

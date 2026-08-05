@@ -21,7 +21,7 @@ from models import (
     View,
     WorkspaceMember,
 )
-from services import visibility
+from services import card_signals, visibility
 from services.accounts import account_state, account_states
 from services.activity import humanize as humanize_activity
 from services.auth import current_user, load_workspace, requires
@@ -242,6 +242,7 @@ def show() -> Any:
         "card_activity": card_activity,
         "card_attachments": card_attachments,
         "card_accounts": card_accounts,
+        "pinned_card_ids": card_signals.pinned_ids(user, card_ids),
         "render_comment": render_comment,
         "humanize_activity": humanize_activity,
     }
@@ -379,6 +380,10 @@ def card_page(card_slug: str) -> Any:
     if not visibility.can_see_card(getattr(g, "workspace_member", None), card):
         abort(404)
 
+    # This page IS the open — the board's inlined dialogs have to ping
+    # card.visit instead, since they never hit the server.
+    card_signals.record_visit(user, card)
+
     statuses = list(
         Status.select()
         .where(Status.binder == g.binder)
@@ -422,6 +427,7 @@ def card_page(card_slug: str) -> Any:
         role=g.workspace_role,
         card=card,
         card_accounts={card.id: account_state(card)},
+        pinned_card_ids=card_signals.pinned_ids(user, [card.id]),
         statuses=statuses,
         users=users,
         fields=fields,

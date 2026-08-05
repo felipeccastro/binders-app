@@ -4,7 +4,15 @@
 
 {% set widget_labels = {
   'assigned_me':    'Assigned to me',
+  'recent':         'Recent',
+  'pinned':         'Pinned',
   'status_summary': 'Status by binder',
+} %}
+
+{% set widget_empty = {
+  'assigned_me': 'No cards assigned to you yet.',
+  'recent':      'Cards you open show up here.',
+  'pinned':      'Pin a card from its header to keep it here.',
 } %}
 
 {% macro card_row(item) %}
@@ -61,13 +69,13 @@
           </header>
         {% endif %}
 
-        {% if w.kind == 'assigned_me' %}
+        {% if w.kind in ('assigned_me', 'recent', 'pinned') %}
           {% if w.cards %}
             <ul class="dash-card-list">
               {% for item in w.cards %}{{ card_row(item) }}{% endfor %}
             </ul>
           {% else %}
-            <p class="dash-empty muted">No cards assigned to you yet.</p>
+            <p class="dash-empty muted">{{ widget_empty[w.kind] }}</p>
           {% endif %}
 
         {% elif w.kind == 'status_summary' %}

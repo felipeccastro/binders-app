@@ -8,7 +8,7 @@ from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template
 from peewee import DoesNotExist
 
 from models import Binder, Card, FieldDef, Invite, Status, User, WorkspaceMember, unique_card_slug
-from services import accounts, visibility
+from services import accounts, card_signals, visibility
 from services.auth import current_user, load_workspace, requires
 from services.activity import record as record_activity
 from services.automations import (
@@ -277,6 +277,43 @@ def delete(card_id: int) -> Any:
     desearch_card(card.id)
     card.delete_instance()
     return redirect(_board_url())
+
+
+# ---------------------------------------------------------------------------
+# Per-user signals (Recent / Pinned dashboard widgets)
+# ---------------------------------------------------------------------------
+
+
+def _signal_card(card_id: int) -> Card:
+    try:
+        card = Card.get((Card.id == card_id) & (Card.binder == g.binder))
+    except DoesNotExist:
+        abort(404)
+    _require_card_access(card)
+    return card
+
+
+@bp.route("/<int:card_id>/visit", methods=["POST"])
+def visit(card_id: int) -> Any:
+    """Record that the current user just opened this card.
+
+    Inside a binder cards open as inlined dialogs with no round trip, so the
+    board pings this instead. The standalone card page records its own visit
+    server-side (binder.card_page) and never calls this.
+    """
+    card = _signal_card(card_id)
+    card_signals.record_visit(current_user(), card)
+    return ("", 204)
+
+
+@bp.route("/<int:card_id>/pin", methods=["POST"])
+def pin(card_id: int) -> Any:
+    """Toggle this card's pin for the current user. Pins are private."""
+    card = _signal_card(card_id)
+    user = current_user()
+    if user is None:
+        abort(403)
+    return jsonify({"pinned": card_signals.toggle_pin(user, card)})
 
 
 # ---------------------------------------------------------------------------

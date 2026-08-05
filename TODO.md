@@ -1,6 +1,7 @@
 
 . remove due date
-- add recent and pinned
+. add recent and pinned
+- search description
 - tiers 
 - archive/restore
 - support

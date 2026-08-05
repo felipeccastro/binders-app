@@ -15,6 +15,44 @@
   };
   document.addEventListener('change', window.__bAttChange);
 
+  // Pin toggle in the card header. Optimistic: flip the button, then POST —
+  // a failure rolls it back. Delegated, so every inlined modal on a board
+  // shares one listener. Pins are per user; nothing else on the page changes.
+  document.removeEventListener('click', window.__bCardPin);
+  window.__bCardPin = e => {
+    const btn = e.target.closest('[data-card-pin]');
+    if (!btn || btn.disabled) return;
+    const was = btn.classList.contains('is-pinned');
+    const paint = on => {
+      btn.classList.toggle('is-pinned', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const label = on ? 'Unpin from dashboard' : 'Pin to dashboard';
+      btn.setAttribute('aria-label', label);
+      btn.dataset.tip = label;
+    };
+    paint(!was);
+    btn.disabled = true;
+    fetch(btn.dataset.pinUrl, { method: 'POST', headers: { 'X-Requested-With': 'fetch' } })
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(data => paint(!!data.pinned))
+      .catch(() => paint(was))
+      .finally(() => { btn.disabled = false; });
+  };
+  document.addEventListener('click', window.__bCardPin);
+
+  // Tell the server a card was opened, so it shows up under Recent on the
+  // dashboard. The standalone card page is its own open and records that
+  // server-side; this is for the board, whose dialogs are already on the page
+  // and never hit the server. Fire-and-forget — a failed ping costs nothing.
+  window.bRecordCardVisit = url => {
+    if (!url) return;
+    fetch(url, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'fetch' },
+      keepalive: true,
+    }).catch(() => {});
+  };
+
   // @-mention autocomplete in comment compose boxes. Each textarea is wired on
   // first focus rather than up front — on a board every card's modal has one.
   (() => {

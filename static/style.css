@@ -753,6 +753,27 @@ dialog::backdrop {
 }
 .dialog-close:hover { color: var(--text); }
 
+/* Pin-to-dashboard toggle in the card header. `margin-left: auto` parks it
+   next to the close button — .dialog-head is space-between, so without it a
+   third child would float to the middle. */
+.dialog-pin {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--muted);
+  padding: 0.3rem;
+  margin-left: auto;
+  margin-right: 0.15rem;
+  border-radius: 5px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  transition: color 0.1s, background 0.1s;
+}
+.dialog-pin:hover { color: var(--text); background: var(--elevated); }
+.dialog-pin.is-pinned { color: var(--amber); }
+.dialog-pin.is-pinned svg { fill: currentColor; }
+
 .dialog-body {
   padding: 1.125rem 1.25rem;
 }

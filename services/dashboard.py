@@ -5,6 +5,8 @@ One Dashboard row per (workspace, owner_user). widgets_json drives layout:
 
 Built-in widget kinds (Phase 7):
   - assigned_me    list of cards assigned to the current user
+  - recent         cards the current user opened most recently
+  - pinned         cards the current user pinned (see services/card_signals.py)
   - status_summary breakdown of card counts by status category, per binder
 
 Activity feed widget is deferred to Phase 8.
@@ -19,18 +21,20 @@ from typing import Any
 
 from peewee import JOIN, DoesNotExist
 
-from models import Binder, Card, Dashboard, Status, User, Workspace
+from models import Binder, Card, CardPin, CardVisit, Dashboard, Status, User, Workspace
 
 
 DEFAULT_LAYOUT = {
     "widgets": [
         {"kind": "status_summary"},
         {"kind": "assigned_me"},
+        {"kind": "recent"},
+        {"kind": "pinned"},
     ]
 }
 
 
-VALID_KINDS = ("assigned_me", "status_summary")
+VALID_KINDS = ("assigned_me", "recent", "pinned", "status_summary")
 
 
 def get_or_create_dashboard(workspace: Workspace, user: User) -> Dashboard:
@@ -129,6 +133,33 @@ def widget_assigned_me(workspace: Workspace, user: User, limit: int = 10) -> dic
     return {"kind": "assigned_me", "cards": items, "total": total}
 
 
+def widget_recent(workspace: Workspace, user: User, limit: int = 8) -> dict[str, Any]:
+    """Cards this user opened most recently, newest first."""
+    rows = (
+        _workspace_cards_q(workspace)
+        .switch(Card)
+        .join(CardVisit, on=(CardVisit.card == Card.id))
+        .where(CardVisit.user == user)
+        .order_by(CardVisit.viewed_at.desc(), CardVisit.id.desc())
+        .limit(limit)
+    )
+    return {"kind": "recent", "cards": [_card_to_item(c) for c in rows]}
+
+
+def widget_pinned(workspace: Workspace, user: User, limit: int = 12) -> dict[str, Any]:
+    """Cards this user pinned, most recently pinned first. Private to them."""
+    rows = (
+        _workspace_cards_q(workspace)
+        .switch(Card)
+        .join(CardPin, on=(CardPin.card == Card.id))
+        .where(CardPin.user == user)
+        .order_by(CardPin.created_at.desc(), CardPin.id.desc())
+        .limit(limit)
+    )
+    items = [_card_to_item(c) for c in rows]
+    return {"kind": "pinned", "cards": items, "total": len(items)}
+
+
 def widget_status_summary(workspace: Workspace, user: User) -> dict[str, Any]:
     """Per binder: counts by status category."""
     binders = list(
@@ -167,6 +198,8 @@ def widget_status_summary(workspace: Workspace, user: User) -> dict[str, Any]:
 
 _COMPUTE = {
     "assigned_me":     widget_assigned_me,
+    "recent":          widget_recent,
+    "pinned":          widget_pinned,
     "status_summary":  widget_status_summary,
 }
 
