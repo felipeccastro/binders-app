@@ -90,9 +90,6 @@
         <span class="status-chip"><span class="dot dot-{{ card.tag.color }}"></span> {{ card.tag.name }}</span>
       {% endif %}
 
-      {% if card.due_date %}
-        <span class="due-chip">{{ card.due_date.strftime('%b %d') }}</span>
-      {% endif %}
       {% if card.assignee_id %}
         {% set parts = card.assignee.name.split() %}
         <span class="avatar sm" title="{{ card.assignee.name }}">{{ parts[0][0]|upper }}{% if parts|length > 1 %}{{ parts[1][0]|upper }}{% endif %}</span>

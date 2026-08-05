@@ -29,7 +29,6 @@ from routes import (
     workspace,
 )
 from services.notifications import unread_count
-from services.scheduler import start_scheduler
 from services.auth import current_user, public, require_login_before_request, user_workspaces
 
 
@@ -320,9 +319,6 @@ app = create_app()
 
 if __name__ == "__main__":
     run_migrations()
-    # Only start apscheduler once (the Flask reloader spawns a child).
-    if os.environ.get("WERKZEUG_RUN_MAIN") == "true" or not app.debug:
-        start_scheduler()
     # threaded=True lets the dev server handle concurrent requests. Without it,
     # a long POST (e.g., a slow LLM call) blocks every other request — including
     # the redirect target the form-submit-then-reload flow needs to fetch —

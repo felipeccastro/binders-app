@@ -83,13 +83,6 @@
         </div>
       </div>
 
-      <div class="task-meta-row">
-        <span class="task-meta-label">Due date</span>
-        <input type="date" name="due_date"
-               value="{{ card.due_date.isoformat() if card.due_date else '' }}"
-               class="due-date-input">
-      </div>
-
       {% if fields %}
         {% set card_values = values_by_card.get(card.id, {}) %}
         {% include 'card/_fields.html' %}

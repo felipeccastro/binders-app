@@ -12,12 +12,18 @@ from models import Card, Tag, _column_exists
 
 
 def migrate(migrator, database, **kwargs):
+    # peewee-migrate replays applied migrations in "fake" mode with
+    # Database.execute_sql mocked out, to rebuild the migrator's ORM state.
+    # A real _column_exists probe returns a Mock there, so skip it under fake
+    # and just register the field.
+    fake = bool(kwargs.get("fake"))
+
     # create_model is IF-NOT-EXISTS-safe. The Card.tag column, however, is
     # already present on a freshly built DB (migration 001 creates every table
     # from the live models, which now include Card.tag), so guard the ALTER —
     # SQLite raises "duplicate column name" otherwise.
     migrator.create_model(Tag)
-    if not _column_exists("card", "tag_id"):
+    if fake or not _column_exists("card", "tag_id"):
         migrator.add_fields(
             Card,
             tag=ForeignKeyField(

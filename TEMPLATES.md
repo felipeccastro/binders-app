@@ -92,8 +92,8 @@
 * notes
 
 Note: the client↔invoice relation now lives on Clients (`invoices`) so it can
-feed a Total billed rollup. Use the new-card Repeat control when creating
-multiple scheduled invoices.
+feed a Total billed rollup. `due_date` is an ordinary date field on the binder,
+not a built-in card attribute.
 
 ---
 
@@ -400,8 +400,8 @@ Note: the student↔class relationship moved to the Classes side (`students`).
 * notes
 * days_to_due = DAYS({due_date}, TODAY()) (formula)
 
-Note: relation now lives on Students (`invoices`). Use the new-card Repeat
-control when creating multiple scheduled invoices.
+Note: relation now lives on Students (`invoices`). `due_date` is an ordinary
+date field on the binder, not a built-in card attribute.
 
 ---
 
@@ -469,8 +469,8 @@ control when creating multiple scheduled invoices.
 * invoice_type
 * notes
 
-Note: relation now lives on Clients (`invoices`). Use the new-card Repeat
-control when creating multiple scheduled invoices.
+Note: relation now lives on Clients (`invoices`). `due_date` is an ordinary
+date field on the binder, not a built-in card attribute.
 
 ---
 

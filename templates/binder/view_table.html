@@ -31,7 +31,6 @@
         <th class="th-title">{{ sort_link('title', 'Title') }}</th>
         <th>Status</th>
         <th>Assignee</th>
-        <th>{{ sort_link('due_date', 'Due') }}</th>
         {% for f in visible_fields %}
           <th>{{ f.name }}</th>
         {% endfor %}
@@ -40,7 +39,7 @@
     </thead>
     <tbody>
       {% if not cards %}
-        <tr><td colspan="{{ 5 + visible_fields | length }}" class="td-empty">No cards match this view.</td></tr>
+        <tr><td colspan="{{ 4 + visible_fields | length }}" class="td-empty">No cards match this view.</td></tr>
       {% endif %}
       {% for card in cards %}
         <tr data-card-id="{{ card.id }}" data-card-open
@@ -63,9 +62,6 @@
             {% else %}
               <span class="muted">—</span>
             {% endif %}
-          </td>
-          <td>
-            {% if card.due_date %}{{ card.due_date.strftime('%b %d, %Y') }}{% else %}<span class="muted">—</span>{% endif %}
           </td>
           {% for f in visible_fields %}
             {% set fv = values_by_card.get(card.id, {}).get(f.id) %}

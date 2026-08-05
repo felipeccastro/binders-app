@@ -132,11 +132,19 @@ def make_card(binder: Binder, owner: User, *, title: str,
               status: Status, assignee: User | None = None,
               due: datetime.date | None = None, description: str = "",
               position: int = 0) -> Card:
-    return Card.create(
+    card = Card.create(
         binder=binder, title=title, slug=unique_card_slug(binder, title),
         description_md=description, status=status,
-        assignee=assignee, due_date=due, position=position, created_by=owner,
+        assignee=assignee, position=position, created_by=owner,
     )
+    if due is not None:
+        # Due date is a plain date custom field now, not a card attribute.
+        fd = FieldDef.get_or_none(
+            (FieldDef.binder == binder) & (FieldDef.name == "Due date")
+        )
+        if fd is not None:
+            FieldValue.create(card=card, field=fd, value_date=due)
+    return card
 
 
 def resolve_owner(email: str | None) -> User:

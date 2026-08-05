@@ -373,6 +373,11 @@
           "type": "text"
         },
         {
+          "name": "Due date",
+          "key": "due_date",
+          "type": "date"
+        },
+        {
           "name": "Category",
           "key": "category",
           "type": "text"
@@ -409,18 +414,6 @@
         }
       ],
       "automations": [
-        {
-          "name": "Set new ticket due date to 3 days out",
-          "trigger_type": "card_created",
-          "actions": [
-            {
-              "type": "set_due_offset",
-              "config": {
-                "days": 3
-              }
-            }
-          ]
-        },
         {
           "name": "Triaged when severity changes",
           "trigger_type": "field_changed",
@@ -475,6 +468,11 @@
           "name": "Amount",
           "key": "amount",
           "type": "number"
+        },
+        {
+          "name": "Due date",
+          "key": "due_date",
+          "type": "date"
         },
         {
           "name": "Paid date",
@@ -694,6 +692,11 @@
           "type": "text"
         },
         {
+          "name": "Due date",
+          "key": "due_date",
+          "type": "date"
+        },
+        {
           "name": "Priority",
           "key": "priority",
           "type": "select",
@@ -754,20 +757,6 @@
         {
           "name": "Hiring",
           "color": "purple"
-        }
-      ],
-      "automations": [
-        {
-          "name": "Set new invoice due date to 14 days out",
-          "trigger_type": "card_created",
-          "actions": [
-            {
-              "type": "set_due_offset",
-              "config": {
-                "days": 14
-              }
-            }
-          ]
         }
       ]
     }

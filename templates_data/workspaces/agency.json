@@ -214,23 +214,6 @@
           "name": "Retainer",
           "color": "purple"
         }
-      ],
-      "automations": [
-        {
-          "name": "Set active project deadline 30 days out",
-          "trigger_type": "status_changed",
-          "trigger_config": {
-            "to_status": "Active"
-          },
-          "actions": [
-            {
-              "type": "set_due_offset",
-              "config": {
-                "days": 30
-              }
-            }
-          ]
-        }
       ]
     },
     {
@@ -264,6 +247,11 @@
           "name": "Amount",
           "key": "amount",
           "type": "number"
+        },
+        {
+          "name": "Due date",
+          "key": "due_date",
+          "type": "date"
         },
         {
           "name": "Invoice type",

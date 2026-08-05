@@ -158,5 +158,6 @@ them before exposing Binders publicly or scaling out:
   Policy`, `Strict-Transport-Security`, `X-Frame-Options`, or
   `X-Content-Type-Options`. Add these at your reverse proxy (and enable HSTS) for
   a hardened deployment.
-- **Background scheduler** assumes a single instance; running it on multiple
-  hosts would duplicate notification scans.
+- **No background scheduler** — the app runs no periodic jobs, so nothing is
+  duplicated when it runs on multiple hosts. The in-memory rate limiters still
+  assume a single instance.

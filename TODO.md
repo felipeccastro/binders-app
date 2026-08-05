@@ -1,3 +1,16 @@
+
+. remove due date
+- add recent and pinned
+- tiers 
+- archive/restore
+- support
+- stripe
+- postgres
+- backblaze
+
+---
+
+
 Binders — the client tracker your clients can log into.
 
 Direction: client operations for service businesses (agencies, consultancies,
@@ -12,12 +25,16 @@ Decided (reverses some earlier notes below the line):
   sequence, not a TAM cap — it picks who we reach first, not who we can ever
   serve. (Fable + ChatGPT converged on this; the only real disagreement was
   what the homepage says.)
-- KEEP formulas, rollups, repeat cards, automations — they power invoices
-  ("total unpaid" rollup on the client card) and portal views. Client-visible
-  numbers must be deterministic, never AI-computed on demand.
+- KEEP formulas, rollups, automations — they power invoices ("total unpaid"
+  rollup on the client card) and portal views. Client-visible numbers must be
+  deterministic, never AI-computed on demand.
 - ...but FREEZE the formula surface: no lookups, no pivots, no nested
   formulas, no charts. Refuse the Airtable rabbit hole.
-- KEEP due dates prominent — client work runs on deadlines.
+- Due date is NOT a built-in card attribute. A binder that runs on deadlines
+  declares a date field (templates ship "Due date"); the card itself stays
+  title/description/status/assignee. Repeat cards, the due_date_reached
+  trigger, the set_due_offset action, and the nightly overdue/due-soon scan
+  all went away with it.
 - The "calm text-document" feel stays as the product's texture, not a pivot.
 
 Email — portal table stakes (clients live in email, not in our app)
@@ -91,7 +108,8 @@ Calm feel (texture, not a separate product)
   it looks like a text document for notes
 - a single "tidy" AI button that decides how to tidy
   (rephrase for more professional content)
-- dashboard: add Recent and Pinned (alongside Overdue/Due Soon, not replacing)
+- dashboard: add Recent and Pinned (it's down to Status summary + Assigned to
+  me since Overdue/Due Soon were removed)
 
 AI
 - use a stronger model for the workspace-build step (it's the first impression)

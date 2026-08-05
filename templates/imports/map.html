@@ -53,7 +53,6 @@
               <option value="description" {% if slot == 'description' %}selected{% endif %}>Description</option>
               <option value="status"      {% if slot == 'status' %}selected{% endif %}>Status</option>
               <option value="assignee"    {% if slot == 'assignee' %}selected{% endif %}>Assignee</option>
-              <option value="due_date"    {% if slot == 'due_date' %}selected{% endif %}>Due date</option>
               <option value="new"         {% if slot == 'new' %}selected{% endif %}>+ New field</option>
               {% for f in existing_fields %}
                 <option value="field:{{ f.id }}"

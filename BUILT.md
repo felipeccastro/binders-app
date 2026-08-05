@@ -320,9 +320,42 @@ human-readable, validated at load time.
 each write site (no triggers). The only writers are `routes/card.py`,
 `services/comments.py`, `services/forms.py`, `services/imports.py`.
 
-**Notification idempotency**: anything that runs on a schedule passes
-a `dedup_key`. Mid-day reruns produce zero new rows.
+**Notification idempotency**: `notify()` still accepts a `dedup_key` for
+callers that can fire more than once for the same event, though with the
+nightly scan gone every notification now comes from a user action.
 
-**Scheduler discipline**: one APScheduler instance, daemon thread,
-started only after the Werkzeug reloader has settled. Single-worker
-constraint is documented in `PLAN-Binders.md`.
+**No background jobs**: there is no scheduler. Everything happens in the
+request that caused it.
+
+---
+
+## Due date removal
+
+Due date stopped being a basic card attribute. A binder that runs on
+deadlines declares a `date` custom field instead; the workspace templates
+that used to lean on the built-in (Support, Finance, Operations, Billing)
+now ship a real "Due date" field, and their `DAYS({due_date}, TODAY())`
+formulas resolve against it because `due_date` is no longer shadowed by a
+built-in ref in `services/formulas.py`.
+
+Removed with it, because each existed only to serve the built-in:
+
+- `Card.due_date` and its index (`migrations/004_drop_card_due_date.py`,
+  which also scrubs the automations, notifications, dashboard layouts, and
+  view configs that referenced it)
+- the `due_date_reached` trigger and the `set_due_offset` action
+- the Overdue and Due soon dashboard widgets (leaving Status summary +
+  Assigned to me)
+- the `overdue` / `due_soon` notification kinds
+- `services/scheduler.py` and the `apscheduler` dependency — both nightly
+  jobs were due-date scans, so the module had nothing left to run
+- the new-card Repeat control (daily/weekly/monthly ×N), whose whole job was
+  stepping due dates across the generated series
+- the `due` view filter and `due_date` sort, the CSV "Due date" column, the
+  `due_date` import slot, and the `due =` key in the Markdown view
+
+**Migration guard fix**: `migrations/002` and `003` probed `_column_exists`
+unconditionally. peewee-migrate replays already-applied migrations in "fake"
+mode with `Database.execute_sql` mocked, so the probe returned a `Mock` and
+every subsequent migration run crashed. Both now skip the probe when
+`kwargs["fake"]` is set.

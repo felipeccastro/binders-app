@@ -194,7 +194,6 @@ class Card(BaseModel):
     status = ForeignKeyField(Status, backref="cards", null=True, on_delete="SET NULL")
     tag = ForeignKeyField(Tag, backref="cards", null=True, on_delete="SET NULL")
     assignee = ForeignKeyField(User, backref="assigned_cards", null=True)
-    due_date = DateField(null=True)
     position = IntegerField(default=0)
     created_by = ForeignKeyField(User, backref="created_cards", null=True)
     created_at = DateTimeField(default=datetime.datetime.now)
@@ -207,7 +206,6 @@ class Card(BaseModel):
             (("binder", "status", "position"), False),
             (("binder", "tag"), False),
             (("assignee",), False),
-            (("due_date",), False),
         )
 
 
@@ -321,7 +319,7 @@ class Notification(BaseModel):
     id = AutoField()
     user = ForeignKeyField(User, backref="notifications", on_delete="CASCADE")
     workspace = ForeignKeyField(Workspace, backref="notifications", on_delete="CASCADE")
-    kind = CharField()  # mention|assignment|comment|overdue|due_soon|linked
+    kind = CharField()  # mention|assignment|comment|linked
     card = ForeignKeyField(Card, backref="notifications", null=True, on_delete="CASCADE")
     actor = ForeignKeyField(User, backref="emitted_notifications", null=True, on_delete="SET NULL")
     payload_json = TextField(default="{}")
@@ -475,7 +473,7 @@ class Automation(BaseModel):
     binder = ForeignKeyField(Binder, backref="automations", on_delete="CASCADE")
     name = CharField()
     active = BooleanField(default=True)
-    trigger_type = CharField()  # card_created | status_changed | field_changed | due_date_reached
+    trigger_type = CharField()  # card_created | status_changed | field_changed
     trigger_config_json = TextField(default="{}")
     condition_expr = TextField(default="")
     actions_json = TextField(default="[]")

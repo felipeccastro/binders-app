@@ -55,45 +55,6 @@
           </div>
         </div>
 
-        <div class="task-meta-row">
-          <span class="task-meta-label">Due date</span>
-          <input type="date" name="due_date" class="due-date-input">
-        </div>
-
-        <div class="task-meta-row" data-repeat-row>
-          <span class="task-meta-label">Repeat</span>
-          <div class="repeat-controls">
-            <div class="pill-group">
-              <label class="pill">
-                <input type="radio" name="repeat_freq" value="" checked data-repeat-freq>
-                Off
-              </label>
-              <label class="pill">
-                <input type="radio" name="repeat_freq" value="daily" data-repeat-freq>
-                Daily
-              </label>
-              <label class="pill">
-                <input type="radio" name="repeat_freq" value="weekly" data-repeat-freq>
-                Weekly
-              </label>
-              <label class="pill">
-                <input type="radio" name="repeat_freq" value="monthly" data-repeat-freq>
-                Monthly
-              </label>
-              <label class="pill">
-                <input type="radio" name="repeat_freq" value="yearly" data-repeat-freq>
-                Yearly
-              </label>
-            </div>
-            <div class="repeat-count" hidden data-repeat-count>
-              <span class="repeat-count-x">×</span>
-              <input type="number" name="repeat_count" min="2" max="60" value="12"
-                     class="repeat-count-input" data-repeat-count-input>
-              <span class="repeat-count-hint">cards, titled “{title} 1/N…N/N”</span>
-            </div>
-          </div>
-        </div>
-
         {% if fields %}
           {% include 'card/_fields.html' %}
         {% endif %}
@@ -122,17 +83,5 @@
     dlg.addEventListener('toggle', e => {
       if (e.newState === 'open' && titleInput) titleInput.focus();
     });
-
-    const countWrap = dlg.querySelector('[data-repeat-count]');
-    const countInput = dlg.querySelector('[data-repeat-count-input]');
-    if (!countWrap || !countInput) return;
-    const sync = () => {
-      const freq = dlg.querySelector('[data-repeat-freq]:checked');
-      const on = freq && freq.value;
-      countWrap.hidden = !on;
-      countInput.disabled = !on;
-    };
-    dlg.querySelectorAll('[data-repeat-freq]').forEach(r => r.addEventListener('change', sync));
-    sync();
   })();
 </script>

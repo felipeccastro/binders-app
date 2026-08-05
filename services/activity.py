@@ -12,7 +12,6 @@ Kinds (extensible):
                     "to_id": int|None,   "to_name": str|None}
   assigned         {"from_id": int|None, "from_name": str|None,
                     "to_id": int|None,   "to_name": str|None}
-  due_changed      {"from": "YYYY-MM-DD"|None, "to": "YYYY-MM-DD"|None}
   field_changed    {"field_id": int, "field_name": str}
   commented        {"comment_id": int, "preview": str}
   linked           {"target_card_id": int, "target_title": str,
@@ -84,9 +83,6 @@ def humanize(activity: Activity) -> str:
     if k == "assigned":
         to = p.get("to_name") or "(none)"
         return f"{actor} assigned to {to}"
-    if k == "due_changed":
-        to = p.get("to") or "—"
-        return f"{actor} set due date to {to}"
     if k == "field_changed":
         return f"{actor} edited {p.get('field_name', 'a field')}"
     if k == "commented":
@@ -105,7 +101,6 @@ def humanize(activity: Activity) -> str:
         verbs = {
             "set_status": f"moved to “{p.get('to_name', '?')}”",
             "set_field": f"set {p.get('field_name', 'a field')}",
-            "set_due_offset": f"set due date to {p.get('to', '—')}",
             "notify_assignee": "notified the assignee",
             "send_email": f"sent email to {p.get('to', '?')}",
         }

@@ -74,10 +74,17 @@ def make_card(
         description_md=description,
         status=s,
         assignee=assignee,
-        due_date=due,
         position=pos,
         created_by=assignee,
     )
+    if due is not None:
+        # Due date is a plain date custom field now, not a card attribute.
+        # Binders without one just drop the date.
+        fd = FieldDef.get_or_none(
+            (FieldDef.binder == binder) & (FieldDef.name == "Due date")
+        )
+        if fd is not None:
+            FieldValue.create(card=card, field=fd, value_date=due)
     if fields:
         for name, value in fields.items():
             fd = get_field(binder, name)

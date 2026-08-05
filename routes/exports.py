@@ -129,7 +129,7 @@ def csv_export() -> Any:
     buf = io.StringIO()
     writer = csv.writer(buf)
 
-    header = ["ID", "Title", "Status", "Assignee", "Due date", "Description"]
+    header = ["ID", "Title", "Status", "Assignee", "Description"]
     for f in fields:
         header.append(f.name)
     writer.writerow(header)
@@ -140,7 +140,6 @@ def csv_export() -> Any:
             c.title,
             status_names.get(c.status_id, ""),
             user_names.get(c.assignee_id, "") if c.assignee_id else "",
-            c.due_date.isoformat() if c.due_date else "",
             c.description_md or "",
         ]
         for f in fields:

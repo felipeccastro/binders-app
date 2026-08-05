@@ -1,12 +1,10 @@
 """Per-user, per-workspace dashboard.
 
 One Dashboard row per (workspace, owner_user). widgets_json drives layout:
-  {"widgets": [{"kind": "overdue"}, {"kind": "assigned_me"}, ...]}
+  {"widgets": [{"kind": "status_summary"}, {"kind": "assigned_me"}, ...]}
 
 Built-in widget kinds (Phase 7):
-  - overdue        list of cards across all binders with due_date < today
   - assigned_me    list of cards assigned to the current user
-  - upcoming_due   cards due in the next 7 days
   - status_summary breakdown of card counts by status category, per binder
 
 Activity feed widget is deferred to Phase 8.
@@ -28,13 +26,11 @@ DEFAULT_LAYOUT = {
     "widgets": [
         {"kind": "status_summary"},
         {"kind": "assigned_me"},
-        {"kind": "overdue"},
-        {"kind": "upcoming_due"},
     ]
 }
 
 
-VALID_KINDS = ("overdue", "assigned_me", "upcoming_due", "status_summary")
+VALID_KINDS = ("assigned_me", "status_summary")
 
 
 def get_or_create_dashboard(workspace: Workspace, user: User) -> Dashboard:
@@ -81,7 +77,6 @@ class CardItem:
     binder_slug: str
     status_name: str | None
     status_color: str | None
-    due_date: datetime.date | None
     assignee_name: str | None
 
 
@@ -94,7 +89,6 @@ def _card_to_item(card: Card) -> CardItem:
         binder_slug=card.binder.slug,
         status_name=card.status.name if card.status_id else None,
         status_color=card.status.color if card.status_id else None,
-        due_date=card.due_date,
         assignee_name=card.assignee.name if card.assignee_id else None,
     )
 
@@ -113,36 +107,11 @@ def _workspace_cards_q(workspace: Workspace):
     )
 
 
-def widget_overdue(workspace: Workspace, user: User, limit: int = 10) -> dict[str, Any]:
-    today = datetime.date.today()
-    rows = (
-        _workspace_cards_q(workspace)
-        .where(Card.due_date.is_null(False) & (Card.due_date < today))
-        .order_by(Card.due_date)
-        .limit(limit)
-    )
-    items = [_card_to_item(c) for c in rows]
-    total = (
-        Card.select()
-        .join(Binder)
-        .where(
-            (Binder.workspace == workspace)
-            & (Card.archived_at.is_null(True))
-            & (Binder.archived_at.is_null(True))
-            & Card.due_date.is_null(False)
-            & (Card.due_date < today)
-        )
-        .count()
-    )
-    return {"kind": "overdue", "cards": items, "total": total}
-
-
 def widget_assigned_me(workspace: Workspace, user: User, limit: int = 10) -> dict[str, Any]:
     rows = (
         _workspace_cards_q(workspace)
         .where(Card.assignee == user)
-        # NULL due_dates sort last via the boolean: "due is null" desc → 0 (date set) first.
-        .order_by(Card.due_date.is_null(True), Card.due_date, Card.position)
+        .order_by(Card.position, Card.id)
         .limit(limit)
     )
     items = [_card_to_item(c) for c in rows]
@@ -158,23 +127,6 @@ def widget_assigned_me(workspace: Workspace, user: User, limit: int = 10) -> dic
         .count()
     )
     return {"kind": "assigned_me", "cards": items, "total": total}
-
-
-def widget_upcoming_due(workspace: Workspace, user: User, days: int = 7, limit: int = 10) -> dict[str, Any]:
-    today = datetime.date.today()
-    end = today + datetime.timedelta(days=days)
-    rows = (
-        _workspace_cards_q(workspace)
-        .where(
-            Card.due_date.is_null(False)
-            & (Card.due_date >= today)
-            & (Card.due_date <= end)
-        )
-        .order_by(Card.due_date)
-        .limit(limit)
-    )
-    items = [_card_to_item(c) for c in rows]
-    return {"kind": "upcoming_due", "cards": items, "days": days}
 
 
 def widget_status_summary(workspace: Workspace, user: User) -> dict[str, Any]:
@@ -214,9 +166,7 @@ def widget_status_summary(workspace: Workspace, user: User) -> dict[str, Any]:
 
 
 _COMPUTE = {
-    "overdue":         widget_overdue,
     "assigned_me":     widget_assigned_me,
-    "upcoming_due":    widget_upcoming_due,
     "status_summary":  widget_status_summary,
 }
 

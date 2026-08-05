@@ -678,10 +678,9 @@ def create_automation(workspace, actor, role, *, binder_name: str, name: str,
                       trigger_type: str, action_type: str, condition: str | None = None,
                       trigger_status_name: str | None = None,
                       trigger_field_name: str | None = None,
-                      trigger_days_before: Any = None,
                       action_status_name: str | None = None,
                       action_field_name: str | None = None,
-                      action_value: Any = None, action_days: Any = None,
+                      action_value: Any = None,
                       action_message: str | None = None, action_to: str | None = None,
                       action_subject: str | None = None, action_body: str | None = None,
                       active: bool = True) -> dict:
@@ -710,14 +709,6 @@ def create_automation(workspace, actor, role, *, binder_name: str, name: str,
         if f is None:
             return {"error": f"No field named {trigger_field_name!r} in {binder.name!r}."}
         trigger_cfg["field_id"] = f.id
-    elif trigger_type == "due_date_reached":
-        if trigger_days_before is None or str(trigger_days_before).strip() == "":
-            trigger_cfg["days_before"] = 0
-        else:
-            try:
-                trigger_cfg["days_before"] = int(trigger_days_before)
-            except (TypeError, ValueError):
-                return {"error": "trigger_days_before must be an integer."}
 
     # Condition
     condition = (condition or "").strip()
@@ -728,7 +719,7 @@ def create_automation(workspace, actor, role, *, binder_name: str, name: str,
     # Action config
     action_cfg, aerr = _build_action_cfg(
         binder, action_type, action_status_name, action_field_name,
-        action_value, action_days, action_message, action_to, action_subject, action_body,
+        action_value, action_message, action_to, action_subject, action_body,
     )
     if aerr:
         return {"error": aerr}
@@ -746,7 +737,7 @@ def create_automation(workspace, actor, role, *, binder_name: str, name: str,
     return {"ok": True, "binder": binder.name, "automation": name, "active": bool(active)}
 
 
-def _build_action_cfg(binder, action_type, status_name, field_name, value, days,
+def _build_action_cfg(binder, action_type, status_name, field_name, value,
                       message, to, subject, body) -> tuple[dict, str | None]:
     cfg: dict[str, Any] = {}
     if action_type == "set_status":
@@ -762,11 +753,6 @@ def _build_action_cfg(binder, action_type, status_name, field_name, value, days,
             return {}, "Computed and relation fields can't be set by an automation."
         cfg["field_id"] = f.id
         cfg["value"] = value if value is not None else ""
-    elif action_type == "set_due_offset":
-        try:
-            cfg["days"] = int(days)
-        except (TypeError, ValueError):
-            return {}, "set_due_offset needs an integer action_days."
     elif action_type == "notify_assignee":
         msg = (message or "").strip()
         if not msg:
@@ -851,8 +837,7 @@ def _apply_card_fields(card: Card, binder: Binder, fields: Any) -> list[str]:
 
 def create_card(workspace, actor, role, *, binder_name: str, title: str,
                 status_name: str | None = None, tag_name: str | None = None,
-                assignee: str | None = None,
-                due_date: str | None = None, description: str | None = None,
+                assignee: str | None = None, description: str | None = None,
                 fields: Any = None) -> dict:
     if err := _need(role, "member"):
         return {"error": err}
@@ -873,13 +858,6 @@ def create_card(workspace, actor, role, *, binder_name: str, title: str,
     if aerr:
         return {"error": aerr}
 
-    due = None
-    if due_date:
-        try:
-            due = datetime.date.fromisoformat(due_date.strip())
-        except (TypeError, ValueError):
-            return {"error": f"due_date must be ISO format (YYYY-MM-DD), got {due_date!r}."}
-
     card = Card.create(
         binder=binder,
         title=title,
@@ -888,7 +866,6 @@ def create_card(workspace, actor, role, *, binder_name: str, title: str,
         status=status,
         tag=tag,
         assignee=assignee_user,
-        due_date=due,
         created_by=actor,
         position=_next_position(Card, binder=binder, status=status) if status else 0,
     )
@@ -908,8 +885,7 @@ def create_card(workspace, actor, role, *, binder_name: str, title: str,
 
 def update_card(workspace, actor, role, *, card_id: int, title: str | None = None,
                 status_name: str | None = None, tag_name: str | None = None,
-                assignee: str | None = None,
-                due_date: str | None = None, description: str | None = None,
+                assignee: str | None = None, description: str | None = None,
                 fields: Any = None) -> dict:
     if err := _need(role, "member"):
         return {"error": err}
@@ -953,14 +929,6 @@ def update_card(workspace, actor, role, *, card_id: int, title: str | None = Non
             if aerr:
                 return {"error": aerr}
             card.assignee = au
-    if due_date is not None:
-        if due_date.strip() == "":
-            card.due_date = None
-        else:
-            try:
-                card.due_date = datetime.date.fromisoformat(due_date.strip())
-            except (TypeError, ValueError):
-                return {"error": f"due_date must be ISO format (YYYY-MM-DD), got {due_date!r}."}
 
     card.updated_at = datetime.datetime.now()
     card.save()

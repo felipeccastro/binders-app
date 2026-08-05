@@ -2,6 +2,8 @@
 
 A staged plan to grow the existing Flask/Peewee/Jinja kanban into the Binders product described in `SPEC-Binders.md`. The plan is deliberately phased so each milestone is shippable and the philosophy ("Trello simplicity, software that stays light") is enforced at every step.
 
+> **Superseded below:** due date is no longer a built-in card attribute. Binders that need a deadline declare a `date` custom field instead, and everything this plan hangs off the built-in — the `due_date` column and index, overdue/due-soon notifications, the nightly `apscheduler` scan, the Overdue and Upcoming dashboard widgets, the due-date filter chips, and recurring cards — has been removed. `apscheduler` is no longer a dependency. See the "Due date removal" section of `BUILT.md`.
+
 ---
 
 ## 0. Stack & Constraints

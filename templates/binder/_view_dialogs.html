@@ -135,19 +135,6 @@
         </div>
       {% endfor %}
 
-      <div class="task-meta-row">
-        <span class="task-meta-label">Due date</span>
-        <select name="filter_due">
-          {% set due = saved_filters.get('due') %}
-          <option value=""        {% if not due %}selected{% endif %}>Any</option>
-          <option value="overdue" {% if due == 'overdue' %}selected{% endif %}>Overdue</option>
-          <option value="today"   {% if due == 'today' %}selected{% endif %}>Today</option>
-          <option value="week"    {% if due == 'week' %}selected{% endif %}>This week</option>
-          <option value="none"    {% if due == 'none' %}selected{% endif %}>No due date</option>
-          <option value="any"     {% if due == 'any' %}selected{% endif %}>Has due date</option>
-        </select>
-      </div>
-
       {% if view.kind in ('table', 'list') and fields %}
         <div class="task-meta-row">
           <span class="task-meta-label">Visible fields</span>

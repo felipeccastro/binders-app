@@ -1,5 +1,10 @@
 # Binders — Consolidated MVP/Core Feature Set
 
+> **Superseded below:** due date is not a built-in card field. A binder that
+> runs on deadlines declares a `date` custom field; overdue/due-soon detection,
+> the due-date dashboard sections, and the due-date automation trigger were all
+> removed with it. See the "Due date removal" section of `BUILT.md`.
+
 # Core Philosophy
 
 * Trello simplicity

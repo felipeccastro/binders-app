@@ -474,12 +474,10 @@
     'card_created': 'Card created',
     'status_changed': 'Status changed',
     'field_changed': 'Field changed',
-    'due_date_reached': 'Due date reached',
   } %}
   {% set action_labels = {
     'set_status': 'Move to status',
     'set_field': 'Set field value',
-    'set_due_offset': 'Set due date (offset from today)',
     'notify_assignee': 'Notify assignee',
     'send_email': 'Send email',
   } %}
@@ -511,9 +509,6 @@
                     {{ trigger_labels.get(a.trigger_type, a.trigger_type) }}
                     {%- if a.trigger_type == 'status_changed' and cfg.get('to_status_id') %}
                       → {% for s in statuses if s.id == cfg.to_status_id %}{{ s.name }}{% endfor %}
-                    {%- elif a.trigger_type == 'due_date_reached' %}
-                      {%- set db = cfg.get('days_before', 0) %}
-                      {%- if db > 0 %} ({{ db }}d before){% elif db < 0 %} ({{ -db }}d after){% endif %}
                     {%- endif %}
                     · {{ action_labels.get(first.type, first.type) }}
                     {% if a.run_count %}· ran {{ a.run_count }}×{% endif %}

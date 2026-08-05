@@ -3,9 +3,7 @@
 {% block title %}Dashboard — {{ workspace.name }}{% endblock %}
 
 {% set widget_labels = {
-  'overdue':        'Overdue',
   'assigned_me':    'Assigned to me',
-  'upcoming_due':   'Due soon',
   'status_summary': 'Status by binder',
 } %}
 
@@ -17,7 +15,6 @@
       <span class="dash-card-title">{{ item.title }}</span>
       <span class="dash-card-meta">
         <span class="dash-card-binder">{{ item.binder_name }}</span>
-        {% if item.due_date %}<span class="due-chip">{{ item.due_date.strftime('%b %d') }}</span>{% endif %}
       </span>
     </a>
   </li>
@@ -61,23 +58,16 @@
             {% if w.total is defined %}
               <span class="dash-widget-total">{{ w.total }}</span>
             {% endif %}
-            {% if w.days is defined %}
-              <span class="dash-widget-sub">next {{ w.days }} days</span>
-            {% endif %}
           </header>
         {% endif %}
 
-        {% if w.kind in ('overdue', 'assigned_me', 'upcoming_due') %}
+        {% if w.kind == 'assigned_me' %}
           {% if w.cards %}
             <ul class="dash-card-list">
               {% for item in w.cards %}{{ card_row(item) }}{% endfor %}
             </ul>
           {% else %}
-            <p class="dash-empty muted">
-              {% if w.kind == 'overdue' %}Nothing overdue.
-              {% elif w.kind == 'assigned_me' %}No cards assigned to you yet.
-              {% else %}Nothing due in the next 7 days.{% endif %}
-            </p>
+            <p class="dash-empty muted">No cards assigned to you yet.</p>
           {% endif %}
 
         {% elif w.kind == 'status_summary' %}

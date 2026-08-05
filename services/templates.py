@@ -184,7 +184,6 @@ def _seed_automations_for_binder(binder_id: int, specs: list[dict]) -> int:
             if atype not in (
                 "set_status",
                 "set_field",
-                "set_due_offset",
                 "notify_assignee",
                 "send_email",
             ):

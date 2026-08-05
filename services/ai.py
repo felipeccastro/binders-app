@@ -140,7 +140,6 @@ def _format_card_for_context(card: Card, snippet: str) -> str:
     binder_name = card.binder.name if card.binder_id else None
     status_name = card.status.name if card.status_id else None
     assignee_name = card.assignee.name if card.assignee_id else None
-    due = card.due_date.isoformat() if card.due_date else None
 
     meta_bits = []
     if binder_name:
@@ -149,8 +148,6 @@ def _format_card_for_context(card: Card, snippet: str) -> str:
         meta_bits.append(f"status={status_name}")
     if assignee_name:
         meta_bits.append(f"assignee={assignee_name}")
-    if due:
-        meta_bits.append(f"due={due}")
 
     lines = [f"[#{card.id}] {card.title or '(untitled)'}"]
     if meta_bits:
@@ -408,24 +405,20 @@ CRITICAL — make rollups actually compute (this is the #1 way rollups break):
   the rollup's relation field, or every value will render blank.
 
 Reminders — when the user says "remind me ..." (e.g. "remind me in 2 days to check X",
-"remind me on Friday to call the vendor"), turn it into a due-dated, self-assigned card
-that will notify them. Do this without asking:
+"remind me on Friday to call the vendor"), turn it into a dated, self-assigned card.
+Do this without asking:
 1. Check the WORKSPACE MAP for a binder named "Reminders". If it's already there, reuse
-   it and skip to step 3 — it already has its notify automation from when it was set up.
-   Only if it's missing, create_binder(name="Reminders", statuses=["Pending","Done"]).
-2. ONLY in the same turn you create the binder, add its due-date automation:
-   create_automation on "Reminders" with trigger_type="due_date_reached",
-   trigger_days_before=0, action_type="notify_assignee",
-   action_message="Reminder: {title} is due {due_date}." (name it "Notify on due date").
-   Do this exactly once, at binder-creation time — never add a second one to an existing
-   "Reminders" binder, or the user gets duplicate notifications.
+   it and skip to step 3. Only if it's missing, create_binder(name="Reminders",
+   statuses=["Pending","Done"]).
+2. ONLY in the same turn you create the binder, create_field on "Reminders" with
+   name="Due date", type="date", so reminders can carry a date.
 3. create_card in "Reminders" with assignee="me", status_name="Pending", a concise title
-   describing what to be reminded of, and due_date set from the requested time. Resolve
-   relative phrasing ("in 2 days", "on Friday", "next week") against today's date given
-   above and pass an absolute YYYY-MM-DD. The automation fires on that date and notifies them.
-Then confirm briefly, citing the card [#id] and its due date. If the user asks to be
-reminded some days BEFORE a real deadline, set the card's due_date to the reminder date
-(deadline minus the lead time), not the deadline itself.
+   describing what to be reminded of, and fields={"Due date": "YYYY-MM-DD"} for the
+   requested time. Resolve relative phrasing ("in 2 days", "on Friday", "next week")
+   against today's date given above and pass an absolute YYYY-MM-DD.
+Then confirm briefly, citing the card [#id] and its date. Cards are not dates on a
+calendar: Binders does not send scheduled reminder notifications, so say the reminder
+is filed as a card they'll see in the binder rather than implying it will ping them.
 
 Write rules:
 - Creates and edits apply immediately. Confirm what you did, citing names/[#id]s.
@@ -441,7 +434,7 @@ Write rules:
 
 Rules:
 - Never claim a binder doesn't exist if it's listed in the WORKSPACE MAP.
-- Reference cards inline as [#id] (e.g. "[#42] is overdue") so the user can click through.
+- Reference cards inline as [#id] (e.g. "[#42] is still unpaid") so the user can click through.
 - After tool calls, ground your answer in what the tools returned — not in vague pre-knowledge.
 - Keep replies tight: a short paragraph or a few bullet points unless the user asks for more."""
 
@@ -707,18 +700,16 @@ WRITE_TOOLS_SCHEMA: list[dict] = [
         ["binder_name", "form_name"]),
     _fn("create_automation",
         "Create a 'when X (if cond) then Y' automation on a binder. "
-        "trigger_type ∈ card_created/status_changed/field_changed/due_date_reached "
-        "(status_changed→trigger_status_name, field_changed→trigger_field_name, "
-        "due_date_reached→trigger_days_before: whole days before a card's due date to fire — "
-        "0 = on the due date, 2 = two days before, -1 = the day after; fired daily by the scheduler). "
-        "action_type ∈ set_status/set_field/set_due_offset/notify_assignee/send_email, with the matching action_* arg "
-        "(action_status_name, action_field_name+action_value, action_days, action_message, action_to+action_subject+action_body). "
+        "trigger_type ∈ card_created/status_changed/field_changed "
+        "(status_changed→trigger_status_name, field_changed→trigger_field_name). "
+        "Automations fire on card edits — there is no time-based trigger. "
+        "action_type ∈ set_status/set_field/notify_assignee/send_email, with the matching action_* arg "
+        "(action_status_name, action_field_name+action_value, action_message, action_to+action_subject+action_body). "
         "condition is an optional formula expression. Admin only.",
         {"binder_name": _STR, "name": _STR, "trigger_type": _STR, "action_type": _STR,
          "condition": _STR, "trigger_status_name": _STR, "trigger_field_name": _STR,
-         "trigger_days_before": _INT,
          "action_status_name": _STR, "action_field_name": _STR, "action_value": _STR,
-         "action_days": _INT, "action_message": _STR, "action_to": _STR,
+         "action_message": _STR, "action_to": _STR,
          "action_subject": _STR, "action_body": _STR, "active": _BOOL},
         ["binder_name", "name", "trigger_type", "action_type"]),
     _fn("toggle_automation", "Enable or disable an automation. Admin only.",
@@ -726,16 +717,16 @@ WRITE_TOOLS_SCHEMA: list[dict] = [
         ["binder_name", "automation_name", "active"]),
     _fn("create_card",
         "Create a card in a binder. fields is a {field_name: value} object for custom fields "
-        "(use option LABELS for select). assignee can be a member name/email or 'me'. due_date is YYYY-MM-DD. "
-        "tag_name groups the card (created on demand if new) — set it thoughtfully.",
+        "(use option LABELS for select; date fields take YYYY-MM-DD). assignee can be a member "
+        "name/email or 'me'. tag_name groups the card (created on demand if new) — set it thoughtfully.",
         {"binder_name": _STR, "title": _STR, "status_name": _STR, "tag_name": _STR, "assignee": _STR,
-         "due_date": _STR, "description": _STR, "fields": {"type": "object"}},
+         "description": _STR, "fields": {"type": "object"}},
         ["binder_name", "title"]),
     _fn("update_card",
-        "Update a card by id (title/status/tag/assignee/due_date/description and custom fields). "
-        "Pass an empty string for tag_name/assignee/due_date to clear it.",
+        "Update a card by id (title/status/tag/assignee/description and custom fields). "
+        "Pass an empty string for tag_name/assignee to clear it.",
         {"card_id": _INT, "title": _STR, "status_name": _STR, "tag_name": _STR, "assignee": _STR,
-         "due_date": _STR, "description": _STR, "fields": {"type": "object"}},
+         "description": _STR, "fields": {"type": "object"}},
         ["card_id"]),
     _fn("link_cards", "Link one card to another through a relation field on the source card's binder.",
         {"from_card_id": _INT, "field_name": _STR, "to_card_id": _INT},
@@ -799,7 +790,6 @@ def _summarize_card(c: Card, *, fields: list[dict] | None = None) -> dict:
         "binder": c.binder.name if c.binder_id else None,
         "status": c.status.name if c.status_id else None,
         "assignee": c.assignee.name if c.assignee_id else None,
-        "due_date": c.due_date.isoformat() if c.due_date else None,
         "created_at": c.created_at.isoformat() if c.created_at else None,
         "updated_at": c.updated_at.isoformat() if c.updated_at else None,
     }
@@ -980,7 +970,6 @@ def _tool_get_card(workspace, *, card_id: int) -> dict:
         "binder": card.binder.name,
         "status": card.status.name if card.status_id else None,
         "assignee": card.assignee.name if card.assignee_id else None,
-        "due_date": card.due_date.isoformat() if card.due_date else None,
         "created_at": card.created_at.isoformat() if card.created_at else None,
         "updated_at": card.updated_at.isoformat() if card.updated_at else None,
         "description": _clean_description(card.description_md),
@@ -1225,11 +1214,11 @@ tags, and fillable fields. Read the note and decide:
   - status: a status name from THAT binder's list, if one is clearly implied (else omit).
   - tag: ALWAYS set a tag — pick the best-fitting one from THAT binder's tags; only if none
     genuinely fit, coin a concise new tag (1–2 words). Never leave it null or omit it.
-  - due_date: YYYY-MM-DD if the note implies a deadline/time ("tomorrow", "by Friday",
-    "next week"), resolved against today's date (else omit).
   - fields: an object of {field name: value} for any of THAT binder's fields you can
-    confidently fill from the note. Use option LABELS for select fields. Omit fields you
-    can't determine — never guess.
+    confidently fill from the note. Use option LABELS for select fields. If the binder has
+    a date field and the note implies a deadline ("tomorrow", "by Friday", "next week"),
+    fill it with a YYYY-MM-DD resolved against today's date. Omit fields you can't
+    determine — never guess.
 
 Respond with ONLY a JSON object, no prose or code fences. Omit keys you can't fill.
 Example: {"binder":"Clients","title":"Follow up with Acme","status":"Lead","tag":"Enterprise","fields":{"Company":"Acme"}}"""
@@ -1403,7 +1392,6 @@ def quick_capture(workspace, actor, role, text: str) -> dict:
             title=title,
             status_name=(data.get("status") if with_extras else None) or None,
             tag_name=(data.get("tag") if with_extras else None) or None,
-            due_date=(data.get("due_date") if with_extras else None) or None,
             description=description,
             fields=(data.get("fields") if (with_extras and isinstance(data.get("fields"), dict)) else None),
         )

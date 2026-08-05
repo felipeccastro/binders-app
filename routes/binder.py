@@ -970,9 +970,6 @@ def update_view(view_id: int) -> Any:
             assignees.append(int(x))
     if assignees:
         filters["assignee_ids"] = assignees
-    due = request.form.get("filter_due", "").strip()
-    if due:
-        filters["due"] = due
     field_filters: dict[str, list[str]] = {}
     relation_filters: dict[str, list[int]] = {}
     for key in request.form.keys():
@@ -1081,15 +1078,6 @@ def _parse_automation_form(form) -> tuple[dict, str | None]:
                 (FieldDef.id == fid) & (FieldDef.binder == g.binder)
             ).exists():
                 trigger_cfg["field_id"] = fid
-    elif trigger == "due_date_reached":
-        raw = (form.get("trigger_days_before") or "").strip()
-        if raw:
-            try:
-                trigger_cfg["days_before"] = int(raw)
-            except (TypeError, ValueError):
-                return {}, "Days before due date must be an integer."
-        else:
-            trigger_cfg["days_before"] = 0
 
     condition = (form.get("condition_expr") or "").strip()
     err = validate_automation_condition(condition)
@@ -1124,12 +1112,6 @@ def _parse_automation_form(form) -> tuple[dict, str | None]:
             return {}, "Computed and relation fields can't be set by an automation."
         action_cfg["field_id"] = fid
         action_cfg["value"] = form.get("action_value") or ""
-    elif atype == "set_due_offset":
-        raw = (form.get("action_days") or "").strip()
-        try:
-            action_cfg["days"] = int(raw)
-        except (TypeError, ValueError):
-            return {}, "Days offset must be an integer."
     elif atype == "notify_assignee":
         action_cfg["message"] = (form.get("action_message") or "").strip()
         if not action_cfg["message"]:

@@ -9,11 +9,11 @@ Document grammar
                             bold, lists — whatever renders nicely).
     key = value           → a field on the card.
 
-`key = value` reserved keys map to built-ins: ``status``, ``assignee``
-(name/email/"me"), ``due`` / ``due_date`` (YYYY-MM-DD). Any other ``key`` is
-matched to a custom field by name; a line whose key resolves to no field or
-built-in is treated as ordinary description text, so prose containing "=" is
-safe.
+`key = value` reserved keys map to built-ins: ``status`` and ``assignee``
+(name/email/"me"). Any other ``key`` is matched to a custom field by name; a
+line whose key resolves to no field or built-in is treated as ordinary
+description text, so prose containing "=" is safe. A binder's date fields
+(e.g. "Due date") round-trip as ordinary custom fields.
 
 Sync semantics: cards are matched to rows by title (case-insensitive). A titled
 block with no match is created; a matched card is updated (its tag, description,
@@ -44,7 +44,7 @@ from services import search
 # Field types a person can type in the document. relation/formula/rollup are
 # computed or link-managed and can't be set from text.
 _SETTABLE = {"text", "textarea", "number", "date", "select", "multi_select", "checkbox"}
-_RESERVED = {"status", "assignee", "due", "due_date"}
+_RESERVED = {"status", "assignee"}
 _NO_TAG_LABELS = {"", "(no tag)", "no tag", "(none)", "untagged"}
 
 _HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.*\S)\s*$")
@@ -89,8 +89,6 @@ def _card_block(card: Card, fields: list[FieldDef], values: dict[int, object]) -
         meta.append(f"status = {card.status.name}")
     if card.assignee_id and card.assignee:
         meta.append(f"assignee = {card.assignee.name}")
-    if card.due_date:
-        meta.append(f"due = {card.due_date.isoformat()}")
     for f in fields:
         if f.type not in _SETTABLE:
             continue
@@ -194,7 +192,6 @@ def _parse(text: str, binder) -> tuple[list[dict], list[str]]:
                 "description": "",
                 "status_name": None,
                 "assignee": None,
-                "due_date": None,
                 "fields": {},
             }
             continue
@@ -211,10 +208,8 @@ def _parse(text: str, binder) -> tuple[list[dict], list[str]]:
             if low in _RESERVED:
                 if low == "status":
                     card["status_name"] = val
-                elif low == "assignee":
+                else:  # assignee
                     card["assignee"] = val
-                else:  # due | due_date
-                    card["due_date"] = val
                 continue
             fdef = settable.get(low)
             if fdef is not None:
@@ -326,8 +321,6 @@ def apply_document(binder, text: str, actor, role: str) -> dict:
                     kwargs["status_name"] = pc["status_name"]
                 if pc["assignee"] is not None:
                     kwargs["assignee"] = pc["assignee"]
-                if pc["due_date"] is not None:
-                    kwargs["due_date"] = pc["due_date"]
                 if pc["fields"]:
                     kwargs["fields"] = pc["fields"]
                 r = ai_actions.update_card(workspace, actor, role, **kwargs)
@@ -346,7 +339,6 @@ def apply_document(binder, text: str, actor, role: str) -> dict:
                     description=pc["description"],
                     status_name=pc["status_name"],
                     assignee=pc["assignee"] or None,
-                    due_date=pc["due_date"] or None,
                     fields=pc["fields"] or None,
                 )
                 if r.get("error"):

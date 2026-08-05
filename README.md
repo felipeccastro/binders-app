@@ -64,8 +64,7 @@ The app starts on **http://localhost:5000** (host `0.0.0.0`, port `5000`,
 created automatically on first run — there is no separate migration step.
 
 > You can also run it with `flask run`, but `python app.py` is the supported
-> path: its `__main__` block initializes the database and starts the background
-> scheduler.
+> path: its `__main__` block initializes the database and applies migrations.
 
 ### First run
 
@@ -138,9 +137,8 @@ app.db            SQLite database (created on first run; WAL mode, FK enforcemen
   wired through `oat.js` and small inline scripts. Card descriptions use a
   `contenteditable` editor; card fields **auto-save** over `fetch`. A dark/light
   theme preference is stored in `localStorage` and applied before first paint.
-- **Background jobs:** APScheduler runs a nightly task (00:05 local) that scans
-  open, assigned cards and emits "overdue" / "due soon" notifications, de-duped
-  per day.
+- **Background jobs:** none. Everything happens in the request that caused it —
+  automations fire on card edits, notifications are raised by user actions.
 
 ---
 
@@ -154,7 +152,6 @@ From `requirements.txt`:
 | `peewee>=3.17` | SQLite ORM |
 | `werkzeug>=3.0` | Password hashing & utilities |
 | `openpyxl>=3.1` | Excel import/export |
-| `apscheduler>=3.10` | Background scheduling (due-date notifications) |
 | `certifi>=2024.0` | CA bundle for outbound HTTPS (AI / email / OAuth) |
 | `markdown>=3.5` | Rendering AI chat replies |
 
@@ -162,8 +159,8 @@ From `requirements.txt`:
 
 ## Project status & notes
 
-- Designed to run as a single process. The in-memory rate limiters and
-  APScheduler job assume one worker; running multiple workers needs a shared
-  store (see [SECURITY.md](SECURITY.md)).
+- Designed to run as a single process. The in-memory rate limiters assume one
+  worker; running multiple workers needs a shared store (see
+  [SECURITY.md](SECURITY.md)).
 - `debug=True` is set for local development — turn this off and set a strong
   `SECRET_KEY` before exposing the app publicly.

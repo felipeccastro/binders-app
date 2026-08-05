@@ -125,8 +125,9 @@ that card represents — useful for a client, patient, or student roster:
   also where binders are created and managed (there's no separate binders list
   page).
 - A **card** has a title, a Markdown **description**, an optional **assignee**
-  (a workspace member), an optional **due date**, a **status**, and any custom
-  field values.
+  (a workspace member), a **status**, and any custom field values. Deadlines
+  are not built in: a binder that needs one declares a **date** custom field
+  (the workspace templates ship a "Due date" field where it makes sense).
 - Clicking a card in a binder opens its editor **instantly**, as a modal: every
   visible card's editor is rendered with the view, so there's no round trip.
   The editor **auto-saves** each field change; the description uses a rich
@@ -196,10 +197,9 @@ kind switcher or view configuration — they get the binder's default view.
 The view's configuration covers:
 
 - **Grouping** — by tag, status, assignee, or a custom field.
-- **Sorting** — by title, due date, created/updated time, or position; asc/desc.
-- **Filters** — tag, status, assignee (including a "me" alias), due date
-  (overdue / today / this week / none / any), select & multi-select field
-  values, and relation links.
+- **Sorting** — by title, created/updated time, or position; asc/desc.
+- **Filters** — tag, status, assignee (including a "me" alias), select &
+  multi-select field values, and relation links.
 
 The binder's **tags** appear in the toolbar as filter chips (replacing the old
 list of saved views). URL query parameters can override the saved filters for an
@@ -210,7 +210,7 @@ ad-hoc look (e.g. `?tag=` or `?status=` without saving).
 The Markdown view renders a binder as a single document and edits back to the
 cards. The grammar: `# heading` → **tag**, `## heading` → **card title**, the
 body under a card → its **description** (full Markdown), and `key = value` lines
-→ **fields** (`status`, `assignee`, `due`, or any custom field by name).
+→ **fields** (`status`, `assignee`, or any custom field by name).
 
 Saving is a **full sync**: cards are matched by title; a new `##` block creates a
 card, a dropped block archives one, and card order follows the document. Editing
@@ -223,16 +223,14 @@ A per-user, per-workspace dashboard of widgets:
 
 - **Status summary** — card counts by status category, per binder.
 - **Assigned to me** — your open cards.
-- **Overdue** — cards past their due date.
-- **Upcoming** — cards due within the next 7 days.
 
 The widget layout is stored per user, so each member gets their own dashboard.
 
 The dashboard also has a **quick capture** box: type or paste a free-text
 note and the AI reads the workspace's binders (their statuses, tags, and
 fields) to file it as a new card in the best-fitting binder — inferring
-title, status, tag, due date, and field values, and falling back to a
-"Notes" binder if nothing fits.
+title, status, tag, and field values, and falling back to a "Notes" binder
+if nothing fits.
 
 ## Relations between binders
 
@@ -271,33 +269,25 @@ In-app notification center, per user per workspace, covering:
 - **mention** — you were @mentioned in a comment,
 - **assignment** — a card was assigned to you,
 - **comment** — activity on a card you're involved with,
-- **overdue** / **due_soon** — due-date reminders (generated nightly),
 - **linked** — one of your cards was linked from another.
 
 An unread badge is shown in the UI; opening a notification marks it read and
-jumps to the card. A nightly background job (00:05) scans open, assigned cards
-and emits overdue / due-soon notifications, de-duplicated per day.
+jumps to the card. Every notification is raised by something a person did —
+there are no scheduled or time-based notifications.
 
 ## Automations
 
 Per-binder rules with **trigger → (optional) condition → actions**:
 
 - **Triggers** — `card_created`, `status_changed` (optionally to a specific
-  status), `field_changed` (for a specific field), or `due_date_reached`
-  (checked daily; fires on the due date, or N days before/after it).
+  status), or `field_changed` (for a specific field). Every trigger fires off a
+  card edit; there is no time-based trigger.
 - **Condition** — an optional formula expression (same engine as formula fields)
   that must be true for the actions to run.
-- **Actions** (one or more) — set status, set a field value, set the due date to
-  *today + N days*, notify the assignee, or send an email.
+- **Actions** (one or more) — set status, set a field value, notify the
+  assignee, or send an email.
 - A recursion guard prevents automations from triggering each other in a loop,
   and each automation tracks its last-fired time and run count.
-
-## Recurring cards
-
-When creating a card you can set a **repeat** frequency (daily / weekly /
-monthly / yearly) and a count (up to 60). Binders creates the series with
-stepped due dates and numbered titles (e.g. "Standup 1/5"), grouped together for
-activity tracking.
 
 ## Public forms
 
@@ -315,7 +305,7 @@ activity tracking.
   types → map columns to existing or new fields (creating fields on demand, and
   optionally a new binder) → preview → commit.
 - **Export** produces a CSV of a binder's cards including ID, title, status,
-  assignee, due date, description, and every custom field — with relations
+  assignee, description, and every custom field — with relations
   rendered as linked-card titles and formula/rollup values computed.
 
 ## Search & command palette
@@ -391,7 +381,7 @@ The Peewee models in `models.py`:
 | `Binder` | A board/project within a workspace; `accounts_enabled` (off/agent/client) |
 | `Status` | A binder's status column (name, color, category, order) |
 | `Tag` | A binder's grouping tag (name, color, order); a card has at most one |
-| `Card` | An item: title, description, status, tag, assignee, due date |
+| `Card` | An item: title, description, status, tag, assignee |
 | `FieldDef` | A custom field definition (type + config) on a binder |
 | `FieldValue` | A card's value for a custom field |
 | `CardLink` | A relation link between two cards via a relation field |

@@ -126,11 +126,6 @@ def humanize(key: str) -> str:
 
 def field_from_key(key: str, binder_slugs: set[str]) -> dict:
     """Map a TEMPLATES.md field key to a full FieldDef-shaped dict."""
-    if key == "due_date":
-        # Cards already have a built-in due date. Keeping a custom field with
-        # the same label makes Billing-style templates show "Due date" twice.
-        return {}
-
     if key.endswith("_relation"):
         prefix = key[: -len("_relation")]
         target = RELATION_TARGETS.get(prefix)
@@ -307,9 +302,6 @@ SAAS = build_workspace(
             {"name": "Days to due", "key": "days_to_due", "type": "formula",
              "expr": "DAYS({due_date}, TODAY())", "result_type": "number"},
         ], "automations": [
-            {"name": "Set new ticket due date to 3 days out",
-             "trigger_type": "card_created",
-             "actions": [{"type": "set_due_offset", "config": {"days": 3}}]},
             {"name": "Triaged when severity changes",
              "trigger_type": "field_changed",
              "trigger_config": {"field": "severity"},
@@ -345,10 +337,6 @@ SAAS = build_workspace(
         ], "extra": [
             {"name": "Days to due", "key": "days_to_due", "type": "formula",
              "expr": "DAYS({due_date}, TODAY())", "result_type": "number"},
-        ], "automations": [
-            {"name": "Set new invoice due date to 14 days out",
-             "trigger_type": "card_created",
-             "actions": [{"type": "set_due_offset", "config": {"days": 14}}]},
         ]},
     ],
 )
@@ -383,11 +371,6 @@ AGENCY = build_workspace(
         ], "extra": [
             {"name": "Days to deadline", "key": "days_to_deadline", "type": "formula",
              "expr": "DAYS({deadline}, TODAY())", "result_type": "number"},
-        ], "automations": [
-            {"name": "Set active project deadline 30 days out",
-             "trigger_type": "status_changed",
-             "trigger_config": {"to_status": "Active"},
-             "actions": [{"type": "set_due_offset", "config": {"days": 30}}]},
         ]},
         {"name": "Finance", "slug": "finance", "icon": "dollar-sign", "statuses": [
             "Draft", "Sent", "Paid", "Overdue",
@@ -445,10 +428,6 @@ CLINIC = build_workspace(
         ], "fields": [
             "amount", "due_date", "payment_method",
             "paid_date", "notes",
-        ], "automations": [
-            {"name": "Set new bill due date to 14 days out",
-             "trigger_type": "card_created",
-             "actions": [{"type": "set_due_offset", "config": {"days": 14}}]},
         ]},
         {"name": "Support", "slug": "support", "icon": "headphones", "statuses": [
             "New", "Waiting", "Resolved",
@@ -500,10 +479,6 @@ SCHOOL = build_workspace(
         ], "extra": [
             {"name": "Days to due", "key": "days_to_due", "type": "formula",
              "expr": "DAYS({due_date}, TODAY())", "result_type": "number"},
-        ], "automations": [
-            {"name": "Set new invoice due date to 14 days out",
-             "trigger_type": "card_created",
-             "actions": [{"type": "set_due_offset", "config": {"days": 14}}]},
         ]},
     ],
 )
@@ -536,11 +511,6 @@ CONSULTANCY = build_workspace(
         ], "extra": [
             {"name": "Days to deadline", "key": "days_to_deadline", "type": "formula",
              "expr": "DAYS({deadline}, TODAY())", "result_type": "number"},
-        ], "automations": [
-            {"name": "Set active engagement deadline 45 days out",
-             "trigger_type": "status_changed",
-             "trigger_config": {"to_status": "Active"},
-             "actions": [{"type": "set_due_offset", "config": {"days": 45}}]},
         ]},
         {"name": "Finance", "slug": "finance", "icon": "dollar-sign", "statuses": [
             "Draft", "Sent", "Paid", "Overdue",

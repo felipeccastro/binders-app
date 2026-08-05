@@ -7,7 +7,7 @@ Pipeline:
 2. infer_columns(ParsedSheet) → ColumnInference per column:
    guessed type (text|textarea|number|date|select|multi_select|checkbox)
    plus select options if discrete enough.
-3. suggest_mapping(columns, existing_fields) → {col_idx: ("title"|"status"|"assignee"|"due_date"|"new"|"<field_key>")}.
+3. suggest_mapping(columns, existing_fields) → {col_idx: ("title"|"status"|"assignee"|"new"|"<field_key>")}.
 4. dry_run(plan) → DryRunReport.
 5. commit(plan, workspace, user) → (cards_created, fields_created, statuses_created).
 """
@@ -257,16 +257,16 @@ def infer_columns(sheet: ParsedSheet, sample: int = 50) -> list[ColumnInference]
 # ---------------------------------------------------------------------------
 
 
-# Built-in slots: title, description, status, assignee, due_date. Anything
-# else maps to a new or existing custom field.
-BUILTIN_SLOTS = ("title", "description", "status", "assignee", "due_date")
+# Built-in slots: title, description, status, assignee. Anything else maps
+# to a new or existing custom field — including dates, which are no longer
+# a built-in card attribute.
+BUILTIN_SLOTS = ("title", "description", "status", "assignee")
 
 _BUILTIN_HEADERS = {
     "title":       {"title", "name", "task", "subject", "card"},
     "description": {"description", "notes", "details", "body", "summary"},
     "status":      {"status", "state", "stage"},
     "assignee":    {"assignee", "owner", "responsible", "assigned to"},
-    "due_date":    {"due", "due date", "deadline", "due_date"},
 }
 
 
@@ -280,8 +280,8 @@ def suggest_mapping(
 ) -> dict[int, str]:
     """Map column index → target slot.
 
-    Target slot is one of: "title", "status", "assignee", "due_date",
-    "skip", "new:<key>", or "field:<id>" for existing fields.
+    Target slot is one of: "title", "status", "assignee", "skip",
+    "new:<key>", or "field:<id>" for existing fields.
     """
     used_builtins: set[str] = set()
     mapping: dict[int, str] = {}
@@ -499,7 +499,6 @@ def commit(
         description_col: int | None = None
         status_col: int | None = None
         assignee_col: int | None = None
-        due_col: int | None = None
         new_field_cols: list[tuple[int, FieldDef]] = []
         existing_field_cols: list[tuple[int, FieldDef]] = []
 
@@ -522,8 +521,6 @@ def commit(
                 status_col = idx
             elif slot == "assignee":
                 assignee_col = idx
-            elif slot == "due_date":
-                due_col = idx
             elif slot == "skip":
                 continue
             elif slot.startswith("field:"):
@@ -629,12 +626,6 @@ def commit(
             if assignee_col is not None and assignee_col < len(row):
                 raw = (row[assignee_col] or "").strip().lower()
                 assignee = users_by_email.get(raw) or users_by_name.get(raw)
-            due_date: datetime.date | None = None
-            if due_col is not None and due_col < len(row):
-                due_date = _value_from_cell(plan.columns[due_col], row[due_col])
-                if not isinstance(due_date, datetime.date):
-                    due_date = None
-
             description_md = ""
             if description_col is not None and description_col < len(row):
                 description_md = (row[description_col] or "").strip()
@@ -646,7 +637,6 @@ def commit(
                 description_md=description_md,
                 status=status,
                 assignee=assignee,
-                due_date=due_date,
                 created_by=user,
                 position=next_pos,
             )

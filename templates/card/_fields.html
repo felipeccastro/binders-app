@@ -29,7 +29,7 @@
 
       {% elif f.type == 'date' %}
         <input type="date" name="field_{{ f.id }}"
-               class="due-date-input"
+               class="date-input"
                value="{{ fv.value_date.isoformat() if fv and fv.value_date else '' }}"
                {% if f.required %}required{% endif %}>
 

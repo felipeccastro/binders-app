@@ -1599,17 +1599,6 @@ dialog::backdrop {
   opacity: 1;
 }
 
-/* ── Due chip ────────────────────────────────────────────── */
-
-.due-chip {
-  font-size: 0.6875rem;
-  color: var(--muted-hi);
-  background: var(--surface);
-  padding: 0.1rem 0.4rem;
-  border-radius: 4px;
-  margin-right: 0.375rem;
-}
-
 /* ── Card edit dialog: plain textarea desc (replaces contenteditable) ── */
 
 .task-desc-textarea {
@@ -1630,7 +1619,8 @@ dialog::backdrop {
   outline: none;
   border-color: var(--indigo);
 }
-.due-date-input {
+/* Custom fields of type `date`. */
+.date-input {
   background: var(--surface);
   border: 1px solid var(--border-soft);
   border-radius: 6px;
@@ -1639,33 +1629,6 @@ dialog::backdrop {
   font: inherit;
   font-size: 0.8125rem;
 }
-
-.repeat-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-.repeat-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-size: 0.8125rem;
-  color: var(--muted);
-}
-.repeat-count[hidden] { display: none; }
-.repeat-count-x { color: var(--muted); }
-.repeat-count-input {
-  background: var(--surface);
-  border: 1px solid var(--border-soft);
-  border-radius: 6px;
-  padding: 0.3125rem 0.5rem;
-  color: var(--text);
-  font: inherit;
-  font-size: 0.8125rem;
-  width: 4rem;
-}
-.repeat-count-hint { color: var(--muted); }
 
 /* ── Settings: status list ───────────────────────────────── */
 
@@ -2672,17 +2635,6 @@ dialog::backdrop {
   padding: 0.1rem 0.45rem;
   border-radius: 9999px;
 }
-.dash-widget-sub {
-  margin-left: auto;
-  font-size: 0.7rem;
-  color: var(--muted);
-}
-
-.dash-widget-overdue .dash-widget-total {
-  color: var(--red);
-  background: rgba(248, 113, 113, 0.1);
-}
-
 .dash-card-list {
   list-style: none;
   margin: 0;
@@ -3050,7 +3002,6 @@ dialog::backdrop {
   flex-shrink: 0;
 }
 .notif-kind-mention { color: var(--indigo); border-color: var(--indigo); }
-.notif-kind-overdue { color: var(--red);    border-color: var(--red); }
 .notif-headline {
   flex: 1;
   text-align: left;

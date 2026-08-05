@@ -2,7 +2,6 @@ flask>=3.0
 peewee>=3.17
 werkzeug>=3.0
 openpyxl>=3.1
-apscheduler>=3.10
 # CA bundle for HTTPS calls to api.openai.com — Python.org installs on macOS
 # don't ship a system trust store, so urllib needs an explicit cafile.
 certifi>=2024.0

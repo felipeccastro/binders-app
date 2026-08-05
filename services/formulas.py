@@ -519,7 +519,6 @@ def compute_for_card(card, fields: list, values: dict) -> dict[int, str]:
     """
     builtin_refs = {
         "title": lambda: card.title,
-        "due_date": lambda: card.due_date,
         "created_at": lambda: card.created_at,
         "updated_at": lambda: card.updated_at,
     }

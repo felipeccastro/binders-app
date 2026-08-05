@@ -8,10 +8,9 @@ A View has a `config_json` blob with the following shape (all optional):
       "status_cat":   "open|in_progress|done|archived",
       "tag_ids":      [int, ...],          # any-of
       "assignee_ids": [int, ..., "me"],    # "me" expands to current_user.id
-      "due":          "overdue|today|week|none|any",
       "fields":       {"<field_id>": ["value", ...]}   # select / multi_select any-of
     },
-    "sort":          {"by": "title|due_date|created_at|updated_at|position",
+    "sort":          {"by": "title|created_at|updated_at|position",
                       "dir": "asc|desc"},
     "group_by":      "status|tag|assignee|none|field:<field_id>",
     "visible_fields": [<field_id>, ...]    # built-in cols always shown; this controls custom-field columns on Table
@@ -23,7 +22,6 @@ by `tag`. The table view defaults to flat (group_by: none).
 
 from __future__ import annotations
 
-import datetime
 import json
 from typing import Any
 
@@ -67,8 +65,6 @@ def merge_query_overrides(cfg: dict, query: dict) -> dict:
         filters["assignee_ids"] = [
             int(x) if x.isdigit() else x for x in raw
         ]
-    if "due" in query:
-        filters["due"] = query.get("due")
     if "sort" in query:
         by, _, dir_ = query.get("sort", "").partition(":")
         if by:
@@ -111,7 +107,6 @@ def filter_cards(
     assignee_ids = set(
         _resolve_assignee_ids(filters.get("assignee_ids") or [], current_user_id)
     )
-    due = filters.get("due")
     field_filters: dict[int, set] = {
         int(fid): set(vals)
         for fid, vals in (filters.get("fields") or {}).items()
@@ -141,9 +136,6 @@ def filter_cards(
             }
             matching_from_cards[fid] = from_ids
 
-    today = datetime.date.today()
-    week_end = today + datetime.timedelta(days=7)
-
     out: list[Card] = []
     status_categories: dict[int, str] = {}
     if status_cat:
@@ -162,22 +154,6 @@ def filter_cards(
             continue
         if assignee_ids and c.assignee_id not in assignee_ids:
             continue
-        if due:
-            if due == "overdue":
-                if not c.due_date or c.due_date >= today:
-                    continue
-            elif due == "today":
-                if c.due_date != today:
-                    continue
-            elif due == "week":
-                if not c.due_date or not (today <= c.due_date <= week_end):
-                    continue
-            elif due == "none":
-                if c.due_date is not None:
-                    continue
-            elif due == "any":
-                if c.due_date is None:
-                    continue
         if field_filters:
             card_vals = values_by_card.get(c.id, {})
             ok = True
@@ -221,7 +197,6 @@ def filter_cards(
 
 _SORT_KEY_BUILTINS = {
     "title": lambda c: (c.title or "").lower(),
-    "due_date": lambda c: (c.due_date is None, c.due_date or datetime.date.max),
     "created_at": lambda c: c.created_at,
     "updated_at": lambda c: c.updated_at,
     "position": lambda c: c.position,
@@ -463,7 +438,7 @@ def apply_view(
 
 
 VALID_KINDS = ("board", "table", "list", "markdown")
-VALID_SORT_BY = ("title", "due_date", "created_at", "updated_at", "position")
+VALID_SORT_BY = ("title", "created_at", "updated_at", "position")
 
 
 def list_views(binder, user) -> list[View]:

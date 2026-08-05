@@ -4,8 +4,6 @@ Triggers (Phase 8 MVP):
   - mention      a comment @-mentioned the user
   - assignment   the user was assigned to a card
   - comment      a card the user has previously commented on got a new comment
-  - overdue      apscheduler nightly: card crossed its due_date
-  - due_soon     apscheduler nightly: card is due within 2 days
   - linked       a relation was created targeting the user's assigned card
 
 Each Notification belongs to a workspace + user. The bell in the nav reads
@@ -24,8 +22,7 @@ from models import Card, Comment, Notification, User, Workspace
 
 
 VALID_KINDS = (
-    "mention", "assignment", "comment", "overdue", "due_soon", "linked",
-    "automation",
+    "mention", "assignment", "comment", "linked", "automation",
 )
 
 
@@ -134,12 +131,6 @@ def headline(notif: Notification) -> str:
         return f"{actor} assigned “{title}” to you"
     if notif.kind == "comment":
         return f"{actor} commented on “{title}”"
-    if notif.kind == "overdue":
-        return f"“{title}” is overdue"
-    if notif.kind == "due_soon":
-        days = p.get("in_days")
-        suffix = f" (in {days} day{'s' if days != 1 else ''})" if days is not None else ""
-        return f"“{title}” is due soon{suffix}"
     if notif.kind == "linked":
         return f"{actor} linked “{title}”"
     if notif.kind == "automation":

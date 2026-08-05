@@ -228,6 +228,11 @@
           "type": "number"
         },
         {
+          "name": "Due date",
+          "key": "due_date",
+          "type": "date"
+        },
+        {
           "name": "Payment method",
           "key": "payment_method",
           "type": "select",
@@ -282,20 +287,6 @@
         {
           "name": "Copay",
           "color": "orange"
-        }
-      ],
-      "automations": [
-        {
-          "name": "Set new bill due date to 14 days out",
-          "trigger_type": "card_created",
-          "actions": [
-            {
-              "type": "set_due_offset",
-              "config": {
-                "days": 14
-              }
-            }
-          ]
         }
       ]
     },

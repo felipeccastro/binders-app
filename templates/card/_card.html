@@ -5,9 +5,6 @@
     <div class="task-desc">{{ render_md(card.description_md) | safe | striptags }}</div>
   {% endif %}
   <div class="task-foot">
-    {% if card.due_date %}
-      <span class="due-chip">{{ card.due_date.strftime('%b %d') }}</span>
-    {% endif %}
     <div class="assignee-chip">
       {% if card.assignee_id %}
         <div class="avatar sm">{{ card.assignee.name[0] | upper }}</div>
