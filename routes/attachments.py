@@ -25,6 +25,7 @@ from models import Attachment, Binder, Card
 from services import visibility
 from services.activity import record as record_activity
 from services.auth import current_user, load_workspace
+from services.urls import card_return_url
 
 
 bp = Blueprint(
@@ -63,14 +64,12 @@ def _add_slugs(endpoint: str, values: dict[str, Any]) -> None:
 
 
 def _board_url(card_id: int) -> str:
-    """Back to the card's own page after an attachment upload/delete."""
+    """Back to wherever the upload came from — the binder view with the card's
+    modal reopened, or the card's own page."""
     card = Card.get_or_none(Card.id == card_id)
-    return url_for(
-        "binder.card_page",
-        slug=g.workspace.slug,
-        binder_slug=g.binder.slug,
-        card_slug=card.slug if card else "",
-    )
+    if card is None:
+        return url_for("binder.show", slug=g.workspace.slug, binder_slug=g.binder.slug)
+    return card_return_url(card)
 
 
 def _upload_dir(card: Card) -> str:

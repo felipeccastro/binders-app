@@ -1,0 +1,53 @@
+{# Auxiliary forms and picker dialogs for one card. These live outside the
+   card's main <form> (nested forms are illegal), so both the inlined modal
+   and the standalone card page render them as siblings. Inputs: card. #}
+{% set attachments_list = card_attachments.get(card.id, []) %}
+{% set relations = relations_by_card.get(card.id, {'forward': [], 'inverse': []}) %}
+
+{# Attachment upload + per-attachment delete forms. #}
+<form id="att-upload-{{ card.id }}" method="post" enctype="multipart/form-data"
+      action="{{ url_for('attachments.upload', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+      style="display:none"></form>
+{% for a in attachments_list %}
+  <form id="att-delete-{{ a.id }}" method="post"
+        action="{{ url_for('attachments.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id, attachment_id=a.id) }}"
+        onsubmit="return confirm('Delete {{ a.filename }}?')"
+        style="display:none"></form>
+{% endfor %}
+
+{# Relation link/unlink forms + searchable picker dialogs (one per relation field). #}
+{% for entry in relations.forward %}
+  {% set candidates = link_candidates.get((card.id, entry.field.id), []) %}
+  <form id="rel-link-{{ card.id }}-{{ entry.field.id }}" method="post"
+        action="{{ url_for('card.link', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+        style="display:none">
+    <input type="hidden" name="field_id" value="{{ entry.field.id }}">
+  </form>
+  <form id="rel-unlink-{{ card.id }}-{{ entry.field.id }}" method="post"
+        action="{{ url_for('card.unlink', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+        style="display:none">
+    <input type="hidden" name="field_id" value="{{ entry.field.id }}">
+  </form>
+  {% if candidates %}
+    <dialog id="rel-pick-{{ card.id }}-{{ entry.field.id }}" class="rel-pick-dialog" data-rel-pick>
+      <div class="dialog-head">
+        <span class="dialog-title">Link a {{ entry.binder.name }}</span>
+        <button class="dialog-close" type="button"
+                commandfor="rel-pick-{{ card.id }}-{{ entry.field.id }}" command="close">✕</button>
+      </div>
+      <input type="search" class="rel-pick-search"
+             placeholder="Search {{ entry.binder.name }}…" autocomplete="off">
+      <ul class="rel-pick-list">
+        {% for c in candidates %}
+          <li>
+            <button form="rel-link-{{ card.id }}-{{ entry.field.id }}"
+                    type="submit" name="target_card_id" value="{{ c.id }}"
+                    class="rel-pick-item" data-title="{{ c.title | lower }}">
+              {{ c.title }}
+            </button>
+          </li>
+        {% endfor %}
+      </ul>
+    </dialog>
+  {% endif %}
+{% endfor %}

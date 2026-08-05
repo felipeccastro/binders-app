@@ -811,6 +811,16 @@ dialog::backdrop {
   overflow: hidden;
 }
 
+/* The two-column card hands its height down by flex, not by percentage: the
+   dialog's own height comes from `max-height`, so `height: 100%` on a child
+   of a flex item has nothing definite to resolve against and the columns
+   grow past the dialog instead of scrolling inside it. Only applies to the
+   card editor — the new-card dialog scrolls the container itself. */
+.task-dialog-scroll:has(> .task-dialog-cols) {
+  display: flex;
+  flex-direction: column;
+}
+
 /* The new-card dialog has no .task-dialog-cols inner columns to scroll
    independently (unlike the full task-edit dialog), so its form content
    needs the scroll container itself to scroll. */
@@ -823,17 +833,19 @@ dialog::backdrop {
    the form out of view. Collapses to a single scrolling column on mobile. */
 .task-dialog-cols {
   display: flex;
-  height: 100%;
+  flex: 1;
   min-height: 0;
 }
 .task-main {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow-y: auto;
 }
 .task-side {
   width: 340px;
   flex-shrink: 0;
+  min-height: 0;
   overflow-y: auto;
   border-left: 1px solid var(--border-soft);
   background: color-mix(in srgb, var(--muted) 6%, transparent);
@@ -894,6 +906,11 @@ dialog::backdrop {
   border-radius: 6px;
   transition: border-color 0.15s, box-shadow 0.15s;
   word-break: break-word;
+  /* Drag the bottom-right corner to give a long description more room.
+     `resize` is inert without a non-visible overflow, so the box scrolls its
+     own content once it's been sized down. */
+  resize: vertical;
+  overflow: auto;
 }
 .task-desc-input:focus { border-color: var(--indigo); }
 
@@ -1338,9 +1355,15 @@ dialog::backdrop {
     padding-right: 0.75rem;
   }
   /* Stack the two columns and hand scrolling back to the outer container so
-     the whole card scrolls as one on small screens. */
-  .task-dialog .task-dialog-scroll { overflow-x: hidden; overflow-y: auto; }
-  .task-dialog .task-dialog-cols { flex-direction: column; height: auto; }
+     the whole card scrolls as one on small screens. The scroll host drops
+     back to block flow — as a flex parent it would size the columns to the
+     viewport instead of letting them overflow and scroll. */
+  .task-dialog .task-dialog-scroll {
+    display: block;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .task-dialog .task-dialog-cols { flex-direction: column; }
   .task-dialog .task-main,
   .task-dialog .task-side { overflow: visible; width: auto; }
   .task-dialog .task-side {

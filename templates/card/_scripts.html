@@ -1,0 +1,104 @@
+{# Behavior shared by every card editor on the page — one inlined modal per
+   board card, or the single standalone card page. Everything here is wired
+   by delegation and initialised lazily, so a board with a thousand inlined
+   modals still costs one listener, not a thousand. #}
+<script type="application/json" id="mention-users">{{ (users | default([])) | map(attribute='name') | list | tojson }}</script>
+<script>
+  // Auto-submit the attachment upload as soon as a file is chosen, so there's
+  // no separate "Upload" button taking up space. Remove-then-add so a Turbo
+  // body swap doesn't stack handlers and upload the same file twice.
+  document.removeEventListener('change', window.__bAttChange);
+  window.__bAttChange = e => {
+    const inp = e.target.closest('[data-att-input]');
+    if (!inp || !inp.files || !inp.files.length) return;
+    if (inp.form) (inp.form.requestSubmit ? inp.form.requestSubmit() : inp.form.submit());
+  };
+  document.addEventListener('change', window.__bAttChange);
+
+  // @-mention autocomplete in comment compose boxes. Each textarea is wired on
+  // first focus rather than up front — on a board every card's modal has one.
+  (() => {
+    const payload = document.getElementById('mention-users');
+    if (!payload) return;
+    let names = [];
+    try { names = JSON.parse(payload.textContent) || []; } catch (e) { return; }
+    if (!names.length) return;
+
+    const wire = ta => {
+      // The menu must live inside the <dialog> when there is one: a modal
+      // dialog renders in the top layer, so a body-level menu would be hidden
+      // behind its backdrop.
+      const host = ta.closest('dialog') || document.body;
+      const menu = document.createElement('ul');
+      menu.className = 'mention-menu';
+      menu.hidden = true;
+      host.appendChild(menu);
+
+      let matches = [], activeIdx = 0, tokenStart = -1;
+      const close = () => { menu.hidden = true; matches = []; tokenStart = -1; };
+      const render = () => {
+        menu.innerHTML = '';
+        matches.forEach((name, i) => {
+          const li = document.createElement('li');
+          li.textContent = name;
+          if (i === activeIdx) li.classList.add('is-active');
+          li.addEventListener('mousedown', e => { e.preventDefault(); pick(i); });
+          menu.appendChild(li);
+        });
+        const taRect = ta.getBoundingClientRect();
+        if (host === document.body) {
+          menu.style.left = (taRect.left + window.scrollX) + 'px';
+          menu.style.top = (taRect.bottom + window.scrollY + 4) + 'px';
+        } else {
+          const hostRect = host.getBoundingClientRect();
+          menu.style.left = (taRect.left - hostRect.left) + 'px';
+          menu.style.top = (taRect.bottom - hostRect.top + 4) + 'px';
+        }
+        menu.style.minWidth = Math.min(taRect.width, 220) + 'px';
+        menu.hidden = false;
+      };
+      const pick = idx => {
+        const name = matches[idx];
+        if (!name) return close();
+        const queryEnd = ta.selectionStart;
+        const before = ta.value.substring(0, tokenStart);
+        const after = ta.value.substring(queryEnd);
+        const token = name.includes(' ') ? '"' + name + '"' : name.split(' ')[0];
+        const insert = '@' + token + ' ';
+        ta.value = before + insert + after;
+        const newPos = before.length + insert.length;
+        ta.setSelectionRange(newPos, newPos);
+        close();
+      };
+      ta.addEventListener('input', () => {
+        const pos = ta.selectionStart;
+        const upToCaret = ta.value.substring(0, pos);
+        const m = upToCaret.match(/(?:^|\s)@([A-Za-z0-9._-]*)$/);
+        if (!m) return close();
+        tokenStart = upToCaret.length - m[1].length - 1;
+        const q = m[1].toLowerCase();
+        matches = names.filter(n => n.toLowerCase().includes(q)).slice(0, 6);
+        if (!matches.length) return close();
+        activeIdx = 0;
+        render();
+      });
+      ta.addEventListener('keydown', e => {
+        if (menu.hidden || !matches.length) return;
+        if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = (activeIdx + 1) % matches.length; render(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx = (activeIdx - 1 + matches.length) % matches.length; render(); }
+        else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(activeIdx); }
+        else if (e.key === 'Escape') { e.stopPropagation(); close(); }
+      });
+      ta.addEventListener('blur', () => setTimeout(close, 120));
+    };
+
+    document.removeEventListener('focusin', window.__bMentionFocus);
+    window.__bMentionFocus = e => {
+      const ta = e.target.closest('.comment-compose textarea');
+      if (!ta || ta.dataset.mentionWired) return;
+      ta.dataset.mentionWired = '1';
+      wire(ta);
+    };
+    document.addEventListener('focusin', window.__bMentionFocus);
+  })();
+</script>

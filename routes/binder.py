@@ -22,7 +22,7 @@ from models import (
     WorkspaceMember,
 )
 from services import visibility
-from services.accounts import account_state
+from services.accounts import account_state, account_states
 from services.activity import humanize as humanize_activity
 from services.auth import current_user, load_workspace, requires
 from services.comments import render_mentions
@@ -188,10 +188,63 @@ def show() -> Any:
     for c in sorted_cards:
         cards_by_status.setdefault(c.status_id, []).append(c)
 
-    # Cards open on their own full page (binder.card_page), so the heavy
-    # per-card modal context — relation panels, link candidates, comments,
-    # activity, attachments — is built there for a single card, not here for
-    # every visible one. That's what keeps a 1000-card board light.
+    # Every visible card's editor is inlined into the view (card/_modal.html),
+    # so the whole per-card context is built here rather than per card page.
+    # This is the expensive half of the trade: the response grows with the card
+    # count, and in exchange opening a card costs no round trip.
+    relations_by_card = {c.id: related_groups_for_card(c) for c in sorted_cards}
+    # Cards available to link, per (card.id, field.id).
+    link_candidates: dict[tuple[int, int], list[Card]] = {}
+    for c in sorted_cards:
+        for entry in relations_by_card[c.id]["forward"]:
+            link_candidates[(c.id, entry["field"].id)] = candidate_cards(
+                entry["field"], c
+            )
+
+    # Comments, activity, attachments and account state per visible card.
+    card_ids = [c.id for c in sorted_cards]
+    card_comments: dict[int, list[Comment]] = {cid: [] for cid in card_ids}
+    card_activity: dict[int, list[Activity]] = {cid: [] for cid in card_ids}
+    card_attachments: dict[int, list[Attachment]] = {cid: [] for cid in card_ids}
+    if card_ids:
+        for cm in (
+            Comment.select()
+            .where(Comment.card.in_(card_ids))
+            .order_by(Comment.created_at)
+        ):
+            card_comments.setdefault(cm.card_id, []).append(cm)
+        for act in (
+            Activity.select()
+            .where(Activity.card.in_(card_ids))
+            .order_by(Activity.created_at.desc(), Activity.id.desc())
+        ):
+            # Newest first, so keeping the first 200 per card matches the cap
+            # the standalone card page applies.
+            entries = card_activity.setdefault(act.card_id, [])
+            if len(entries) < 200:
+                entries.append(act)
+        for att in (
+            Attachment.select()
+            .where(Attachment.card.in_(card_ids))
+            .order_by(Attachment.created_at)
+        ):
+            card_attachments.setdefault(att.card_id, []).append(att)
+    card_accounts = account_states(sorted_cards)
+
+    def render_comment(body: str) -> str:
+        return render_mentions(render_md(body or ""))
+
+    # Everything card/_modal.html needs, in one bundle.
+    card_context = {
+        "relations_by_card": relations_by_card,
+        "link_candidates": link_candidates,
+        "card_comments": card_comments,
+        "card_activity": card_activity,
+        "card_attachments": card_attachments,
+        "card_accounts": card_accounts,
+        "render_comment": render_comment,
+        "humanize_activity": humanize_activity,
+    }
 
     # For the view-config modal: pickable target cards per relation field.
     from services.relations import related_binder as _related_binder
@@ -247,6 +300,7 @@ def show() -> Any:
             rollup_values_by_card=rollup_values_by_card,
             valid_sort_by=VALID_SORT_BY,
             relation_filter_options=relation_filter_options,
+            **card_context,
         )
 
     # The Markdown view renders the whole binder as one editable document.
@@ -296,16 +350,19 @@ def show() -> Any:
         rollup_values_by_card=rollup_values_by_card,
         valid_sort_by=VALID_SORT_BY,
         relation_filter_options=relation_filter_options,
+        **card_context,
     )
 
 
 @bp.route("/c/<card_slug>", methods=["GET"])
 def card_page(card_slug: str) -> Any:
     """A single card as its own full page (rendered to look like a dialog).
-    Cards link here from the board instead of inlining a modal each — the whole
-    reason a 1000-card board stays light. Builds the heavy per-card context
-    (relations, link candidates, comments, activity, attachments) for just this
-    one card."""
+
+    Inside a binder, cards open as inlined modals — no round trip. This route
+    backs everything that arrives from outside one: notification and email deep
+    links, search and palette results, cross-binder relation chips, and the
+    redirect after a mutation posted from here. Same body, one card's worth of
+    context."""
     user = current_user()
     card = (
         Card.select()
@@ -364,7 +421,7 @@ def card_page(card_slug: str) -> Any:
         binder=g.binder,
         role=g.workspace_role,
         card=card,
-        account=account_state(card),
+        card_accounts={card.id: account_state(card)},
         statuses=statuses,
         users=users,
         fields=fields,

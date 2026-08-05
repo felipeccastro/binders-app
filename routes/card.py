@@ -22,7 +22,7 @@ from services.markdown import render_md
 from services.notifications import unread_count as notification_unread_count
 from services.relations import add_link, remove_link, related_binder_id
 from services.search import delete_card as desearch_card, index_card
-from services.urls import public_url
+from services.urls import card_return_url, public_url
 
 
 bp = Blueprint("card", __name__, url_prefix="/w/<slug>/b/<binder_slug>/cards")
@@ -68,12 +68,7 @@ def _board_url() -> str:
 
 
 def _card_url(card: Card) -> str:
-    return url_for(
-        "binder.card_page",
-        slug=g.workspace.slug,
-        binder_slug=g.binder.slug,
-        card_slug=card.slug,
-    )
+    return card_return_url(card)
 
 
 def _parse_int(raw: str | None) -> int | None:

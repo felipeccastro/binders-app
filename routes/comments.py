@@ -9,6 +9,7 @@ from models import Binder, Card, Comment
 from services import visibility
 from services.auth import current_user, load_workspace
 from services.comments import create_comment, delete_comment
+from services.urls import card_return_url
 
 
 bp = Blueprint("comments", __name__, url_prefix="/w/<slug>/b/<binder_slug>/cards/<int:card_id>/comments")
@@ -43,14 +44,12 @@ def _add_slugs(endpoint: str, values: dict[str, Any]) -> None:
 
 
 def _board_url(card_id: int) -> str:
-    """Back to the card's own page after a comment add/delete."""
+    """Back to wherever the comment was written — the binder view with the
+    card's modal reopened, or the card's own page."""
     card = Card.get_or_none(Card.id == card_id)
-    return url_for(
-        "binder.card_page",
-        slug=g.workspace.slug,
-        binder_slug=g.binder.slug,
-        card_slug=card.slug if card else "",
-    )
+    if card is None:
+        return url_for("binder.show", slug=g.workspace.slug, binder_slug=g.binder.slug)
+    return card_return_url(card)
 
 
 @bp.route("/new", methods=["POST"])

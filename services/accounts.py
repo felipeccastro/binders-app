@@ -57,9 +57,46 @@ def account_state(card: Card) -> dict[str, Any]:
     """
     mode = binder_mode(card.binder)
     if mode == "off":
-        return {"enabled": False, "mode": "off", "status": "disabled", "email": ""}
+        return _state(mode, None, None)
+    return _state(mode, account_member(card), pending_invite(card))
 
-    member = account_member(card)
+
+def account_states(cards: list[Card]) -> dict[int, dict[str, Any]]:
+    """``account_state`` for many cards, in a fixed number of queries.
+
+    The binder view inlines every card's editor, so it needs one of these per
+    card — doing it card-by-card would be two queries each.
+    """
+    if not cards:
+        return {}
+    modes = {c.id: binder_mode(c.binder) for c in cards}
+    live = [cid for cid, mode in modes.items() if mode != "off"]
+    if not live:
+        return {cid: _state("off", None, None) for cid in modes}
+
+    members = {
+        m.card_id: m
+        for m in WorkspaceMember.select().where(WorkspaceMember.card.in_(live))
+    }
+    # Ordered oldest-first so the last write per card is the newest invite,
+    # matching pending_invite()'s "latest unaccepted" rule.
+    invites = {}
+    for inv in (
+        Invite.select()
+        .where((Invite.card.in_(live)) & (Invite.accepted == False))  # noqa: E712
+        .order_by(Invite.created_at)
+    ):
+        invites[inv.card_id] = inv
+
+    return {
+        cid: _state(mode, members.get(cid), invites.get(cid))
+        for cid, mode in modes.items()
+    }
+
+
+def _state(mode: str, member: WorkspaceMember | None, inv: Invite | None) -> dict[str, Any]:
+    if mode == "off":
+        return {"enabled": False, "mode": "off", "status": "disabled", "email": ""}
     if member is not None:
         return {
             "enabled": True,
@@ -69,8 +106,6 @@ def account_state(card: Card) -> dict[str, Any]:
             "user": member.user,
             "email": member.user.email,
         }
-
-    inv = pending_invite(card)
     if inv is not None:
         return {
             "enabled": True,
@@ -79,5 +114,4 @@ def account_state(card: Card) -> dict[str, Any]:
             "invite": inv,
             "email": inv.email,
         }
-
     return {"enabled": True, "mode": mode, "status": "none", "email": ""}

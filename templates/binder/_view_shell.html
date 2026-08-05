@@ -189,8 +189,13 @@
 {% block dialogs %}
 {% if role != 'client' %}{% include 'binder/_new_card_dialog.html' %}{% endif %}
 
-{# Cards open on their own page (binder.card_page) now — no per-card modals
-   inlined here, which is what keeps a large board light. #}
+{# One edit dialog per visible card, inlined. This is deliberately the heavy
+   choice: the board response grows with the card count, but opening a card
+   costs no round trip. Deep links from outside the binder still use the
+   standalone card page (binder.card_page). #}
+{% for card in cards | default([]) %}
+  {% include 'card/_modal.html' %}
+{% endfor %}
 
 {# Configure-view dialog (filters/sort/grouping) — staff only. #}
 {% if role != 'client' %}{% include 'binder/_view_dialogs.html' %}{% endif %}
@@ -201,19 +206,42 @@
 {% endblock %}
 
 {% block page_scripts %}
+{% include 'card/_scripts.html' %}
 <script>
-  // Click a card preview → navigate to its full page (drag-vs-click guard so a
-  // board drag doesn't count as a click).
-  document.querySelectorAll('[data-card-open]').forEach(el => {
-    let startX = 0, startY = 0;
-    el.addEventListener('mousedown', e => { startX = e.clientX; startY = e.clientY; });
-    el.addEventListener('mouseup', e => {
-      if (Math.abs(e.clientX - startX) < 5 && Math.abs(e.clientY - startY) < 5) {
-        const href = el.dataset.cardHref;
-        if (href) window.location.href = href;
-      }
-    });
-  });
+  // Click a card preview → open its inlined dialog (drag-vs-click guard so a
+  // board drag doesn't count as a click). Delegated on the document so the
+  // cost is one listener no matter how many cards the view holds; falls back
+  // to the card's own page if its dialog somehow isn't on the page.
+  // Remove-then-add so Turbo body swaps don't stack duplicates — a second
+  // handler would call showModal() on an already-open dialog and throw.
+  (() => {
+    let startX = 0, startY = 0, startEl = null;
+    document.removeEventListener('mousedown', window.__bCardDown);
+    window.__bCardDown = e => {
+      startEl = e.target.closest('[data-card-open]');
+      startX = e.clientX; startY = e.clientY;
+    };
+    document.addEventListener('mousedown', window.__bCardDown);
+
+    document.removeEventListener('mouseup', window.__bCardUp);
+    window.__bCardUp = e => {
+      const el = e.target.closest('[data-card-open]');
+      if (!el || el !== startEl) return;
+      if (Math.abs(e.clientX - startX) >= 5 || Math.abs(e.clientY - startY) >= 5) return;
+      const d = document.getElementById('edit-card-' + el.dataset.cardId);
+      if (d) { if (!d.open) d.showModal(); }
+      else if (el.dataset.cardHref) window.location.href = el.dataset.cardHref;
+    };
+    document.addEventListener('mouseup', window.__bCardUp);
+  })();
+
+  // Deep link into a card without leaving the board: ?card=<id> opens it.
+  (() => {
+    const id = new URLSearchParams(window.location.search).get('card');
+    if (!id) return;
+    const d = document.getElementById('edit-card-' + id);
+    if (d && !d.open) d.showModal();
+  })();
 
   // View-kind dropdown (mobile). Delegated + wired once on `document` so it
   // survives Turbo navigations without stacking.

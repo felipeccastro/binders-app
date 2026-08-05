@@ -1,0 +1,7 @@
+{# One card's edit dialog, inlined into the board. The binder view renders one
+   of these per visible card so opening a card is instant — no server round
+   trip. The same body also backs the standalone card page. Inputs: card. #}
+<dialog id="edit-card-{{ card.id }}" class="task-dialog">
+  {% with card_as_page = false %}{% include 'card/_detail.html' %}{% endwith %}
+</dialog>
+{% include 'card/_aux.html' %}

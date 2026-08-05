@@ -127,10 +127,14 @@ that card represents — useful for a client, patient, or student roster:
 - A **card** has a title, a Markdown **description**, an optional **assignee**
   (a workspace member), an optional **due date**, a **status**, and any custom
   field values.
-- Opening a card takes you to its own **full page** (not a modal) that
-  **auto-saves** each field change; the description uses a rich
-  `contenteditable` editor. Creating a *new* card still uses a quick modal
+- Clicking a card in a binder opens its editor **instantly**, as a modal: every
+  visible card's editor is rendered with the view, so there's no round trip.
+  The editor **auto-saves** each field change; the description uses a rich
+  `contenteditable` editor. Creating a *new* card uses its own quick modal
   (shortcut: press **c** anywhere in a binder).
+- Each card also has its own **URL** (`/w/<ws>/b/<binder>/c/<card>`), which
+  renders the same editor as a full page. That's what deep links from
+  notifications, email, search, and cross-binder relation chips point at.
 - Cards can be deleted, and they accumulate an [activity log](#activity-log),
   [comments](#comments--mentions), and [attachments](#attachments).
 
