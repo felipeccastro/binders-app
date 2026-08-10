@@ -14,6 +14,7 @@ from models import (
     seed_default_views,
     unique_binder_slug,
 )
+from services import portal, visibility
 from services.auth import current_user, load_workspace, requires
 from services.dashboard import (
     get_or_create_dashboard,
@@ -62,20 +63,9 @@ def dashboard() -> Any:
     from flask import g
 
     # The dashboard widgets aggregate across the whole workspace, so it's not a
-    # client surface — send a client to its own card ("home") instead.
+    # client surface — send a client to the portal home instead.
     if getattr(g, "workspace_role", None) == "client":
-        member = getattr(g, "workspace_member", None)
-        if member and member.card_id:
-            card = member.card
-            return redirect(
-                url_for(
-                    "binder.card_page",
-                    slug=g.workspace.slug,
-                    binder_slug=card.binder.slug,
-                    card_slug=card.slug,
-                )
-            )
-        abort(403)
+        return redirect(url_for("workspace.home", slug=g.workspace.slug))
 
     user = current_user()
     dashboard_row = get_or_create_dashboard(g.workspace, user)
@@ -93,6 +83,31 @@ def dashboard() -> Any:
         role=g.workspace_role,
         widgets=widgets,
         has_binders=has_binders,
+    )
+
+
+@bp.route("/home", methods=["GET"])
+def home() -> Any:
+    """The client portal home. Fixed layout, composed from the client's own
+    card and its one-hop neighbours — see services/portal.py."""
+    from flask import g
+
+    member = getattr(g, "workspace_member", None)
+    if not visibility.is_client(member):
+        # Staff have the dashboard; there is nothing here for them yet.
+        return redirect(url_for("workspace.dashboard", slug=g.workspace.slug))
+    if not member.card_id:
+        # A client account with no card sees nothing at all (visibility.py) —
+        # a misconfigured invite rather than a page we can render.
+        abort(403)
+
+    user = current_user()
+    return render_template(
+        "workspace/home.html",
+        user=user,
+        workspace=g.workspace,
+        role=g.workspace_role,
+        **portal.home_context(g.workspace, user, member),
     )
 
 

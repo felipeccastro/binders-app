@@ -74,6 +74,9 @@ def write_layout(dashboard: Dashboard, layout: dict) -> None:
 
 @dataclass
 class CardItem:
+    """One row in a card list. Shared with the client portal home
+    (services/portal.py), which renders the same rows in client language."""
+
     id: int
     slug: str
     title: str
@@ -84,7 +87,7 @@ class CardItem:
     assignee_name: str | None
 
 
-def _card_to_item(card: Card) -> CardItem:
+def card_to_item(card: Card) -> CardItem:
     return CardItem(
         id=card.id,
         slug=card.slug,
@@ -97,7 +100,9 @@ def _card_to_item(card: Card) -> CardItem:
     )
 
 
-def _workspace_cards_q(workspace: Workspace):
+def workspace_cards_q(workspace: Workspace):
+    """Live cards in live binders. Workspace-wide — every client-facing caller
+    must run it through ``visibility.scope_cards`` before reading rows."""
     return (
         Card.select(Card, Binder, Status)
         .join(Binder)
@@ -113,12 +118,12 @@ def _workspace_cards_q(workspace: Workspace):
 
 def widget_assigned_me(workspace: Workspace, user: User, limit: int = 10) -> dict[str, Any]:
     rows = (
-        _workspace_cards_q(workspace)
+        workspace_cards_q(workspace)
         .where(Card.assignee == user)
         .order_by(Card.position, Card.id)
         .limit(limit)
     )
-    items = [_card_to_item(c) for c in rows]
+    items = [card_to_item(c) for c in rows]
     total = (
         Card.select()
         .join(Binder)
@@ -136,27 +141,27 @@ def widget_assigned_me(workspace: Workspace, user: User, limit: int = 10) -> dic
 def widget_recent(workspace: Workspace, user: User, limit: int = 8) -> dict[str, Any]:
     """Cards this user opened most recently, newest first."""
     rows = (
-        _workspace_cards_q(workspace)
+        workspace_cards_q(workspace)
         .switch(Card)
         .join(CardVisit, on=(CardVisit.card == Card.id))
         .where(CardVisit.user == user)
         .order_by(CardVisit.viewed_at.desc(), CardVisit.id.desc())
         .limit(limit)
     )
-    return {"kind": "recent", "cards": [_card_to_item(c) for c in rows]}
+    return {"kind": "recent", "cards": [card_to_item(c) for c in rows]}
 
 
 def widget_pinned(workspace: Workspace, user: User, limit: int = 12) -> dict[str, Any]:
     """Cards this user pinned, most recently pinned first. Private to them."""
     rows = (
-        _workspace_cards_q(workspace)
+        workspace_cards_q(workspace)
         .switch(Card)
         .join(CardPin, on=(CardPin.card == Card.id))
         .where(CardPin.user == user)
         .order_by(CardPin.created_at.desc(), CardPin.id.desc())
         .limit(limit)
     )
-    items = [_card_to_item(c) for c in rows]
+    items = [card_to_item(c) for c in rows]
     return {"kind": "pinned", "cards": items, "total": len(items)}
 
 

@@ -101,6 +101,19 @@
     <nav class="sidebar-nav">
       <div class="nav-section">
         <div class="nav-label">Workspace</div>
+        {# Clients get the portal home instead of the staff dashboard — same
+           first slot in the nav, a different product behind it. #}
+        {% if role == 'client' %}
+        <a href="{{ url_for('workspace.home', slug=workspace.slug) }}"
+           class="nav-link {% if nav_active == 'home' %}active{% endif %}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5 12 3l9 7.5"/>
+            <path d="M5 9.5V21h14V9.5"/>
+          </svg>
+          Home
+        </a>
+        {% endif %}
         {# Staff-only surfaces. Client accounts see only their binders +
            notifications; these routes 403 for them server-side anyway. #}
         {% if role != 'client' %}

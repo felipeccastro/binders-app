@@ -22,6 +22,7 @@ fields, multiple views, automations, forms, search, and an AI assistant.
 - [Views & filters](#views--filters)
 - [Markdown view](#markdown-view)
 - [Dashboard](#dashboard)
+- [Client portal home](#client-portal-home)
 - [Relations between binders](#relations-between-binders)
 - [Comments & @mentions](#comments--mentions)
 - [Attachments](#attachments)
@@ -117,6 +118,8 @@ that card represents — useful for a client, patient, or student roster:
   and never other clients' records. They share the normal workspace UI but
   with staff-only controls (the view-kind switcher, view configuration,
   member management, search, export, AI chat, other binders) hidden.
+- Signing in lands a client on the [portal home](#client-portal-home) rather
+  than the staff dashboard.
 
 ## Binders & cards
 
@@ -223,14 +226,42 @@ A per-user, per-workspace dashboard of widgets:
 
 - **Status summary** — card counts by status category, per binder.
 - **Assigned to me** — your open cards.
+- **Recent** — cards you opened most recently.
+- **Pinned** — cards you pinned from the card header.
 
 The widget layout is stored per user, so each member gets their own dashboard.
+Recent and Pinned are private to you: pinning a card changes nobody else's
+dashboard.
 
 The dashboard also has a **quick capture** box: type or paste a free-text
 note and the AI reads the workspace's binders (their statuses, tags, and
 fields) to file it as a new card in the best-fitting binder — inferring
 title, status, tag, and field values, and falling back to a "Notes" binder
 if nothing fits.
+
+## Client portal home
+
+[Client](#account-enabled-binders--client-access) accounts don't get the staff
+dashboard — they land on a **portal home** built for the questions a client
+actually signs in with. It's a fixed layout with nothing to configure,
+composed entirely from their own card and the cards one relation hop away:
+
+- **Hi *name* — here's where everything stands**, with a link to their own
+  record.
+- **Needs your attention** — cards assigned to them, so the chasing happens in
+  the portal instead of your inbox.
+- **Where things stand** — their related cards grouped by binder, each with its
+  current status.
+- **Recent updates** — status changes, messages and files on their cards, newest
+  first, with their own actions left out.
+- **Your files** — every attachment shared with them, across all their cards, in
+  one place.
+- **Recent** and **Pinned** — the same private per-user signals staff get; the
+  card header's pin button works for clients too.
+
+Sections with nothing in them are omitted rather than shown empty. Every query
+is filtered through the same one-hop visibility rule as the rest of the app, so
+the portal can never surface another client's records.
 
 ## Relations between binders
 

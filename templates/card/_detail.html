@@ -19,23 +19,24 @@
     <span class="dialog-title">{{ binder.name if as_page else 'Edit card' }}</span>
     <span class="autosave-status" data-autosave-status aria-live="polite"></span>
   </div>
-  {# Pin to your own dashboard. Private to you — pins are per user, so nobody
-     else's Pinned widget changes. Clients have no dashboard to pin to. #}
-  {% if role != 'client' %}
-    <button type="button" class="dialog-pin{% if pinned %} is-pinned{% endif %}"
-            data-card-pin aria-pressed="{{ 'true' if pinned else 'false' }}"
-            data-pin-url="{{ url_for('card.pin', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
-            data-tip="{{ 'Unpin from dashboard' if pinned else 'Pin to dashboard' }}"
-            data-tip-pos="below"
-            aria-label="{{ 'Unpin from dashboard' if pinned else 'Pin to dashboard' }}">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
-           stroke="currentColor" stroke-width="1.8"
-           stroke-linecap="round" stroke-linejoin="round">
-        <path d="M9 4h6l-1 6 3.5 3.5H6.5L10 10 9 4z"/>
-        <line x1="12" y1="13.5" x2="12" y2="20"/>
-      </svg>
-    </button>
-  {% endif %}
+  {# Pin to your own home. Private to you — pins are per user, so nobody else's
+     Pinned list changes. Clients pin too: their portal home has the same
+     section, so the tooltip says "home" for them and "dashboard" for staff. #}
+  {% set pin_where = 'home' if role == 'client' else 'dashboard' %}
+  {% set pin_label = ('Unpin from ' if pinned else 'Pin to ') ~ pin_where %}
+  <button type="button" class="dialog-pin{% if pinned %} is-pinned{% endif %}"
+          data-card-pin aria-pressed="{{ 'true' if pinned else 'false' }}"
+          data-pin-url="{{ url_for('card.pin', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+          data-pin-where="{{ pin_where }}"
+          data-tip="{{ pin_label }}" data-tip-pos="below"
+          aria-label="{{ pin_label }}">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+         stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 4h6l-1 6 3.5 3.5H6.5L10 10 9 4z"/>
+      <line x1="12" y1="13.5" x2="12" y2="20"/>
+    </svg>
+  </button>
   {% if as_page %}
     <a class="dialog-close" href="{{ back_url }}" data-card-back aria-label="Close" autofocus>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none"

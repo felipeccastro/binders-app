@@ -1,13 +1,16 @@
 
 . remove due date
 . add recent and pinned
-- search description
+. search description
+. portal
+- support
+- invoices
 - tiers 
 - archive/restore
-- support
 - stripe
 - postgres
 - backblaze
+- backup
 
 ---
 
@@ -70,23 +73,31 @@ Trust — before people move client data in
 Portal experience — the client view is a product, not the staff UI with holes
 The client logs in weekly to answer: what's the status? what do you need from
 me? what do I owe? where are my files? Design the portal as those 4 answers.
-- client home page: land on "Hi Chris — here's where everything stands"
-  (their projects + statuses, open invoices, recent updates; fixed layout
-  composed from their card + one-hop data, zero configuration)
-- "Needs your attention" block at top: cards assigned to the client or in a
-  "waiting on client" status — the portal does the chasing, not your inbox
+. client home page (dashboard): /w/<slug>/home — "Hi Chris — here's where
+  everything stands", their projects + statuses, recent updates, files.
+  Fixed layout from their card + one-hop data, zero configuration.
+  (open invoices waits on invoices existing)
+. Assigned to Me / Recent / Pinned (clients can pin now — same button)
+
+. "Needs your attention" block at top: cards assigned to the client — the
+  portal does the chasing, not your inbox
+    - also catch a "waiting on client" status (no such category today)
+. "since your last visit" activity feed: status changes, messages, files on
+  their cards, their own actions filtered out
+    - actually scope it to "since last visit"; same rendering -> digest email
+
 - workspace branding on client-facing views: logo + accent color (agencies
   won't send clients into someone else's product; keep the small footer badge)
 - magic-link sign-in for clients (they log in monthly, they WILL forget
   passwords; invites are already email-based)
-- "since your last visit" activity feed: status changes, comments, files on
-  their cards (same rendering becomes the weekly digest email later)
-- client language: comments -> "Messages"; a single "Your files" area across
-  all their cards; don't leak internal status names ("Blocked") — nudge
+- client language: comments -> "Messages" on the card itself (the home feed
+  already says it); don't leak internal status names ("Blocked") — nudge
   client-friendly names when portal is on, or show the status category
+    . a single "Your files" area across all their cards (on the home page)
 - later: approvals — a card in "Waiting on approval" shows the client an
   Approve button (proofs, quotes, invoices — one primitive covers all)
-Top two for the launch window: client home page + "needs your attention".
+Top two for the launch window: client home page + "needs your attention" — both
+landed; what's left here is branding, magic links and client language.
 
 Portal & onboarding polish
 - "invite your first client" moment after signup (portal-first onboarding)

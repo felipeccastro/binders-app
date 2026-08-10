@@ -2752,6 +2752,169 @@ dialog::backdrop {
   }
 }
 
+/* ── Client portal home ──────────────────────────────────── */
+/* Reuses the dashboard's card rows (.dash-card-*) so a card looks the same
+   wherever it appears; everything else is quieter and roomier — the client
+   reads this page, they don't work in it. */
+
+.portal-hero {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.portal-hello {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.portal-hero-link {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 1px solid var(--border-soft);
+}
+.portal-hero-link:hover { color: var(--indigo); border-color: currentColor; }
+
+.portal-block {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  padding: 0.875rem 1rem 1rem;
+}
+.portal-attention {
+  margin-bottom: 0.875rem;
+  border-color: var(--border);
+}
+.portal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 0.875rem;
+  align-items: start;
+}
+/* Their records are the spine of the page — give them the full width. */
+.portal-projects { grid-column: 1 / -1; }
+
+.portal-block-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.portal-block-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.portal-group + .portal-group { margin-top: 1rem; }
+.portal-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+.portal-group-name {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  text-decoration: none;
+}
+.portal-group-name:hover { color: var(--indigo); }
+.portal-group-count {
+  font-size: 0.6875rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.portal-more {
+  display: inline-block;
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+.portal-more:hover { color: var(--indigo); }
+
+.portal-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.6875rem;
+  color: var(--muted-hi);
+  white-space: nowrap;
+}
+
+.portal-updates,
+.portal-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.portal-updates > li + li,
+.portal-files > li + li { border-top: 1px solid var(--border-soft); }
+
+.portal-update {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.5rem 0.15rem;
+  text-decoration: none;
+  color: var(--text);
+}
+.portal-update:hover .portal-update-card { color: var(--indigo); }
+/* Two lines, then clip: a message preview is worth wrapping for, an essay
+   isn't. */
+.portal-update-line {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.portal-update-card { font-weight: 500; }
+.portal-update-text { color: var(--muted-hi); }
+.portal-update-text::before { content: ' — '; color: var(--muted); }
+.portal-update-ago {
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+
+.portal-file {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.15rem;
+  text-decoration: none;
+  color: var(--text);
+  min-width: 0;
+}
+.portal-file svg { flex-shrink: 0; color: var(--muted); }
+.portal-file:hover .portal-file-name { color: var(--indigo); }
+.portal-file-name {
+  font-size: 0.8125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.portal-file-meta {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+
 /* ── Card modal: attachments / comments / activity ───────── */
 
 .task-section-title {

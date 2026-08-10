@@ -1,0 +1,168 @@
+{% extends '_layouts/shell.html' %}
+{% set nav_active = 'home' %}
+{% block title %}Home — {{ workspace.name }}{% endblock %}
+
+{# The client portal home. Fixed layout, zero configuration: the client never
+   arranges widgets, they just get the four answers they came for — what needs
+   me, where does everything stand, what happened, where are my files.
+   Sections with nothing in them are omitted rather than shown empty, except
+   the two that carry meaning when empty (attention, projects). #}
+
+{% macro card_row(item, show_binder=false) %}
+  <li class="dash-card-row">
+    <a class="dash-card-link"
+       href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=item.binder_slug, card_slug=item.slug) }}">
+      <span class="dash-card-title">{{ item.title }}</span>
+      <span class="dash-card-meta">
+        {% if show_binder %}<span class="dash-card-binder">{{ item.binder_name }}</span>{% endif %}
+        {% if item.status_name %}
+          <span class="portal-status">
+            <span class="dot dot-{{ item.status_color }}"></span>{{ item.status_name }}
+          </span>
+        {% endif %}
+      </span>
+    </a>
+  </li>
+{% endmacro %}
+
+{% block main %}
+<header class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-title">Home</h1>
+    <span class="page-header-meta">{{ workspace.name }}</span>
+  </div>
+</header>
+
+<div class="page-body">
+  <section class="portal-hero">
+    <h2 class="portal-hello">Hi {{ greeting_name }} — here’s where everything stands.</h2>
+    {% if own_card %}
+      <a class="portal-hero-link"
+         href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=own_card.binder.slug, card_slug=own_card.slug) }}">
+        Your details
+      </a>
+    {% endif %}
+  </section>
+
+  {# 1. What do you need from me? Answered first, always — the portal does the
+       chasing so nobody has to send the follow-up email. #}
+  <section class="portal-block portal-attention">
+    <header class="portal-block-head">
+      <h3 class="portal-block-title">Needs your attention</h3>
+      {% if attention %}<span class="dash-widget-total">{{ attention | length }}</span>{% endif %}
+    </header>
+    {% if attention %}
+      <ul class="dash-card-list">
+        {% for item in attention %}{{ card_row(item, show_binder=true) }}{% endfor %}
+      </ul>
+    {% else %}
+      <p class="dash-empty muted">Nothing needs you right now.</p>
+    {% endif %}
+  </section>
+
+  <div class="portal-grid">
+    {# 2. What's the status? Their records, grouped the way the workspace is. #}
+    <section class="portal-block portal-projects">
+      <header class="portal-block-head">
+        <h3 class="portal-block-title">Where things stand</h3>
+      </header>
+      {% if projects %}
+        {% for group in projects %}
+          <div class="portal-group">
+            <div class="portal-group-head">
+              <a class="portal-group-name"
+                 href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=group.binder_slug) }}">
+                {{ group.binder_name }}
+              </a>
+              <span class="portal-group-count">{{ group.total }}</span>
+            </div>
+            <ul class="dash-card-list">
+              {% for item in group.cards %}{{ card_row(item) }}{% endfor %}
+            </ul>
+            {% if group.more %}
+              <a class="portal-more"
+                 href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=group.binder_slug) }}">
+                +{{ group.more }} more
+              </a>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="dash-empty muted">Nothing here yet — new work will show up on this page.</p>
+      {% endif %}
+    </section>
+
+    {# 3. What happened? Status moves, messages and files since you were last
+         here — the same rendering that becomes the digest email later. #}
+    {% if updates %}
+      <section class="portal-block">
+        <header class="portal-block-head">
+          <h3 class="portal-block-title">Recent updates</h3>
+        </header>
+        <ul class="portal-updates">
+          {% for u in updates %}
+            <li>
+              <a class="portal-update"
+                 href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=u.binder_slug, card_slug=u.card_slug) }}">
+                <span class="portal-update-line">
+                  <span class="portal-update-card">{{ u.card_title }}</span>
+                  <span class="portal-update-text">{{ u.text }}</span>
+                </span>
+                <span class="portal-update-ago">{{ u.ago }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    {# 4. Where are my files? One place, across every card they can see. #}
+    {% if files %}
+      <section class="portal-block">
+        <header class="portal-block-head">
+          <h3 class="portal-block-title">Your files</h3>
+        </header>
+        <ul class="portal-files">
+          {% for f in files %}
+            <li>
+              <a class="portal-file"
+                 href="{{ url_for('attachments.download', slug=workspace.slug, binder_slug=f.binder_slug, card_id=f.card_id, attachment_id=f.id) }}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 3 14 8 19 8"/>
+                </svg>
+                <span class="portal-file-name">{{ f.filename }}</span>
+                <span class="portal-file-meta">{{ f.card_title }} · {{ f.ago }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    {% if recent %}
+      <section class="portal-block">
+        <header class="portal-block-head">
+          <h3 class="portal-block-title">Recent</h3>
+        </header>
+        <ul class="dash-card-list">
+          {% for item in recent %}{{ card_row(item) }}{% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    {% if pinned %}
+      <section class="portal-block">
+        <header class="portal-block-head">
+          <h3 class="portal-block-title">Pinned</h3>
+        </header>
+        <ul class="dash-card-list">
+          {% for item in pinned %}{{ card_row(item) }}{% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

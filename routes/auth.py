@@ -74,20 +74,14 @@ def _default_landing(user: User) -> str:
     if not spaces:
         return url_for("auth.setup")
     ws = spaces[0]
-    # A client account has no access to the staff dashboard — land it on its own
-    # card, which is its portal "home" (its related records show as inverse
-    # relations there).
+    # A client account has no access to the staff dashboard — land it on the
+    # portal home, which answers "where does everything stand" from its own
+    # card plus the records one hop away.
     member = WorkspaceMember.get_or_none(
         (WorkspaceMember.workspace == ws) & (WorkspaceMember.user == user)
     )
     if member and member.role == "client" and member.card_id:
-        card = member.card
-        return url_for(
-            "binder.card_page",
-            slug=ws.slug,
-            binder_slug=card.binder.slug,
-            card_slug=card.slug,
-        )
+        return url_for("workspace.home", slug=ws.slug)
     return url_for("workspace.dashboard", slug=ws.slug)
 
 
