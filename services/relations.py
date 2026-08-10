@@ -147,11 +147,14 @@ def remove_link(from_card: Card, to_card: Card, field: FieldDef) -> bool:
 
 
 def related_groups_for_card(card: Card) -> dict[str, Any]:
-    """Return {"forward": [...], "inverse": [...]} ready for the card modal.
+    """Return {"forward": [...], "inverse": [...], "inverse_empty": [...]}
+    ready for the card modal.
 
     Each entry: {"field": FieldDef, "binder": Binder, "cards": [Card]}.
     Forward groups live on the card's own binder; inverse groups originate
     from relation fields on OTHER binders that point at this card's binder.
+    ``inverse_empty`` is the binders that point here but haven't linked this
+    card yet — one Binder each, however many fields they point with.
     """
     forward: list[dict[str, Any]] = []
     for f in relation_fields_for_binder(card.binder):
@@ -164,16 +167,31 @@ def related_groups_for_card(card: Card) -> dict[str, Any]:
             "cards": forward_links(card, f),
         })
 
+    # Inverse groups are read-only — there's no "+ link" affordance on them, so
+    # an empty one is a heading over nothing. A binder several others point at
+    # (a Clients binder, typically) used to show one "No incoming links yet"
+    # block per pointing field on every card — three of them if three fields
+    # happen to be named "Client". Groups with links render in full; the rest
+    # collapse to one line naming the binders, deduplicated.
     inverse: list[dict[str, Any]] = []
+    empty_binders: dict[int, Binder] = {}
     for f in fields_pointing_to(card.binder):
         # `f` lives on a source binder; cards linked TO this card via `f`.
-        inverse.append({
-            "field": f,
-            "binder": f.binder,
-            "cards": inverse_links(card, f),
-        })
+        cards = inverse_links(card, f)
+        if cards:
+            inverse.append({"field": f, "binder": f.binder, "cards": cards})
+        else:
+            empty_binders.setdefault(f.binder_id, f.binder)
 
-    return {"forward": forward, "inverse": inverse}
+    # A binder that already has links to this card isn't "empty" just because a
+    # second field of its own points here without any.
+    linked_binder_ids = {e["binder"].id for e in inverse}
+    inverse_empty = [
+        b for bid, b in empty_binders.items() if bid not in linked_binder_ids
+    ]
+    inverse_empty.sort(key=lambda b: (b.position, b.id))
+
+    return {"forward": forward, "inverse": inverse, "inverse_empty": inverse_empty}
 
 
 def candidate_cards(field: FieldDef, exclude_card: Card | None = None) -> list[Card]:

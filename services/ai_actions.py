@@ -481,6 +481,29 @@ def create_field(workspace, actor, role, *, binder_name: str, name: str, type: s
     if type not in CREATABLE_FIELD_TYPES:
         return {"error": f"Unknown field type {type!r}. Allowed: {', '.join(CREATABLE_FIELD_TYPES)}."}
 
+    # Idempotent by name: a builder run that revisits a binder (or a model that
+    # repeats a tool call) used to leave "Client", "Client 2", "Client 3" side
+    # by side — three columns, three inverse-relation groups on every card in
+    # the target binder. Reuse the field instead, and say so.
+    # Exact name match only (case- and space-insensitive) — _find_field also
+    # matches substrings, which would make "Client contact" reuse "Client".
+    existing = next(
+        (
+            f
+            for f in FieldDef.select().where(FieldDef.binder == binder)
+            if (f.name or "").strip().lower() == name.lower()
+        ),
+        None,
+    )
+    if existing is not None:
+        return {
+            "ok": True,
+            "binder": binder.name,
+            "field": existing.name,
+            "type": existing.type,
+            "note": f"{existing.name!r} already exists on {binder.name!r} — reused it.",
+        }
+
     cfg: dict[str, Any] = {}
     if type in ("select", "multi_select"):
         cfg["options"] = parse_select_options(_options_text(options))

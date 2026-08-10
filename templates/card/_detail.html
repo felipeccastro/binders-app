@@ -177,8 +177,12 @@
     </div>
   {% endif %}
 
-  {# Inverse relations: other binders linking back to this card. #}
-  {% if relations.inverse %}
+  {# Inverse relations: other binders linking back to this card. Only groups
+     with links get a block (services/relations.py); binders that point here
+     but haven't linked this card collapse into the one line below — staff
+     only, since it names binders a client has no cards in. #}
+  {% set inverse_empty = relations.inverse_empty | default([]) if role != 'client' else [] %}
+  {% if relations.inverse or inverse_empty %}
     <div class="task-related">
       {% for entry in relations.inverse %}
         <div class="related-group inverse">
@@ -186,22 +190,25 @@
             <span class="related-group-label">{{ entry.binder.name }}</span>
             <span class="related-group-meta">← via {{ entry.field.name }}</span>
           </div>
-          {% if entry.cards %}
-            <ul class="related-cards">
-              {% for linked in entry.cards %}
-                <li class="related-card">
-                  <a href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=entry.binder.slug, card_slug=linked.slug) }}"
-                     class="related-card-link">
-                    <span class="related-card-title">{{ linked.title }}</span>
-                  </a>
-                </li>
-              {% endfor %}
-            </ul>
-          {% else %}
-            <p class="related-empty muted">No incoming links from {{ entry.binder.name }} yet.</p>
-          {% endif %}
+          <ul class="related-cards">
+            {% for linked in entry.cards %}
+              <li class="related-card">
+                <a href="{{ url_for('binder.card_page', slug=workspace.slug, binder_slug=entry.binder.slug, card_slug=linked.slug) }}"
+                   class="related-card-link">
+                  <span class="related-card-title">{{ linked.title }}</span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
         </div>
       {% endfor %}
+      {% if inverse_empty %}
+        {% set names = inverse_empty | map(attribute='name') | list %}
+        <p class="related-empty muted">
+          Nothing linked here yet from
+          {% for n in names %}{{ n }}{% if not loop.last %}{{ ' or ' if loop.revindex == 2 else ', ' }}{% endif %}{% endfor %}.
+        </p>
+      {% endif %}
     </div>
   {% endif %}
 
