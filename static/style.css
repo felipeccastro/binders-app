@@ -894,6 +894,25 @@ dialog::backdrop {
 }
 .task-dialog--page .dialog-close { cursor: pointer; }
 
+/* Profile — a client's own card. Same body, but it's a destination in their
+   sidebar rather than a modal over the portal, so it flows inside <main> and
+   the nav stays visible. `flex: 1` against the shell's 100vh column keeps the
+   header pinned and the scrolling inside, exactly like the covering version. */
+.task-dialog--profile {
+  position: static;
+  z-index: auto;
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+/* No comments rail here (card/_detail.html), so the form would otherwise run
+   the full width of the screen. Cap it and centre it in the column. */
+.task-dialog--profile .task-main {
+  width: 100%;
+  max-width: 46rem;
+  margin-inline: auto;
+}
+
 .task-dialog-body {
   padding: 1.5rem 1.75rem 1rem;
 }
@@ -1404,6 +1423,10 @@ dialog::backdrop {
   }
   .task-dialog .task-dialog-scroll * { max-width: 100%; }
   .task-dialog .task-desc-input { overflow-wrap: anywhere; }
+
+  /* Profile sits in the flow under the mobile topbar, so it can't claim the
+     full viewport height — it sizes to its content and the page scrolls. */
+  .task-dialog--profile { height: auto; max-height: none; }
 
   /* iOS Safari auto-zooms (and refuses to zoom back) when focusing a form
      control with computed font-size < 16px. Bumping mobile form fields to

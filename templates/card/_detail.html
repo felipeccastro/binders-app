@@ -6,6 +6,10 @@
    (card_comments, card_activity, card_attachments, relations_by_card,
    link_candidates, card_accounts). #}
 {% set as_page = card_as_page | default(false) %}
+{# A client looking at their own card: it's their Profile, not a record in a
+   list (routes/binder.card_page). Drops the id badge, the pin, and the
+   comments rail — see each spot below. #}
+{% set is_profile = is_profile | default(false) %}
 {% set comments_list = card_comments.get(card.id, []) %}
 {% set activity_list = card_activity.get(card.id, []) %}
 {% set attachments_list = card_attachments.get(card.id, []) %}
@@ -17,35 +21,39 @@
   <div class="dialog-head-left">
     {# A client's own card is "Profile", not a row in a binder they're told
        nothing about — so no CLI-042 badge either, which spells out the binder
-       and the row id. back_is_home marks that case (routes/binder.card_page). #}
-    {% if not back_is_home | default(false) %}
+       and the row id. #}
+    {% if not is_profile %}
       <span class="task-id-badge">{{ binder.name[:3] | upper }}-{{ '%03d' % card.id }}</span>
     {% endif %}
     <span class="dialog-title">
       {%- if not as_page -%}Edit card
-      {%- elif back_is_home | default(false) -%}Profile
+      {%- elif is_profile -%}Profile
       {%- else -%}{{ binder.name }}{%- endif -%}
     </span>
     <span class="autosave-status" data-autosave-status aria-live="polite"></span>
   </div>
   {# Pin to your own home. Private to you — pins are per user, so nobody else's
      Pinned list changes. Clients pin too: their portal home has the same
-     section, so the tooltip says "home" for them and "dashboard" for staff. #}
-  {% set pin_where = 'home' if role == 'client' else 'dashboard' %}
-  {% set pin_label = ('Unpin from ' if pinned else 'Pin to ') ~ pin_where %}
-  <button type="button" class="dialog-pin{% if pinned %} is-pinned{% endif %}"
-          data-card-pin aria-pressed="{{ 'true' if pinned else 'false' }}"
-          data-pin-url="{{ url_for('card.pin', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
-          data-pin-where="{{ pin_where }}"
-          data-tip="{{ pin_label }}" data-tip-pos="below"
-          aria-label="{{ pin_label }}">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
-         stroke="currentColor" stroke-width="1.8"
-         stroke-linecap="round" stroke-linejoin="round">
-      <path d="M9 4h6l-1 6 3.5 3.5H6.5L10 10 9 4z"/>
-      <line x1="12" y1="13.5" x2="12" y2="20"/>
-    </svg>
-  </button>
+     section, so the tooltip says "home" for them and "dashboard" for staff.
+     Not on Profile: it's already a fixed entry in the client's sidebar, so
+     pinning it to their home would just duplicate a link they always have. #}
+  {% if not is_profile %}
+    {% set pin_where = 'home' if role == 'client' else 'dashboard' %}
+    {% set pin_label = ('Unpin from ' if pinned else 'Pin to ') ~ pin_where %}
+    <button type="button" class="dialog-pin{% if pinned %} is-pinned{% endif %}"
+            data-card-pin aria-pressed="{{ 'true' if pinned else 'false' }}"
+            data-pin-url="{{ url_for('card.pin', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+            data-pin-where="{{ pin_where }}"
+            data-tip="{{ pin_label }}" data-tip-pos="below"
+            aria-label="{{ pin_label }}">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 4h6l-1 6 3.5 3.5H6.5L10 10 9 4z"/>
+        <line x1="12" y1="13.5" x2="12" y2="20"/>
+      </svg>
+    </button>
+  {% endif %}
   {% if as_page %}
     <a class="dialog-close" href="{{ back_url }}" data-card-back aria-label="Close" autofocus>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -250,6 +258,11 @@
   {% endif %}
   </div>{# /task-main #}
 
+  {# The comments + activity rail. Not on Profile: a client's own record isn't
+     a thread — there's nobody on the other side of it, and the activity log
+     is internal bookkeeping. Without the rail the form centres itself
+     (.task-dialog--profile in style.css). #}
+  {% if not is_profile %}
   <aside class="task-side">
   <div class="task-comments">
     <h3 class="task-section-title">Comments</h3>
@@ -296,5 +309,6 @@
     </div>
   {% endif %}
   </aside>
+  {% endif %}
  </div>{# /task-dialog-cols #}
 </div>

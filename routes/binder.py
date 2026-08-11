@@ -466,7 +466,7 @@ def card_page(card_slug: str) -> Any:
             if is_own_profile
             else url_for("binder.show", slug=g.workspace.slug, binder_slug=g.binder.slug)
         ),
-        back_is_home=is_own_profile,
+        is_profile=is_own_profile,
     )
 
 
