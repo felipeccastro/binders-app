@@ -24,8 +24,13 @@
   // on field change, so navigating away loses nothing.
   (() => {
     const back = {{ back_url | tojson }};
+    // On a client's own card ("Profile") back is the portal home, and it's
+    // taken literally: history.back() could put them on the one-row board this
+    // whole arrangement exists to keep them off.
+    const always = {{ (back_is_home | default(false)) | tojson }};
     const goBack = () => {
-      if (document.referrer && new URL(document.referrer).origin === location.origin
+      if (!always && document.referrer
+          && new URL(document.referrer).origin === location.origin
           && history.length > 1) {
         history.back();
       } else {

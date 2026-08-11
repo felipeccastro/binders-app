@@ -1012,6 +1012,16 @@ dialog::backdrop {
   background: rgba(129, 140, 248, 0.1);
 }
 
+/* A pill that states a value rather than offering one — the client portal's
+   read-only assignee. Same shape, nothing to click. */
+.pill.is-static {
+  cursor: default;
+  color: var(--text);
+  border-color: var(--border-soft);
+  background: var(--elevated);
+}
+.pill.is-static:hover { border-color: var(--border-soft); }
+
 .task-dialog-foot {
   display: flex;
   align-items: center;

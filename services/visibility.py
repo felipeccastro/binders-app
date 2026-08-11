@@ -86,6 +86,36 @@ def filter_binders(
     return [b for b in binders if b.id in bids]
 
 
+def nav_binders(
+    member: WorkspaceMember | None, binders: Iterable[Binder]
+) -> list[Binder]:
+    """Binders for the sidebar: what ``filter_binders`` allows, minus the
+    client's own binder when it holds nothing but their own card.
+
+    A "Clients" nav entry that opens a one-row list is noise — the portal links
+    straight to that card as "Profile" instead. If the client can see a second
+    card in there (a parent company, say), the binder stays: the list is now
+    telling them something.
+    """
+    out = filter_binders(member, binders)
+    if not is_client(member) or member is None or not member.card_id:
+        return out
+    own = member.card
+    ids = visible_card_ids(member) or set()
+    has_siblings = (
+        Card.select()
+        .where(
+            (Card.binder == own.binder_id)
+            & (Card.id << list(ids))
+            & (Card.id != own.id)
+        )
+        .exists()
+    )
+    if has_siblings:
+        return out
+    return [b for b in out if b.id != own.binder_id]
+
+
 def account_context(member: WorkspaceMember | None) -> dict | None:
     """The current_account view-model: {"type": agent|client, "card": Card}.
 

@@ -182,7 +182,12 @@ def update(card_id: int) -> Any:
     if status:
         card.status = status
 
-    if "assignee_id" in request.form:
+    # Assignment is staff-side. A client's editor renders the assignee
+    # read-only, and the field is ignored here too so a hand-rolled POST can't
+    # reassign the card (or unassign it) out from under the team.
+    if "assignee_id" in request.form and not visibility.is_client(
+        getattr(g, "workspace_member", None)
+    ):
         card.assignee = _resolve_assignee(request.form.get("assignee_id"))
 
     card.updated_at = datetime.datetime.now()

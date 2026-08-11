@@ -216,7 +216,7 @@ def create_app() -> Flask:
                 # them; staff/agents see all. Keeps the sidebar honest.
                 from services import visibility
 
-                ws_binders = visibility.filter_binders(member, ws_binders)
+                ws_binders = visibility.nav_binders(member, ws_binders)
                 current_account = visibility.account_context(member)
             else:
                 current_account = None

@@ -16,7 +16,13 @@
 <div class="dialog-head">
   <div class="dialog-head-left">
     <span class="task-id-badge">{{ binder.name[:3] | upper }}-{{ '%03d' % card.id }}</span>
-    <span class="dialog-title">{{ binder.name if as_page else 'Edit card' }}</span>
+    {# A client's own card is "Profile", not a row in a binder they're told
+       nothing about. back_is_home marks that case (routes/binder.card_page). #}
+    <span class="dialog-title">
+      {%- if not as_page -%}Edit card
+      {%- elif back_is_home | default(false) -%}Profile
+      {%- else -%}{{ binder.name }}{%- endif -%}
+    </span>
     <span class="autosave-status" data-autosave-status aria-live="polite"></span>
   </div>
   {# Pin to your own home. Private to you — pins are per user, so nobody else's
@@ -84,6 +90,23 @@
 
       <div class="task-meta-row">
         <span class="task-meta-label">Assignee</span>
+        {# A client sees who holds the card, not the roster it was picked from —
+           and can't reassign it (routes/card.update ignores the field for
+           them). `users` is empty for clients anyway; this keeps the row from
+           degrading into a lone "None" radio that looks editable. #}
+        {% if role == 'client' %}
+          <div class="pill-group">
+            {% if card.assignee_id %}
+              {% set parts = card.assignee.name.split() %}
+              <span class="pill is-static">
+                <span class="avatar sm">{{ parts[0][0]|upper }}{% if parts|length > 1 %}{{ parts[1][0]|upper }}{% endif %}</span>
+                {{ card.assignee.name }}
+              </span>
+            {% else %}
+              <span class="muted">Unassigned</span>
+            {% endif %}
+          </div>
+        {% else %}
         <div class="pill-group">
           <label class="pill">
             <input type="radio" name="assignee_id" value=""
@@ -100,6 +123,7 @@
             </label>
           {% endfor %}
         </div>
+        {% endif %}
       </div>
 
       {% if fields %}

@@ -3,6 +3,7 @@
 . add recent and pinned
 . search description
 . portal
+. bugs
 - support
 - invoices
 - tiers 

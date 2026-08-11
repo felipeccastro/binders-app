@@ -102,7 +102,8 @@ def _add_slugs(endpoint: str, values: dict[str, Any]) -> None:
 
 
 def _workspace_users():
-    """Members of the current workspace, for assignee dropdowns."""
+    """Members of the current workspace. Used to resolve a card's assignee to a
+    name — NOT to populate anything a client can read (see _listable_users)."""
     from models import WorkspaceMember
 
     return list(
@@ -111,6 +112,17 @@ def _workspace_users():
         .where(WorkspaceMember.workspace == g.workspace)
         .order_by(User.name)
     )
+
+
+def _listable_users(users):
+    """The roster a template may enumerate. Empty for a client account: the
+    staff list isn't theirs to browse, and it used to reach them twice over —
+    as assignee pills on every card and as the @mention JSON in the page
+    source. Their own card's assignee still renders by name (read-only); that
+    resolves off the card, not off this list."""
+    if visibility.is_client(getattr(g, "workspace_member", None)):
+        return []
+    return users
 
 
 def _resolve_view(view_id: str | None, user) -> View | None:
@@ -291,7 +303,7 @@ def show() -> Any:
             cards=sorted_cards,
             grouped=grouped,
             cards_by_status=cards_by_status,
-            users=users,
+            users=_listable_users(users),
             role=g.workspace_role,
             render_md=render_md,
             fields=fields,
@@ -341,7 +353,7 @@ def show() -> Any:
         cards=sorted_cards,
         grouped=grouped,
         cards_by_status=cards_by_status,
-        users=users,
+        users=_listable_users(users),
         role=g.workspace_role,
         render_md=render_md,
         fields=fields,
@@ -376,9 +388,15 @@ def card_page(card_slug: str) -> Any:
     )
     if card is None:
         abort(404)
+    member = getattr(g, "workspace_member", None)
     # A client may only open cards related (one hop) to their own card.
-    if not visibility.can_see_card(getattr(g, "workspace_member", None), card):
+    if not visibility.can_see_card(member, card):
         abort(404)
+
+    # A client opening its own card is on "Profile", not on a record inside a
+    # list. Closing it goes to the portal home — never back to a one-row board
+    # (which is why the binder is hidden from their sidebar in the first place).
+    is_own_profile = visibility.is_client(member) and member.card_id == card.id
 
     # This page IS the open — the board's inlined dialogs have to ping
     # card.visit instead, since they never hit the server.
@@ -429,7 +447,7 @@ def card_page(card_slug: str) -> Any:
         card_accounts={card.id: account_state(card)},
         pinned_card_ids=card_signals.pinned_ids(user, [card.id]),
         statuses=statuses,
-        users=users,
+        users=_listable_users(users),
         fields=fields,
         field_configs=field_configs,
         values_by_card=values_by_card,
@@ -443,9 +461,12 @@ def card_page(card_slug: str) -> Any:
         render_md=render_md,
         render_comment=render_comment,
         humanize_activity=humanize_activity,
-        back_url=url_for(
-            "binder.show", slug=g.workspace.slug, binder_slug=g.binder.slug
+        back_url=(
+            url_for("workspace.home", slug=g.workspace.slug)
+            if is_own_profile
+            else url_for("binder.show", slug=g.workspace.slug, binder_slug=g.binder.slug)
         ),
+        back_is_home=is_own_profile,
     )
 
 
