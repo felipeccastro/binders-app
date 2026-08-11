@@ -70,7 +70,6 @@
 * due_date
 * category
 * notes
-* days_to_due = DAYS({due_date}, TODAY()) (formula)
 
 ---
 

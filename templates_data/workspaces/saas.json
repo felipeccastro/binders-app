@@ -386,13 +386,6 @@
           "name": "Notes",
           "key": "notes",
           "type": "textarea"
-        },
-        {
-          "name": "Days to due",
-          "key": "days_to_due",
-          "type": "formula",
-          "expr": "DAYS({due_date}, TODAY())",
-          "result_type": "number"
         }
       ],
       "tags": [

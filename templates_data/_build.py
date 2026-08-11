@@ -298,9 +298,6 @@ SAAS = build_workspace(
         ], "fields": [
             "severity", "client_relation", "assignee", "due_date",
             "category", "notes",
-        ], "extra": [
-            {"name": "Days to due", "key": "days_to_due", "type": "formula",
-             "expr": "DAYS({due_date}, TODAY())", "result_type": "number"},
         ], "automations": [
             {"name": "Triaged when severity changes",
              "trigger_type": "field_changed",
