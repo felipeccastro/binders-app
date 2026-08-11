@@ -15,9 +15,12 @@
 
 <div class="dialog-head">
   <div class="dialog-head-left">
-    <span class="task-id-badge">{{ binder.name[:3] | upper }}-{{ '%03d' % card.id }}</span>
     {# A client's own card is "Profile", not a row in a binder they're told
-       nothing about. back_is_home marks that case (routes/binder.card_page). #}
+       nothing about — so no CLI-042 badge either, which spells out the binder
+       and the row id. back_is_home marks that case (routes/binder.card_page). #}
+    {% if not back_is_home | default(false) %}
+      <span class="task-id-badge">{{ binder.name[:3] | upper }}-{{ '%03d' % card.id }}</span>
+    {% endif %}
     <span class="dialog-title">
       {%- if not as_page -%}Edit card
       {%- elif back_is_home | default(false) -%}Profile
