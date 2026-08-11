@@ -218,6 +218,25 @@
     </nav>
 
     <div class="sidebar-foot">
+      {# Reaches the Binders team, not this workspace's staff: it files a card
+         in the canonical admin workspace's Support binder, linked to the
+         signup's Clients card (services/admin_workspace.py). Everyone gets it,
+         which is why it sits down here — the last nav item, above the rule
+         that separates the product from the account. #}
+      <button type="button" class="nav-link support-btn"
+              commandfor="contact-support" command="show-modal">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <circle cx="12" cy="12" r="3.5"/>
+          <line x1="5.6" y1="5.6" x2="9.5" y2="9.5"/>
+          <line x1="14.5" y1="14.5" x2="18.4" y2="18.4"/>
+          <line x1="18.4" y1="5.6" x2="14.5" y2="9.5"/>
+          <line x1="9.5" y1="14.5" x2="5.6" y2="18.4"/>
+        </svg>
+        Contact support
+      </button>
+      <hr class="sidebar-rule">
       <div class="user-row">
         <a class="user-link {% if nav_active == 'settings' %}active{% endif %}"
            href="{{ url_for('settings.show', slug=workspace.slug) }}" title="Settings">
@@ -383,6 +402,115 @@
   })();
 </script>
 {% endif %}
+
+{# ── Contact support ──────────────────────────────────────────
+   Opened from the sidebar foot on every page. Submits with fetch and swaps to
+   a confirmation in place: the ticket lands in a workspace the reporter can't
+   see, so there's nothing to navigate to and nothing to show them afterwards.
+   routes/support.py answers JSON. #}
+<dialog id="contact-support" class="support-dialog">
+  <div class="dialog-head">
+    <span class="dialog-title">Contact support</span>
+    <button class="dialog-close" commandfor="contact-support" command="close"
+            aria-label="Close">✕</button>
+  </div>
+
+  <form method="post" action="{{ url_for('support.create', slug=workspace.slug) }}"
+        data-support-form>
+    <div class="dialog-body">
+      <p class="section-sub">
+        This goes straight to the Binders team. We'll reply to
+        <strong>{{ user.email }}</strong>.
+      </p>
+      <div class="field">
+        <label for="support-subject">Subject</label>
+        <input type="text" id="support-subject" name="subject" required
+               maxlength="200" placeholder="e.g. Imports are timing out">
+      </div>
+      <div class="field">
+        <label for="support-message">Message</label>
+        <textarea id="support-message" name="message" rows="6" required
+                  placeholder="What were you doing, what did you expect, and what happened instead?"></textarea>
+      </div>
+      <div class="alert error" data-support-error hidden></div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="secondary"
+              commandfor="contact-support" command="close">Cancel</button>
+      <button type="submit">Send ticket</button>
+    </div>
+  </form>
+
+  <div data-support-sent hidden>
+    <div class="dialog-body">
+      <p class="support-sent">
+        Ticket sent. We'll reply to <strong>{{ user.email }}</strong>.
+      </p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" commandfor="contact-support" command="close">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  // Contact support: POST via fetch so the modal can confirm in place instead
+  // of navigating. Only binds to nodes it just found in this DOM, so Turbo body
+  // swaps re-bind cleanly without stacking listeners.
+  (() => {
+    const dlg = document.getElementById('contact-support');
+    if (!dlg) return;
+    const form = dlg.querySelector('[data-support-form]');
+    const sent = dlg.querySelector('[data-support-sent]');
+    const err = dlg.querySelector('[data-support-error]');
+    const submit = form.querySelector('button[type="submit"]');
+
+    const fail = (msg) => {
+      err.textContent = msg;
+      err.hidden = false;
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();               // also keeps Turbo out of it
+      if (!form.reportValidity()) return;
+      err.hidden = true;
+      submit.disabled = true;
+      submit.textContent = 'Sending…';
+
+      let resp = null;
+      try {
+        resp = await fetch(form.action, {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { 'X-Requested-With': 'fetch' },
+        });
+      } catch (_) { /* offline / network error — handled below */ }
+
+      submit.disabled = false;
+      submit.textContent = 'Send ticket';
+
+      if (!resp || !resp.ok) {
+        let msg = '';
+        if (resp) {
+          const data = await resp.json().catch(() => ({}));
+          msg = data.error || '';
+        }
+        fail(msg || "Couldn't send that just now — please try again.");
+        return;
+      }
+      form.hidden = true;
+      sent.hidden = false;
+    });
+
+    // Reopening starts fresh: a blank form, no stale error or confirmation.
+    dlg.addEventListener('close', () => {
+      form.reset();
+      form.hidden = false;
+      sent.hidden = true;
+      err.hidden = true;
+    });
+  })();
+</script>
 
 {% block dialogs %}{% endblock %}
 

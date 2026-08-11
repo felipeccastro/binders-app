@@ -193,9 +193,30 @@ body {
 .nav-link.active svg,
 .nav-link:hover  svg { opacity: 1; }
 
+/* The foot carries no top border of its own: Contact support reads as the last
+   nav item, and the rule below it is what separates the product from the
+   account (see .sidebar-rule). */
 .sidebar-foot {
   padding: 0.75rem;
+}
+
+/* Contact support: a button styled as a nav item. */
+.support-btn {
+  width: 100%;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+/* Bleeds past the foot's padding so it spans the sidebar, like the rule it
+   replaces did. */
+.sidebar-rule {
+  border: 0;
   border-top: 1px solid var(--border-soft);
+  margin: 0.5rem -0.75rem;
 }
 
 .user-row {
@@ -785,6 +806,16 @@ dialog::backdrop {
   padding: 0.875rem 1.25rem;
   border-top: 1px solid var(--border);
 }
+
+/* ── Contact support dialog ───────────────────────────────── */
+
+/* A shade wider than oat's 32rem default — it's mostly a message box. oat
+   clips dialog overflow, so the body scrolls on a short viewport rather than
+   pushing the Send button out of reach. */
+.support-dialog { width: min(100% - 2rem, 34rem); }
+.support-dialog .dialog-body { max-height: 62vh; overflow-y: auto; }
+.support-dialog .section-sub { margin-top: 0; }
+.support-sent { margin: 0; }
 
 /* ── Task edit dialog ─────────────────────────────────────── */
 
