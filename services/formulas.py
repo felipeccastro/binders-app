@@ -14,7 +14,8 @@ Syntax:
   Dates:        TODAY() DAYS(a, b) YEAR MONTH DAY
   Literals:     numbers, "strings", TRUE, FALSE
 
-Errors render as sentinels: #ERR #REF #CYCLE #DIV/0 #TYPE.
+Errors render as sentinels: #ERR #REF #CYCLE #DIV/0 #TYPE. A date function over
+an empty cell isn't an error — it renders blank (see BlankInput).
 """
 
 from __future__ import annotations
@@ -44,6 +45,18 @@ class DivZeroError(FormulaError):
 
 class TypeMismatch(FormulaError):
     sentinel = "#TYPE"
+
+
+class BlankInput(FormulaError):
+    """A date function was handed an empty cell.
+
+    Not an error the reader can act on — nothing is wrong with the formula or
+    the data, the date just hasn't been filled in. Renders as blank (the card
+    and table views draw a muted "—"), the way an empty number coerces to 0
+    rather than complaining.
+    """
+
+    sentinel = ""
 
 
 _REF_RE = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_]*)\}")
@@ -164,6 +177,10 @@ def _to_str(v: Any) -> str:
 def _to_date(v: Any) -> datetime.date:
     if isinstance(v, datetime.date):
         return v
+    if v is None or v == "":
+        # "Days to renewal" on a card with no renewal date yet: blank, not
+        # #TYPE. Every date-shaped template formula hits this on a fresh card.
+        raise BlankInput("no date")
     if isinstance(v, str) and v:
         try:
             return datetime.date.fromisoformat(v)
