@@ -5,6 +5,7 @@
 . portal
 . bugs
 - support
+- SECRET_KEY
 - invoices
 - tiers 
 - archive/restore
