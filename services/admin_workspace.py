@@ -6,7 +6,8 @@ Two binders in it are canonical, i.e. the product itself writes to them:
   Clients  — one card per signup (`record_signup_as_client`)
   Support  — one card per ticket filed from the in-app Contact support form
              (`create_support_ticket`), linked back to the reporter's Clients
-             card so a ticket arrives with its customer attached.
+             card so a ticket arrives with its customer attached, and tagged
+             with the kind of request the reporter picked (`support_tags`).
 
 Everything here is best-effort in the same sense: the admin workspace is a
 convention, not a schema guarantee. A deployment that doesn't have it (a fresh
@@ -24,6 +25,7 @@ from models import (
     FieldDef,
     FieldValue,
     Status,
+    Tag,
     User,
     Workspace,
     unique_card_slug,
@@ -144,10 +146,24 @@ def client_card_for(user: User) -> Card | None:
     )
 
 
+def support_tags() -> list[Tag]:
+    """The Support binder's tags — Bug, How-to, Billing… — offered to the
+    reporter in the contact modal. Read live so renaming a tag renames the
+    choice, and empty when there's no binder (or no tags) to offer.
+    """
+    binder = canonical_binder(SUPPORT_BINDER_SLUG)
+    if binder is None:
+        return []
+    return list(
+        Tag.select().where(Tag.binder == binder).order_by(Tag.position, Tag.id)
+    )
+
+
 def create_support_ticket(
     user: User,
     subject: str,
     message: str,
+    tag_id: int | None = None,
     workspace: Workspace | None = None,
 ) -> Card | None:
     """File a ticket in the admin workspace's Support binder.
@@ -157,15 +173,23 @@ def create_support_ticket(
     silently). `created_by` is the reporter — they aren't a member of the admin
     workspace, but they are who wrote it, and the Binders team wants the name.
 
-    Severity is left unset on purpose: it's the team's triage call, not the
-    reporter's, and the ticket lands in the binder's first status where that
-    call gets made.
+    `tag_id` is the kind of request (Bug, How-to, …) as the reporter classified
+    it; an id from another binder is ignored rather than trusted. Severity, by
+    contrast, is left unset on purpose: how urgent this is for the team is the
+    team's triage call, and the ticket lands in the binder's first status where
+    that call gets made.
     """
     binder = canonical_binder(SUPPORT_BINDER_SLUG)
     if binder is None:
         return None
 
-    card = _append_card(binder, subject, description_md=message, created_by=user)
+    tag = None
+    if tag_id is not None:
+        tag = Tag.get_or_none((Tag.id == tag_id) & (Tag.binder == binder))
+
+    card = _append_card(
+        binder, subject, description_md=message, created_by=user, tag=tag
+    )
 
     # Who to answer, on the card itself. The relation below carries the same
     # thing when it resolves — this line is what's left when it doesn't.

@@ -407,6 +407,11 @@ def card_page(card_slug: str) -> Any:
         .where(Status.binder == g.binder)
         .order_by(Status.position, Status.id)
     )
+    tags = list(
+        Tag.select()
+        .where(Tag.binder == g.binder)
+        .order_by(Tag.position, Tag.id)
+    )
     fields = list_fields(g.binder)
     field_configs = {f.id: config_for(f) for f in fields}
     values_by_card = get_values_for_cards([card])
@@ -447,6 +452,7 @@ def card_page(card_slug: str) -> Any:
         card_accounts={card.id: account_state(card)},
         pinned_card_ids=card_signals.pinned_ids(user, [card.id]),
         statuses=statuses,
+        tags=tags,
         users=_listable_users(users),
         fields=fields,
         field_configs=field_configs,

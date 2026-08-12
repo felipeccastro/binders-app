@@ -38,6 +38,7 @@ def _add_slug(endpoint: str, values: dict[str, Any]) -> None:
 def create() -> Any:
     subject = (request.form.get("subject") or "").strip()
     message = (request.form.get("message") or "").strip()
+    raw_tag = (request.form.get("tag_id") or "").strip()
 
     if not subject or not message:
         return jsonify({"error": "A subject and a message are both required."}), 400
@@ -46,6 +47,7 @@ def create() -> Any:
         current_user(),
         subject=subject,
         message=message,
+        tag_id=int(raw_tag) if raw_tag.isdigit() else None,
         workspace=g.workspace,
     )
     if card is None:

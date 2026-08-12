@@ -99,6 +99,29 @@
         </div>
       </div>
 
+      {# The board and list views group and chip by tag, so the card has to be
+         able to say which one it is. Binder-level labels, same shape as
+         Status; "None" clears it (routes/card.update). #}
+      {% if tags | default([]) %}
+      <div class="task-meta-row">
+        <span class="task-meta-label">Tag</span>
+        <div class="pill-group">
+          <label class="pill">
+            <input type="radio" name="tag_id" value=""
+                   {% if not card.tag_id %}checked{% endif %}>
+            None
+          </label>
+          {% for t in tags %}
+            <label class="pill">
+              <input type="radio" name="tag_id" value="{{ t.id }}"
+                     {% if card.tag_id == t.id %}checked{% endif %}>
+              <span class="dot dot-{{ t.color }}"></span> {{ t.name }}
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
       <div class="task-meta-row">
         <span class="task-meta-label">Assignee</span>
         {# A client sees who holds the card, not the roster it was picked from —

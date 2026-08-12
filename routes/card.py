@@ -7,7 +7,17 @@ from typing import Any
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
 from peewee import DoesNotExist
 
-from models import Binder, Card, FieldDef, Invite, Status, User, WorkspaceMember, unique_card_slug
+from models import (
+    Binder,
+    Card,
+    FieldDef,
+    Invite,
+    Status,
+    Tag,
+    User,
+    WorkspaceMember,
+    unique_card_slug,
+)
 from services import accounts, card_signals, visibility
 from services.auth import current_user, load_workspace, requires
 from services.activity import record as record_activity
@@ -106,6 +116,18 @@ def _resolve_status(raw: str | None) -> Status | None:
         return None
 
 
+def _resolve_tag(raw: str | None) -> Tag | None:
+    """A tag of this binder, or None — which is also how the editor clears it
+    (the "None" radio posts an empty value)."""
+    tid = _parse_int(raw)
+    if tid is None:
+        return None
+    try:
+        return Tag.get((Tag.id == tid) & (Tag.binder == g.binder))
+    except DoesNotExist:
+        return None
+
+
 @bp.route("/new", methods=["POST"])
 @requires("member")
 def create() -> Any:
@@ -172,6 +194,8 @@ def update(card_id: int) -> Any:
     old_status_name = card.status.name if card.status_id else None
     old_assignee_id = card.assignee_id
     old_assignee_name = card.assignee.name if card.assignee_id else None
+    old_tag_id = card.tag_id
+    old_tag_name = card.tag.name if card.tag_id else None
 
     title = request.form.get("title", "").strip()
     if title:
@@ -190,6 +214,11 @@ def update(card_id: int) -> Any:
     ):
         card.assignee = _resolve_assignee(request.form.get("assignee_id"))
 
+    # The editor always posts tag_id (an empty value for "None"), so its
+    # presence — not its truthiness — is what says the user touched the row.
+    if "tag_id" in request.form:
+        card.tag = _resolve_tag(request.form.get("tag_id"))
+
     card.updated_at = datetime.datetime.now()
     card.save()
 
@@ -203,6 +232,12 @@ def update(card_id: int) -> Any:
             "from_id": old_status_id, "from_name": old_status_name,
             "to_id": card.status_id,
             "to_name": card.status.name if card.status_id else None,
+        })
+    if card.tag_id != old_tag_id:
+        record_activity(card, user, "tagged", {
+            "from_id": old_tag_id, "from_name": old_tag_name,
+            "to_id": card.tag_id,
+            "to_name": card.tag.name if card.tag_id else None,
         })
     if card.assignee_id != old_assignee_id:
         record_activity(card, user, "assigned", {

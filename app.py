@@ -194,6 +194,7 @@ def create_app() -> Flask:
             "unread_count": 0,
             "google_enabled": False,
             "current_account": None,
+            "support_tags": [],
         }
         try:
             safe["google_enabled"] = google_oauth.is_configured()
@@ -222,6 +223,11 @@ def create_app() -> Flask:
             else:
                 current_account = None
             n_unread = unread_count(user, ws) if (user and ws) else 0
+            # The Contact support modal lives in the shell, so its "what kind
+            # of request is this" choices are needed on every workspace page.
+            from services import admin_workspace
+
+            tags = admin_workspace.support_tags() if ws is not None else []
         except Exception:  # noqa: BLE001
             return safe
         safe.update({
@@ -233,6 +239,7 @@ def create_app() -> Flask:
             "user": user,
             "unread_count": n_unread,
             "current_account": current_account,
+            "support_tags": tags,
         })
         return safe
 

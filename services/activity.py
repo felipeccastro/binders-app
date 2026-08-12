@@ -12,6 +12,8 @@ Kinds (extensible):
                     "to_id": int|None,   "to_name": str|None}
   assigned         {"from_id": int|None, "from_name": str|None,
                     "to_id": int|None,   "to_name": str|None}
+  tagged           {"from_id": int|None, "from_name": str|None,
+                    "to_id": int|None,   "to_name": str|None}
   field_changed    {"field_id": int, "field_name": str}
   commented        {"comment_id": int, "preview": str}
   linked           {"target_card_id": int, "target_title": str,
@@ -83,6 +85,12 @@ def humanize(activity: Activity) -> str:
     if k == "assigned":
         to = p.get("to_name") or "(none)"
         return f"{actor} assigned to {to}"
+    if k == "tagged":
+        to = p.get("to_name")
+        frm = p.get("from_name")
+        if not to:
+            return f"{actor} removed the {frm or ''} tag".replace("  ", " ")
+        return f"{actor} tagged this {to}"
     if k == "field_changed":
         return f"{actor} edited {p.get('field_name', 'a field')}"
     if k == "commented":

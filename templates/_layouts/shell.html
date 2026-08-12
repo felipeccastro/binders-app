@@ -427,6 +427,20 @@
         <input type="text" id="support-subject" name="subject" required
                maxlength="200" placeholder="e.g. Imports are timing out">
       </div>
+      {# Whoever's writing knows what kind of request this is better than the
+         person triaging it later, so they pick — it becomes the ticket's tag,
+         which is what the Support binder groups by. #}
+      {% if support_tags %}
+        <div class="field">
+          <label for="support-tag">What kind of request is this?</label>
+          <select id="support-tag" name="tag_id" required>
+            <option value="" disabled selected>Choose one…</option>
+            {% for t in support_tags %}
+              <option value="{{ t.id }}">{{ t.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endif %}
       <div class="field">
         <label for="support-message">Message</label>
         <textarea id="support-message" name="message" rows="6" required
