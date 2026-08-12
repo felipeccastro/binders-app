@@ -95,6 +95,10 @@ or disables features whose configuration is missing.
 | `POSTMARK_FROM` | Verified sender address | `no-reply@binders.app` |
 | `GOOGLE_CLIENT_ID` | Google OAuth client ID | unset → "Continue with Google" hidden |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client secret | unset → "Continue with Google" hidden |
+| `STRIPE_SECRET_KEY` | Stripe API key for the Team plan | unset → Billing page says it's unconfigured |
+| `STRIPE_PUBLIC_KEY` | Stripe publishable key | unset → no client-side Stripe; mode-checked against the secret key |
+| `STRIPE_WEBHOOK_SECRET` | Verify `POST /billing/webhook` signatures | unset → webhooks refused (503) |
+| `STRIPE_PRICE_ID` | Pin the exact Team price | unset → looked up by key, auto-created in test mode |
 | `UPLOAD_FOLDER` | Where attachments are stored | `<instance>/uploads` |
 
 Notes:
@@ -109,6 +113,13 @@ Notes:
   redirect URI `http://localhost:5000/auth/google/callback` (and your production
   URL). Set `PUBLIC_BASE_URL` in production so the redirect URI isn't derived
   from the request `Host` header. See `.env.example` for details.
+- **Billing:** the Team plan ($20/month per workspace) runs on Stripe Checkout
+  plus the Customer Portal. Locally, forward webhooks with
+  `stripe listen --forward-to localhost:5000/billing/webhook` and put the
+  printed `whsec_...` in `STRIPE_WEBHOOK_SECRET`. Test-mode keys create the
+  $20/month price in the sandbox on first checkout; live mode needs
+  `STRIPE_PRICE_ID` (or a live price carrying the `binders_team_monthly` lookup
+  key). Stripe Tax is deliberately off until there's a tax registration.
 - **Max upload size** is 10 MB per request.
 
 ---
@@ -120,7 +131,7 @@ app.py            Flask app factory (create_app) + __main__ entry point
 models.py         Peewee models, init_db() (table + FTS5 creation), legacy migration
 routes/           Blueprints (one module per feature area)
 services/         Business logic (AI, fields, formulas, rollups, automations,
-                  search, mailer, auth, ratelimit, google_oauth, …)
+                  search, mailer, auth, ratelimit, google_oauth, billing, …)
 templates/        Jinja templates (auth, workspace, binder, card, ai, forms,
                   imports, members, settings, legal, email, _layouts, _partials)
 static/           style.css, PWA manifest/icons, and vendored JS
@@ -154,6 +165,7 @@ From `requirements.txt`:
 | `openpyxl>=3.1` | Excel import/export |
 | `certifi>=2024.0` | CA bundle for outbound HTTPS (AI / email / OAuth) |
 | `markdown>=3.5` | Rendering AI chat replies |
+| `stripe>=15.5` | Billing: subscription Checkout, Customer Portal, webhook signature verification |
 
 ---
 

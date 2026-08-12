@@ -1,8 +1,10 @@
 """User settings. Scoped to a workspace via /w/<slug>/settings.
 
-Two settings for now: appearance (Dark/Light mode — a purely client-side
-preference stored in localStorage and applied to <html> before first paint,
-see base.html) and changing the account password.
+Appearance (Dark/Light mode — a purely client-side preference stored in
+localStorage and applied to <html> before first paint, see base.html), changing
+the account password, and — for admins — a pointer at the workspace's plan,
+which lives on its own page (routes/billing.py) because everything it does
+happens over at Stripe.
 """
 
 from typing import Any
@@ -19,7 +21,8 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from services.auth import current_user, load_workspace
+from services import billing
+from services.auth import current_user, load_workspace, role_at_least
 
 
 bp = Blueprint("settings", __name__, url_prefix="/w/<slug>/settings")
@@ -88,4 +91,11 @@ def show() -> Any:
         # POST/redirect/GET so a refresh doesn't resubmit the form.
         return redirect(url_for("settings.show", slug=g.workspace.slug))
 
-    return render_template("settings/show.html", workspace=g.workspace, user=user)
+    # Only admins can act on billing, so only they get told what the plan is.
+    plan = None
+    if role_at_least(g.workspace_role, "admin"):
+        plan = billing.plan_label(billing.for_workspace(g.workspace))
+
+    return render_template(
+        "settings/show.html", workspace=g.workspace, user=user, plan=plan
+    )

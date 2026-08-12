@@ -52,6 +52,15 @@ version/commit. We aim to acknowledge reports promptly.
   (anything other than GET/HEAD/OPTIONS) using **`hmac.compare_digest`**
   (timing-safe) and returns **400** on mismatch. This applies even to `@public`
   routes, so public form submissions are CSRF-checked too.
+- The one exemption is the **Stripe webhook** (`POST /billing/webhook`, marked
+  `@csrf_exempt`): it has no browser, session, or form behind it. It
+  authenticates the request itself instead — `stripe.Webhook.construct_event`
+  verifies the **`Stripe-Signature`** HMAC over the raw body against
+  `STRIPE_WEBHOOK_SECRET`, and a payload that fails verification is rejected
+  with **400** and never acted on. With no signing secret configured the
+  endpoint answers **503** (so Stripe retries) rather than trusting the body.
+  Subscription state is then re-read from the Stripe API, so even a replayed
+  valid event can only write the plan Stripe currently reports.
 
 ## Authorization
 

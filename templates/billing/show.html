@@ -1,0 +1,109 @@
+{% extends '_layouts/shell.html' %}
+{% set nav_active = 'settings' %}
+{% block title %}Billing — {{ workspace.name }}{% endblock %}
+
+{% block main %}
+<header class="page-header">
+  <h1 class="page-title">Billing</h1>
+</header>
+
+<div class="page-body">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="alert {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  {% if config_error %}
+    <div class="alert error">{{ config_error }}</div>
+  {% elif test_mode %}
+    <div class="alert warning">
+      Stripe is in test mode — checkout uses a sandbox and no real money moves.
+    </div>
+  {% endif %}
+
+  <h2 class="section-title">Current plan</h2>
+  <div class="card">
+    <div class="setting-row">
+      <div class="setting-text">
+        <div class="setting-name">
+          {{ plan_label }}
+          {% if subscription.plan == 'team' %}
+            <span class="badge badge-joined">{{ team_price }}/month</span>
+          {% else %}
+            <span class="badge">Free forever</span>
+          {% endif %}
+        </div>
+        <div class="setting-desc">
+          {% if subscription.plan == 'team' %}
+            {% if subscription.cancel_at_period_end %}
+              Cancelled — Team features stay on until
+              {{ subscription.current_period_end.strftime('%b %-d, %Y') if subscription.current_period_end else 'the end of the period' }}.
+            {% elif subscription.status == 'past_due' %}
+              Your last payment failed. Stripe is retrying — update your card to
+              avoid losing access.
+            {% elif subscription.status == 'trialing' %}
+              Free trial, billing starts
+              {{ subscription.current_period_end.strftime('%b %-d, %Y') if subscription.current_period_end else 'when the trial ends' }}.
+            {% elif subscription.current_period_end %}
+              Renews {{ subscription.current_period_end.strftime('%b %-d, %Y') }}.
+            {% else %}
+              Billed monthly.
+            {% endif %}
+          {% else %}
+            Everything you need to run your own work, for one person.
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="plan-actions">
+        {% if subscription.plan == 'team' %}
+          <form method="post" data-turbo="false"
+                action="{{ url_for('billing.portal', slug=workspace.slug) }}">
+            <button type="submit">Manage billing</button>
+          </form>
+        {% elif not config_error %}
+          <form method="post" data-turbo="false"
+                action="{{ url_for('billing.checkout', slug=workspace.slug) }}">
+            <button type="submit">Upgrade to Team — {{ team_price }}/month</button>
+          </form>
+          {% if subscription.customer_id %}
+            <form method="post" data-turbo="false"
+                  action="{{ url_for('billing.portal', slug=workspace.slug) }}">
+              <button type="submit" class="btn-cancel-task">Past invoices</button>
+            </form>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <h2 class="section-title" style="margin-top:1.5rem">Plans</h2>
+  <div class="two-col">
+    <div class="card plan-card{{ ' is-current' if subscription.plan == 'free' }}">
+      <div class="plan-name">Personal</div>
+      <div class="plan-price">Free<span class="plan-per">forever</span></div>
+      <p class="plan-note">For one person running their own work.</p>
+      <ul class="plan-features">
+        <li>Unlimited binders, cards, and notes</li>
+        <li>AI capture, tidy, and workspace building</li>
+        <li>Imports, exports, and forms</li>
+      </ul>
+    </div>
+
+    <div class="card plan-card{{ ' is-current' if subscription.plan == 'team' }}">
+      <div class="plan-name">Team</div>
+      <div class="plan-price">{{ team_price }}<span class="plan-per">/month</span></div>
+      <p class="plan-note">One flat price, a team of any size.</p>
+      <ul class="plan-features">
+        <li>Unlimited staff members, roles, and permissions</li>
+        <li>Unlimited client portal logins — never counted as seats</li>
+        <li>Everything in Personal</li>
+      </ul>
+    </div>
+  </div>
+
+  <p class="setting-desc" style="margin-top:1rem">
+    Payments, invoices, and cards are handled by Stripe — Binders never sees your
+    card details. Cancel any time from Manage billing.
+  </p>
+</div>
+{% endblock %}

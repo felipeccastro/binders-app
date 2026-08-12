@@ -17,3 +17,5 @@ venv/
 .pgdata/
 
 .DS_Store
+
+stripe*

@@ -140,6 +140,35 @@
   }
   .lp-node.center { border-style: solid; border-color: var(--indigo); color: var(--text); font-weight: 600; background: rgba(129,140,248,.1); }
 
+  /* pricing */
+  .lp-price-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem;
+    margin: 2.5rem auto 0; max-width: 780px; align-items: stretch;
+  }
+  .lp-plan {
+    position: relative; display: flex; flex-direction: column;
+    border: 1px solid var(--border); background: var(--page-bg); border-radius: 16px; padding: 1.6rem;
+  }
+  /* The paid plan carries the accent border + glow so the eye lands on it
+     first; the free plan stays deliberately quiet. */
+  .lp-plan.featured { border-color: var(--indigo); box-shadow: 0 14px 40px rgba(129,140,248,.18); }
+  .lp-plan-tag {
+    position: absolute; top: -.7rem; left: 1.6rem;
+    font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: #fff; background: var(--lp-grad); padding: .25rem .6rem; border-radius: 999px;
+  }
+  .lp-plan-name { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .lp-price { margin: .5rem 0 0; font-size: 2.6rem; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .lp-price-per { font-size: .95rem; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: .35rem; }
+  .lp-plan-note { margin: .6rem 0 0; color: var(--muted-hi); font-size: .95rem; }
+  .lp-plan-list { list-style: none; padding: 0; margin: 1.3rem 0 1.6rem; display: grid; gap: .55rem; }
+  .lp-plan-list li { display: flex; gap: .55rem; align-items: flex-start; font-size: .93rem; color: var(--muted-hi); }
+  .lp-plan-list .k { color: var(--emerald); flex: 0 0 auto; margin-top: .15rem; }
+  /* Pin the CTA to the bottom so both cards' buttons line up whatever the
+     list lengths are. */
+  .lp-plan .lp-btn { margin-top: auto; }
+  .lp-plan-fine { margin: .8rem 0 0; font-size: .78rem; color: var(--muted); text-align: center; }
+
   /* final cta */
   .lp-final { text-align: center; padding: 5rem 0; position: relative; overflow: hidden; }
   .lp-final::before {
@@ -182,6 +211,7 @@
   }
   @media (max-width: 560px) {
     .lp-features { grid-template-columns: 1fr; }
+    .lp-price-grid { grid-template-columns: 1fr; }
     .lp-board { grid-template-columns: 1fr 1fr; }
     .lp-board .lp-col:nth-child(3) { display: none; }
   }
@@ -202,6 +232,7 @@
       </a>
       <nav class="lp-nav-links">
         <a class="lp-btn lp-btn-ghost lp-hide-sm" href="#features">Features</a>
+        <a class="lp-btn lp-btn-ghost lp-hide-sm" href="#pricing">Pricing</a>
         <a class="lp-btn lp-btn-ghost lp-hide-sm" href="{{ demo_url }}">View demo</a>
         <a class="lp-btn lp-btn-ghost" href="{{ login_url }}">Log in</a>
         <a class="lp-btn lp-btn-primary" href="{{ signup_url }}">Get started</a>
@@ -484,6 +515,48 @@
     </div>
   </section>
 
+  <!-- Pricing -->
+  <section class="lp-section" id="pricing">
+    <div class="lp-wrap">
+      <div class="lp-center" style="max-width:62ch">
+        <p class="lp-kicker">Pricing</p>
+        <h2 class="lp-h2">Free on your own. {{ team_price }} a month with a team.</h2>
+        <p class="lp-sub lp-center">One flat price for a team of any size — no seat maths, and client logins are always free. Start on your own and upgrade when you bring people in.</p>
+      </div>
+
+      <div class="lp-price-grid">
+        <div class="lp-plan">
+          <p class="lp-plan-name">Personal</p>
+          <p class="lp-price">Free<span class="lp-price-per">forever</span></p>
+          <p class="lp-plan-note">For one person running their own work.</p>
+          <ul class="lp-plan-list">
+            <li><span class="k">✓</span> Unlimited binders, cards, and notes</li>
+            <li><span class="k">✓</span> AI capture, tidy, and workspace building</li>
+            <li><span class="k">✓</span> Imports, exports, and forms</li>
+            <li><span class="k">✓</span> Dashboards, views, and search</li>
+          </ul>
+          <a class="lp-btn lp-btn-ghost" href="{{ signup_url }}">Start free</a>
+          <p class="lp-plan-fine">No card required.</p>
+        </div>
+
+        <div class="lp-plan featured">
+          <span class="lp-plan-tag">For teams</span>
+          <p class="lp-plan-name">Team</p>
+          <p class="lp-price">{{ team_price }}<span class="lp-price-per">/month</span></p>
+          <p class="lp-plan-note">Any number of people. One price.</p>
+          <ul class="lp-plan-list">
+            <li><span class="k">✓</span> Everything in Personal</li>
+            <li><span class="k">✓</span> Unlimited team members, roles, and permissions</li>
+            <li><span class="k">✓</span> Unlimited client portal logins — never counted as seats</li>
+            <li><span class="k">✓</span> Client-facing forms and shared views</li>
+          </ul>
+          <a class="lp-btn lp-btn-primary" href="{{ signup_url }}">Start free, upgrade any time</a>
+          <p class="lp-plan-fine">Billing runs on Stripe. Cancel any time.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- Final CTA -->
   <section class="lp-final">
     <div class="lp-wrap">
@@ -502,6 +575,7 @@
       <div class="lp-brand" style="font-size:1rem"><span class="lp-logo" style="width:24px;height:24px;font-size:.85rem">B</span> Binders</div>
       <nav class="lp-footer-links">
         <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
         <a href="{{ login_url }}">Log in</a>
         <a href="{{ signup_url }}">Get started</a>
         <a href="{{ url_for('legal.terms') }}">Terms</a>

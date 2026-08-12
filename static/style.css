@@ -723,6 +723,7 @@ main {
 
 .alert.error   { background: #2d0f0f; color: var(--red);     border: 1px solid #5c1a1a; }
 .alert.success { background: #0d2b1a; color: var(--emerald); border: 1px solid #1a4a30; }
+.alert.warning { background: #2d2208; color: var(--amber);   border: 1px solid #5c4610; }
 
 /* ── Dialog (base) ────────────────────────────────────────── */
 
@@ -1243,6 +1244,75 @@ dialog::backdrop {
 .member-info { flex: 1; }
 .member-name  { font-size: 0.875rem; font-weight: 500; color: var(--text); }
 .member-email { font-size: 0.75rem;  color: var(--muted); }
+
+/* ── Billing page ─────────────────────────────────────────── */
+
+/* Upgrade + Manage billing sit side by side on the current-plan row, and stack
+   under it on narrow screens (where .setting-row wraps). */
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.plan-card { position: relative; }
+
+/* The plan you're on gets the accent edge, so the pair reads as a choice
+   already made rather than two equal options. */
+.plan-card.is-current { border-color: var(--indigo); }
+
+.plan-name {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.plan-price {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin-top: 0.25rem;
+}
+
+.plan-per {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 0.3rem;
+}
+
+.plan-note {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  margin: 0.375rem 0 0;
+}
+
+.plan-features {
+  list-style: none;
+  padding: 0;
+  margin: 0.875rem 0 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.plan-features li {
+  font-size: 0.8125rem;
+  color: var(--muted-hi);
+  padding-left: 1.1rem;
+  position: relative;
+}
+
+.plan-features li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: var(--emerald);
+  font-size: 0.75rem;
+}
 
 /* ── Column quick-add ────────────────────────────────────── */
 

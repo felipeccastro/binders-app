@@ -19,6 +19,17 @@ def public(f: F) -> F:
     return f
 
 
+def csrf_exempt(f: F) -> F:
+    """Mark a view as exempt from the app-wide CSRF check (see app.py).
+
+    Only for endpoints that authenticate the request itself instead of relying
+    on the session cookie — today just the Stripe webhook, which is verified by
+    its signature header and has no browser or form behind it.
+    """
+    f.csrf_exempt = True  # type: ignore[attr-defined]
+    return f
+
+
 def login_user(user: User) -> None:
     """Establish an authenticated session for `user`.
 

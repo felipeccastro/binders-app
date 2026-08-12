@@ -15,6 +15,7 @@ from routes import (
     ai,
     attachments,
     auth,
+    billing,
     binder,
     card,
     comments,
@@ -132,6 +133,12 @@ def create_app() -> Flask:
     @app.before_request
     def _csrf_protect() -> None:
         if request.method in ("GET", "HEAD", "OPTIONS"):
+            return None
+        # Endpoints marked @csrf_exempt authenticate the request themselves and
+        # have no session or form behind them (the Stripe webhook verifies a
+        # signature over the raw body instead).
+        view = app.view_functions.get(request.endpoint or "")
+        if view is not None and getattr(view, "csrf_exempt", False):
             return None
         expected = _csrf_token()
         supplied = (
@@ -258,6 +265,8 @@ def create_app() -> Flask:
     app.register_blueprint(search.bp)
     app.register_blueprint(support.bp)
     app.register_blueprint(ai.bp)
+    app.register_blueprint(billing.bp)
+    app.register_blueprint(billing.webhook_bp)
     app.register_blueprint(forms.public_bp)
     app.register_blueprint(forms.admin_bp)
 
@@ -266,8 +275,14 @@ def create_app() -> Flask:
     def home() -> Any:
         user = current_user()
         if user is None:
-            # Public marketing landing page for logged-out visitors.
-            return render_template("landing.html")
+            # Public marketing landing page for logged-out visitors. The Team
+            # price comes from services.billing so the pricing table can never
+            # drift from what Stripe actually charges.
+            from services import billing as billing_service
+
+            return render_template(
+                "landing.html", team_price=billing_service.team_price_display()
+            )
         spaces = user_workspaces(user)
         if not spaces:
             # Logged in but no workspace yet → create one (not /setup, which is

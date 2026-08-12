@@ -478,6 +478,43 @@ class PasswordReset(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Billing
+# ---------------------------------------------------------------------------
+
+
+class Subscription(BaseModel):
+    """What a workspace is paying for, mirrored from Stripe.
+
+    One row per workspace, created lazily the first time billing is looked at
+    (services/billing.py::for_workspace). Stripe is the source of truth: every
+    field below is a cache of the customer/subscription objects there, refreshed
+    from a webhook or from the Checkout return trip. Nothing here is ever
+    written from a form.
+
+    `plan` is the product decision ("free" or "team") and `status` is Stripe's
+    own subscription status, kept separate so a lapsed Team workspace
+    (status=past_due) is distinguishable from one that never paid.
+    """
+
+    id = AutoField()
+    workspace = ForeignKeyField(
+        Workspace, backref="subscriptions", on_delete="CASCADE", unique=True
+    )
+    plan = CharField(default="free")  # free | team
+    # Stripe's status verbatim: incomplete | trialing | active | past_due |
+    # canceled | unpaid | paused. Empty while the workspace is on Free.
+    status = CharField(default="")
+    customer_id = CharField(null=True)  # cus_...
+    subscription_id = CharField(null=True)  # sub_...
+    # End of the paid-through window: what "your plan renews on" shows, and
+    # how long access survives a cancellation scheduled for period end.
+    current_period_end = DateTimeField(null=True)
+    cancel_at_period_end = BooleanField(default=False)
+    created_at = DateTimeField(default=datetime.datetime.now)
+    updated_at = DateTimeField(default=datetime.datetime.now)
+
+
+# ---------------------------------------------------------------------------
 # AI chat
 # ---------------------------------------------------------------------------
 

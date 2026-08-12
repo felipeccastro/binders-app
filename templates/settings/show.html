@@ -42,6 +42,24 @@
     </div>
   </div>
 
+  {% if plan %}
+    <h2 class="section-title" style="margin-top: 1.25rem">Workspace</h2>
+    <div class="card">
+      <div class="setting-row">
+        <div class="setting-text">
+          <div class="setting-name">Plan &amp; billing</div>
+          <div class="setting-desc">
+            This workspace is on the {{ plan }} plan. Invoices, cards, and
+            cancellation live with Stripe.
+          </div>
+        </div>
+        <a class="button" href="{{ url_for('billing.show', slug=workspace.slug) }}">
+          Billing
+        </a>
+      </div>
+    </div>
+  {% endif %}
+
   <h2 class="section-title"  style="margin-top: 1.25rem">Account</h2>
   <div class="card">
     <div class="setting-text" style="margin-bottom: 1.25rem">

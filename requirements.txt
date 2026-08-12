@@ -12,3 +12,6 @@ peewee-migrate>=1.14
 # Postgres driver, used when DATABASE_URL is a postgres:// URL. SQLite needs no
 # extra driver; this is only required to run on Postgres.
 psycopg2-binary>=2.9
+# Stripe Billing: subscription Checkout, the Customer Portal, and webhook
+# signature verification (services/billing.py).
+stripe>=15.5

@@ -35,6 +35,7 @@ fields, multiple views, automations, forms, search, and an AI assistant.
 - [Search & command palette](#search--command-palette)
 - [AI chat assistant](#ai-chat-assistant)
 - [Settings & appearance](#settings--appearance)
+- [Plans & billing](#plans--billing)
 - [Interface & behavior](#interface--behavior)
 - [Data model reference](#data-model-reference)
 
@@ -44,9 +45,10 @@ fields, multiple views, automations, forms, search, and an AI assistant.
 
 - The logged-out **landing page** (`/`) is a single-page marketing site: a
   prompt-driven hero ("Describe your work. Watch Binders build it."), sections
-  on quick capture, the Markdown view, connected records, and a feature grid
+  on quick capture, the Markdown view, connected records, a feature grid
   (views, custom fields & rollups, the AI builder, dashboards & automations,
-  import/export, forms, client portal & onboarding).
+  import/export, forms, client portal & onboarding), and a two-plan pricing
+  table (see [Plans & billing](#plans--billing)).
 - **"View demo"** on the landing page opens the login form with demo
   credentials pre-filled (`demo@example.com`); you still click Log in to enter.
   On a fresh SQLite dev database, logging in self-heals by seeding demo data
@@ -381,6 +383,35 @@ workspace:
   "Change password" form that requires the current one.
 - The theme preference is stored per-device in `localStorage` and applied to the
   page before first paint (no flash).
+- Admins and owners also see a **Plan & billing** row pointing at the
+  workspace's billing page (below).
+
+## Plans & billing
+
+- Two plans, priced per workspace: **Personal** (free, one person) and **Team**
+  (**$20/month flat**, any number of staff members — client portal logins are
+  free and never count as seats). The landing page's pricing table reads its
+  headline price from the same constant Stripe charges, so the two can't drift.
+- **Billing** (`/w/<slug>/billing`, admins and owners only) shows the current
+  plan, its renewal date, and one button: *Upgrade to Team* or *Manage billing*.
+- Upgrading opens a **Stripe Checkout** session in subscription mode; Binders
+  never sees card details. Returning from a completed checkout syncs the plan
+  immediately, so it's already Team when the page renders.
+- Everything after that first payment — renewals, failed payments, card
+  changes, cancellation, invoices — is Stripe's **Customer Portal** plus a
+  **webhook** (`POST /billing/webhook`). Cancelling keeps Team features until
+  the end of the paid period; a `past_due` subscription keeps access while
+  Stripe retries the card.
+- Stripe is the source of truth: every sync re-reads the subscription from the
+  API rather than trusting an event payload, which makes out-of-order webhook
+  delivery harmless. The local `Subscription` row is only ever a mirror.
+- Configuration lives in the environment (`STRIPE_SECRET_KEY`,
+  `STRIPE_PUBLIC_KEY`, `STRIPE_WEBHOOK_SECRET`, optionally `STRIPE_PRICE_ID` —
+  see `.env.example`). With no keys set, the Billing page says so and the rest
+  of the app is unaffected. In test mode the $20/month price is created in the
+  sandbox on first checkout; live mode requires an explicit price.
+- Nothing is gated on the plan yet — `services.billing.is_team(workspace)` is
+  the single call for a future paywall.
 
 ## Interface & behavior
 
@@ -428,3 +459,4 @@ The Peewee models in `models.py`:
 | `ChatThread` | An AI chat conversation |
 | `ChatMessage` | A message within a chat thread (with citations/pending action) |
 | `Automation` | A per-binder trigger → condition → actions rule |
+| `Subscription` | A workspace's plan (free/team) mirrored from Stripe: customer/subscription ids, status, period end |
