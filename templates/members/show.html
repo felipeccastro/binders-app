@@ -16,7 +16,12 @@
 
     {# ── Left: invite form + pending list ── #}
     <div>
-      {% if role in ('owner', 'admin') %}
+      {% if role in ('owner', 'admin') and not can_invite %}
+        {# Free is for one person: no invite form, and no invite to accept. #}
+        <h2 class="section-title">Invite a member</h2>
+        {% set gate_feature = 'members' %}
+        {% include '_partials/upgrade_nudge.html' %}
+      {% elif role in ('owner', 'admin') %}
         <h2 class="section-title">Invite a member</h2>
         <div class="card">
           <form method="post" action="{{ url_for('members.show', slug=workspace.slug) }}">
@@ -44,14 +49,21 @@
           <div class="invite-item">
             <div style="flex:1; min-width:0">
               <div class="invite-email">{{ inv.email }}</div>
-              {% if not inv.accepted %}
+              {% if not inv.accepted and not can_invite %}
+                {# The link would only lead to a refusal while the plan has no
+                   room for another person, so say that instead of offering it. #}
+                <div class="setting-desc">
+                  Waiting on the Team plan — this link won’t let them in yet.
+                </div>
+              {% elif not inv.accepted %}
                 <div class="invite-link-text">
                   {{ request.host_url.rstrip('/') }}{{ url_for('auth.register', token=inv.token) }}
                 </div>
               {% endif %}
             </div>
             <span class="badge {{ 'badge-joined' if inv.accepted else 'badge-pending' }}">
-              {{ inv.role | capitalize }} · {{ 'Joined' if inv.accepted else 'Pending' }}
+              {{ inv.role | capitalize }} ·
+              {{ 'Joined' if inv.accepted else ('Pending' if can_invite else 'Paused') }}
             </span>
           </div>
         {% endfor %}

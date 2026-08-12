@@ -164,6 +164,9 @@
   .lp-plan-list { list-style: none; padding: 0; margin: 1.3rem 0 1.6rem; display: grid; gap: .55rem; }
   .lp-plan-list li { display: flex; gap: .55rem; align-items: flex-start; font-size: .93rem; color: var(--muted-hi); }
   .lp-plan-list .k { color: var(--emerald); flex: 0 0 auto; margin-top: .15rem; }
+  /* A limitation, not a feature — dash instead of a tick, and it recedes. */
+  .lp-plan-list li:has(.lim) { color: var(--muted); }
+  .lp-plan-list .lim { color: var(--muted); flex: 0 0 auto; margin-top: .15rem; }
   /* Pin the CTA to the bottom so both cards' buttons line up whatever the
      list lengths are. */
   .lp-plan .lp-btn { margin-top: auto; }
@@ -532,8 +535,8 @@
           <ul class="lp-plan-list">
             <li><span class="k">✓</span> Unlimited binders, cards, and notes</li>
             <li><span class="k">✓</span> AI capture, tidy, and workspace building</li>
-            <li><span class="k">✓</span> Imports, exports, and forms</li>
-            <li><span class="k">✓</span> Dashboards, views, and search</li>
+            <li><span class="k">✓</span> Imports, exports, forms, and dashboards</li>
+            <li><span class="lim">–</span> Just you — teammates and client logins need Team</li>
           </ul>
           <a class="lp-btn lp-btn-ghost" href="{{ signup_url }}">Start free</a>
           <p class="lp-plan-fine">No card required.</p>
@@ -548,7 +551,7 @@
             <li><span class="k">✓</span> Everything in Personal</li>
             <li><span class="k">✓</span> Unlimited team members, roles, and permissions</li>
             <li><span class="k">✓</span> Unlimited client portal logins — never counted as seats</li>
-            <li><span class="k">✓</span> Client-facing forms and shared views</li>
+            <li><span class="k">✓</span> Any card can become a login</li>
           </ul>
           <a class="lp-btn lp-btn-primary" href="{{ signup_url }}">Start free, upgrade any time</a>
           <p class="lp-plan-fine">Billing runs on Stripe. Cancel any time.</p>

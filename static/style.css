@@ -1245,6 +1245,40 @@ dialog::backdrop {
 .member-name  { font-size: 0.875rem; font-weight: 500; color: var(--text); }
 .member-email { font-size: 0.75rem;  color: var(--muted); }
 
+/* ── Upgrade nudge ────────────────────────────────────────── */
+
+/* Stands where a Team-only form would be (invite a member, enable card
+   logins). Indigo-tinted rather than red: this is a locked door, not an
+   error. */
+.upgrade-nudge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  padding: 0.875rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--indigo) 45%, transparent);
+  background: rgba(129, 140, 248, 0.08);
+  border-radius: 10px;
+}
+
+.upgrade-nudge-text { min-width: 0; }
+
+.upgrade-nudge-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--indigo);
+}
+
+.upgrade-nudge-text p {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--muted-hi);
+}
+
 /* ── Billing page ─────────────────────────────────────────── */
 
 /* Upgrade + Manage billing sit side by side on the current-plan row, and stack
@@ -1313,6 +1347,10 @@ dialog::backdrop {
   color: var(--emerald);
   font-size: 0.75rem;
 }
+
+/* A limitation of the plan rather than something it includes. */
+.plan-features li.is-limit { color: var(--muted); }
+.plan-features li.is-limit::before { content: "–"; color: var(--muted); }
 
 /* ── Column quick-add ────────────────────────────────────── */
 

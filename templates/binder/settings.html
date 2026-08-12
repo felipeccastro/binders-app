@@ -64,7 +64,20 @@
       linked to their card.
     </p>
 
+    {% if not is_team and binder.accounts_enabled not in ('agent', 'client') %}
+      {# Client and agent logins are the paid feature. A binder that was
+         already switched on keeps its form below (so it can be switched off,
+         and so grandfathered accounts stay legible). #}
+      {% set gate_feature = 'accounts' %}
+      {% include '_partials/upgrade_nudge.html' %}
+    {% else %}
     <div class="card">
+      {% if not is_team %}
+        <p class="section-sub" style="margin-top:0">
+          Accounts were enabled on the Team plan. Existing logins keep working,
+          but new invites need Team again — or switch accounts off here.
+        </p>
+      {% endif %}
       <form method="post"
             action="{{ url_for('binder.set_accounts', slug=workspace.slug, binder_slug=binder.slug) }}"
             class="accounts-form">
@@ -95,6 +108,7 @@
         <button type="submit">Save</button>
       </form>
     </div>
+    {% endif %}
   </section>
 
   <section class="settings-section">

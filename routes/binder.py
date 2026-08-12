@@ -21,7 +21,7 @@ from models import (
     View,
     WorkspaceMember,
 )
-from services import card_signals, visibility
+from services import billing, card_signals, visibility
 from services.accounts import account_state, account_states
 from services.activity import humanize as humanize_activity
 from services.auth import current_user, load_workspace, requires
@@ -555,6 +555,16 @@ def set_accounts() -> Any:
     mode = request.form.get("accounts_enabled", "off").strip()
     if mode not in _VALID_ACCOUNT_MODES:
         mode = "off"
+    # Switching accounts ON is the paid step; switching them off is always
+    # allowed, so a lapsed workspace is never stuck with a setting it can't
+    # undo.
+    if mode != "off":
+        denial = billing.gate(g.workspace, "accounts")
+        if denial:
+            flash(denial, "error")
+            return redirect(
+                url_for("binder.settings", slug=g.workspace.slug, binder_slug=g.binder.slug)
+            )
     g.binder.accounts_enabled = mode
     g.binder.save()
     flash("Account settings saved.", "success")

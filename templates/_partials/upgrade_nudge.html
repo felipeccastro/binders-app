@@ -1,0 +1,25 @@
+{# The gate a Free workspace meets where a Team-only feature would be.
+
+   Set `gate_feature` ("members" | "accounts") before including; the sentence
+   comes from services/billing.py via the team_only_message Jinja global, so
+   this and the flashed refusal always say the same thing.
+
+   Only owners/admins get the Upgrade button — they're the only ones who can
+   act on it (routes/billing.py is admin-only). Everyone else just learns why
+   the form isn't there. #}
+<div class="upgrade-nudge">
+  <div class="upgrade-nudge-text">
+    <div class="upgrade-nudge-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="11" width="18" height="11" rx="2"/>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+      </svg>
+      On the Team plan
+    </div>
+    <p>{{ team_only_message(gate_feature) }}</p>
+  </div>
+  {% if role in ('owner', 'admin') and workspace %}
+    <a class="button" href="{{ url_for('billing.show', slug=workspace.slug) }}">Upgrade</a>
+  {% endif %}
+</div>

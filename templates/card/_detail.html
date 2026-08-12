@@ -218,6 +218,12 @@
       </p>
       {% if account.status == 'active' %}
         <p class="section-sub">Signed in as <strong>{{ account.email }}</strong>.</p>
+      {% elif role in ['owner', 'admin'] and not is_team %}
+        {# Accounts survive from a Team period: an active login above still
+           works, but handing out a new one doesn't. Admins only — a client
+           reading their own card has no business seeing our pricing. #}
+        {% set gate_feature = 'accounts' %}
+        {% include '_partials/upgrade_nudge.html' %}
       {% elif role in ['owner', 'admin'] %}
         <form method="post"
               action="{{ url_for('card.invite', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"

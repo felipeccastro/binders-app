@@ -7,6 +7,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from peewee import DoesNotExist
 
 from models import Invite, User, WorkspaceMember
+from services import billing
 from services.auth import current_user, load_workspace, requires
 from services.mailer import Mailer, MailerError
 from services.urls import public_url
@@ -60,7 +61,12 @@ def show() -> Any:
         role = request.form.get("role", "member")
         if role not in ("admin", "member"):
             role = "member"
-        if not email:
+        denial = billing.gate(g.workspace, "members")
+        if denial:
+            # A seat is a paid thing: no invite is created on Free, so there's
+            # nothing to accept later either.
+            flash(denial, "error")
+        elif not email:
             flash("Email is required.", "error")
         else:
             token = secrets.token_urlsafe(32)
@@ -99,6 +105,7 @@ def show() -> Any:
             else None
         ),
         role=g.workspace_role,
+        can_invite=billing.is_team(g.workspace),
     )
 
 
@@ -106,6 +113,12 @@ def show() -> Any:
 def send_invite(token: str) -> Any:
     if g.workspace_role not in ("owner", "admin"):
         abort(403)
+    # A workspace that dropped to Free may still hold invites from when it was
+    # on Team. Mailing one now would only lead the invitee to a refusal.
+    denial = billing.gate(g.workspace, "members")
+    if denial:
+        flash(denial, "error")
+        return redirect(url_for("members.show"))
     try:
         invite = Invite.get(
             (Invite.token == token) & (Invite.workspace == g.workspace)

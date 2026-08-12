@@ -18,7 +18,7 @@ from models import (
     WorkspaceMember,
     unique_card_slug,
 )
-from services import accounts, card_signals, visibility
+from services import accounts, billing, card_signals, visibility
 from services.auth import current_user, load_workspace, requires
 from services.activity import record as record_activity
 from services.automations import (
@@ -382,6 +382,13 @@ def invite(card_id: int) -> Any:
     mode = accounts.binder_mode(g.binder)
     if mode == "off":
         abort(404)
+
+    # A binder can still be account-enabled from a Team period that has since
+    # lapsed; the logins it already granted keep working, but new ones don't.
+    denial = billing.gate(g.workspace, "accounts")
+    if denial:
+        flash(denial, "error")
+        return redirect(_card_url(card))
 
     if accounts.account_member(card) is not None:
         flash("This card already has an active account.", "error")

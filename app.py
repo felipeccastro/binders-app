@@ -120,6 +120,15 @@ def create_app() -> Flask:
 
     app.jinja_env.globals["csrf_token"] = _csrf_token
 
+    def _team_only_message(feature: str) -> str:
+        from services import billing
+
+        return billing.team_only_message(feature)
+
+    # Used by _partials/upgrade_nudge.html so a gate's wording lives in one
+    # place (services/billing.py) whether it's flashed or rendered.
+    app.jinja_env.globals["team_only_message"] = _team_only_message
+
     @app.before_request
     def _open_db() -> None:
         db.connect(reuse_if_open=True)
@@ -202,6 +211,7 @@ def create_app() -> Flask:
             "google_enabled": False,
             "current_account": None,
             "support_tags": [],
+            "is_team": False,
         }
         try:
             safe["google_enabled"] = google_oauth.is_configured()
@@ -235,6 +245,12 @@ def create_app() -> Flask:
             from services import admin_workspace
 
             tags = admin_workspace.support_tags() if ws is not None else []
+            # Team-only surfaces (inviting people, card logins) render a nudge
+            # instead of their form on Free, so the plan is needed wherever the
+            # shell renders — one lookup per request rather than per template.
+            from services import billing as billing_service
+
+            team = billing_service.is_team(ws) if ws is not None else False
         except Exception:  # noqa: BLE001
             return safe
         safe.update({
@@ -247,6 +263,7 @@ def create_app() -> Flask:
             "unread_count": n_unread,
             "current_account": current_account,
             "support_tags": tags,
+            "is_team": team,
         })
         return safe
 

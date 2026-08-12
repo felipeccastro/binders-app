@@ -31,7 +31,7 @@ from models import (
     unique_binder_slug,
     unique_workspace_slug,
 )
-from services import google_oauth
+from services import billing, google_oauth
 from services.admin_workspace import record_signup_as_client
 from services.auth import login_user, membership, public, user_workspaces
 from services.google_oauth import GoogleOAuthError
@@ -446,6 +446,20 @@ def register(token: str) -> Any:
         )
     except DoesNotExist:
         flash("This invite link is invalid or has already been used.", "error")
+        return redirect(url_for("auth.login"))
+
+    # Accepting is where a seat (or a client login) actually comes into being,
+    # so it's checked here too — an invite sent while the workspace was on Team
+    # can't quietly add a member after it dropped to Free. Refused on GET as
+    # well, so nobody fills in a form that can't succeed. The wording is for the
+    # invitee, who can't act on the plan themselves.
+    if invite.workspace_id is not None and not billing.is_team(invite.workspace):
+        flash(
+            "This invite can’t be accepted right now — the workspace’s plan "
+            "doesn’t include additional people. Ask whoever invited you to "
+            "upgrade, then use the link again.",
+            "error",
+        )
         return redirect(url_for("auth.login"))
 
     if request.method == "POST":

@@ -230,15 +230,50 @@ def for_workspace(workspace: Workspace) -> Subscription:
 
 
 def is_team(workspace: Workspace) -> bool:
-    """Whether `workspace` currently has the paid plan.
-
-    The one call any future paywall should make — nothing is gated on it yet.
-    """
+    """Whether `workspace` currently has the paid plan."""
     return for_workspace(workspace).plan == "team"
 
 
 def plan_label(subscription: Subscription) -> str:
     return PLAN_LABELS.get(subscription.plan, subscription.plan.title())
+
+
+# ── Entitlements ───────────────────────────────────────────────────────────
+# Free is for one person: everything about the workspace itself (binders,
+# cards, fields, views, AI, imports, forms, dashboards) is unrestricted, and
+# what Team buys is *other people* — staff seats and client logins.
+#
+# The gates below are checked where a seat or a login is CREATED (an invite
+# made, an invite accepted, a binder switched into an identity source). They
+# never revoke one that already exists: a workspace that lands on Free with
+# five members and a signed-in client keeps all of them working and simply
+# can't add the sixth. Anything else would lock people out of their own data
+# over a billing state, and would take client portals down with it.
+
+TEAM_ONLY_FEATURES = {
+    "members": "Inviting people into a workspace",
+    "accounts": "Turning cards into logins for clients or agents",
+}
+
+
+def team_only_message(feature: str) -> str:
+    """The one sentence shown at a gate — server flash and UI nudge alike."""
+    what = TEAM_ONLY_FEATURES.get(feature, "This")
+    return (
+        f"{what} is part of the Team plan — {team_price_display()}/month for a "
+        f"team of any size, with unlimited client logins."
+    )
+
+
+def gate(workspace: Workspace, feature: str) -> str | None:
+    """None when `workspace` may use `feature`, else why it may not.
+
+    Call sites read as `if (denial := billing.gate(ws, "members")):` — one
+    lookup that answers the question and supplies the wording.
+    """
+    if is_team(workspace):
+        return None
+    return team_only_message(feature)
 
 
 # ── Checkout ───────────────────────────────────────────────────────────────

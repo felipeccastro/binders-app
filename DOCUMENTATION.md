@@ -84,7 +84,9 @@ fields, multiple views, automations, forms, search, and an AI assistant.
 - **Invitations**: admins/owners invite people by email; the invite carries the
   role and a one-time registration link. Invites can also be sent as email when
   Postmark is configured. Client invites are instead sent from a specific card
-  (see below).
+  (see below). Inviting anyone at all is a **Team plan** feature — on Free the
+  invite form is replaced by an upgrade nudge (see
+  [Plans & billing](#plans--billing)).
 
 ## Getting started: templates & the AI builder
 
@@ -111,7 +113,10 @@ that card represents — useful for a client, patient, or student roster:
 
 - In binder settings, **enable accounts** in one of two modes: *agent* (full
   staff-level access — for employees or consultants) or *client* (scoped
-  access — for outside people who should only see their own record).
+  access — for outside people who should only see their own record). This is a
+  **Team plan** feature, as is each card invite it enables (see
+  [Plans & billing](#plans--billing)); logins already granted keep working if a
+  workspace drops to Free.
 - Each card in an accounts-enabled binder gets a **Send invite** action. Once
   accepted, that person signs in as a `client` (or `agent`) workspace member
   tied back to the card they were invited from.
@@ -410,8 +415,26 @@ workspace:
   see `.env.example`). With no keys set, the Billing page says so and the rest
   of the app is unaffected. In test mode the $20/month price is created in the
   sandbox on first checkout; live mode requires an explicit price.
-- Nothing is gated on the plan yet — `services.billing.is_team(workspace)` is
-  the single call for a future paywall.
+- **What Free doesn't include is other people.** Everything about the workspace
+  itself — unlimited binders, cards, fields, views, formulas, rollups,
+  automations, AI, imports, exports, forms, dashboards, search — is
+  unrestricted on Free. Team buys **staff seats** and **client/agent logins**:
+  - inviting a workspace member (and re-sending such an invite),
+  - accepting any workspace invite,
+  - switching a binder into an identity source (agent/client accounts),
+  - sending a card's account invite.
+- The gates sit where a seat or login is **created**, never where one is used.
+  A workspace that lands on Free keeps every member and client login it already
+  has — they keep signing in, and client portals stay up — it just can't add
+  another. Switching accounts *off* is always allowed, so a lapsed workspace is
+  never stuck with a setting it can't undo. Pending invites from a Team period
+  show as *Paused* and are refused at the registration link until the plan has
+  room again.
+- Each gate is one call — `services.billing.gate(workspace, feature)` returns
+  the sentence to show, or `None` when it's allowed — and the same sentence is
+  rendered inline by `_partials/upgrade_nudge.html` where the form would be
+  (with an Upgrade button for admins). `billing.is_team(workspace)` is in the
+  shell's template context as `is_team`.
 
 ## Interface & behavior
 
