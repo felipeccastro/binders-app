@@ -4,16 +4,18 @@
 . search description
 . portal
 . bugs
-- support
-- SECRET_KEY
+. support
+. SECRET_KEY
 - invoices
-- tiers 
-- archive/restore
-- stripe
+- tiers
 - postgres
+- archive/restore
+. stripe
 - backblaze
 - backup
-
+- logo
+- starter
+- launch
 ---
 
 
@@ -51,8 +53,12 @@ Email — portal table stakes (clients live in email, not in our app)
 - email-to-binder: forward an email, it becomes a card (also = invoice inbox)
 
 Money — must exist before launch
-- Stripe setup
+. Stripe setup (Checkout + Customer Portal + webhook; sandbox keys in .env)
 - capability tiers, not card caps as the headline:
+    shipped as TWO tiers, flat per workspace — Free (solo) and Team ($20/mo,
+    any size). No Pro tier, and not per-seat; the paywall is people (staff
+    seats + client logins), never card counts. Pro and per-seat pricing below
+    are still open questions, not decisions.
     Free — core editing, generous card allowance, basic AI
     Pro — heavy AI (chats, tidy, housekeeping) + power features, so solo
           pros who never invite a client still have a reason to pay
