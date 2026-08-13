@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Binders — logo explorations</title>
+<style>
+  :root {
+    --page-bg: #0a0a0b;
+    --surface: #111113;
+    --elevated: #18181b;
+    --border: #27272a;
+    --border-soft: #1f1f23;
+    --text: #fafafa;
+    --muted: #71717a;
+    --muted-hi: #a1a1aa;
+    --grad: linear-gradient(135deg, #818cf8 0%, #a855f7 55%, #ec4899 100%);
+    --keyline: var(--surface);   /* separates overlapping shapes; must match the bg behind the mark */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page-bg); color: var(--text);
+    font: 15px/1.5 ui-sans-serif, -apple-system, "Segoe UI", Inter, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 3rem 2rem 4rem; }
+  h1 { font-size: 1.6rem; font-weight: 800; letter-spacing: -.03em; margin: 0 0 .35rem; }
+  .sub { color: var(--muted); margin: 0 0 2.5rem; max-width: 62ch; }
+  h2 {
+    font-size: .72rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted);
+    font-weight: 700; margin: 2.75rem 0 1rem; padding-bottom: .6rem; border-bottom: 1px solid var(--border-soft);
+  }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 1rem; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem;
+  }
+  .card-hero {
+    height: 128px; display: grid; place-items: center; border-radius: 10px;
+    background: #0d0d10; border: 1px solid var(--border-soft); --keyline: #0d0d10;
+  }
+  .num { font-size: .68rem; font-weight: 700; letter-spacing: .1em; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .name { font-weight: 700; font-size: 1rem; letter-spacing: -.01em; margin: 0; }
+  .why { color: var(--muted-hi); font-size: .82rem; line-height: 1.45; margin: .3rem 0 0; }
+  .sizes { display: flex; align-items: flex-end; gap: 1.1rem; border-top: 1px solid var(--border-soft); }
+  .size { display: flex; flex-direction: column; align-items: center; gap: .35rem; padding-top: .8rem; }
+  .size span { font-size: .6rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .lockups { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .75rem; }
+  .lockup {
+    display: flex; align-items: center; gap: .9rem;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: .9rem 1.1rem;
+  }
+  .wordmark { display: flex; align-items: center; gap: .6rem; font-weight: 800; font-size: 1.15rem; letter-spacing: -.025em; }
+  .lockup .num { margin-left: auto; }
+
+  .lightstrip {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 1.5rem;
+    display: flex; flex-wrap: wrap; gap: 1.9rem; align-items: center; --keyline: #fff;
+  }
+  .lightstrip .lw { display: flex; align-items: center; gap: .55rem; color: #18181b; font-weight: 800; letter-spacing: -.025em; }
+
+  .mocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); gap: .75rem; }
+  .mock { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--page-bg); }
+  .mock-side { background: var(--surface); padding: .8rem .9rem; border-bottom: 1px solid var(--border-soft); display: flex; align-items: center; gap: .5rem; }
+  .mock-side b { font-size: .9rem; font-weight: 700; letter-spacing: -.02em; }
+  .mock-side .kebab { margin-left: auto; color: var(--muted); font-size: .8rem; }
+  .mock-body { padding: .8rem .9rem 1rem; display: flex; flex-direction: column; gap: .45rem; }
+  .bar { height: 8px; border-radius: 4px; background: var(--elevated); }
+  .bar.w70 { width: 70%; } .bar.w45 { width: 45%; } .bar.w58 { width: 58%; }
+
+  .tile { display: grid; place-items: center; background: var(--grad); box-shadow: 0 6px 18px rgba(129,140,248,.35); }
+  .tile-64 { width: 64px; height: 64px; border-radius: 17px; }
+  .tile-32 { width: 32px; height: 32px; border-radius: 9px; }
+  .tile-24 { width: 24px; height: 24px; border-radius: 6px; }
+  .tile-30 { width: 30px; height: 30px; border-radius: 8px; }
+  .tile-16 { width: 16px; height: 16px; border-radius: 4.5px; }
+
+  .note { color: var(--muted); font-size: .8rem; margin: .8rem 0 0; max-width: 92ch; }
+  code { font-size: .95em; color: var(--muted-hi); }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#818cf8"/><stop offset="55%" stop-color="#a855f7"/><stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+  </defs>
+
+  <!--
+    ──────────────────────────────────────────────────────────────
+    Every mark lives once, here, on a 48×48 grid. Children carry
+    no colour of their own, so fill/stroke inherit from the <svg>
+    that instances them — which is how one definition can render
+    as currentColor, as url(#g), or knocked out in white.
+    ──────────────────────────────────────────────────────────────
+  -->
+
+  <!-- 1 · RING MECHANISM — three iron rings clasped on their spine plate -->
+  <symbol id="m1" viewBox="0 0 48 48">
+    <rect x="15.5" y="5" width="4.5" height="38" rx="2.25"/>
+    <g fill="none" stroke-width="2.6">
+      <circle cx="26" cy="11" r="4.8"/>
+      <circle cx="26" cy="24" r="4.8"/>
+      <circle cx="26" cy="37" r="4.8"/>
+    </g>
+  </symbol>
+
+  <!-- 2 · RING B — the B whose two bowls are the rings -->
+  <symbol id="m2" viewBox="0 0 48 48">
+    <rect x="13" y="8" width="5" height="32" rx="2.5"/>
+    <g fill="none" stroke-width="4">
+      <circle cx="25.5" cy="16" r="6.5"/>
+      <circle cx="25.5" cy="32" r="6.5"/>
+    </g>
+  </symbol>
+
+  <!-- 3 · SINGLE RING b — lowercase b as one ring on a spine -->
+  <symbol id="m3" viewBox="0 0 48 48">
+    <rect x="11" y="6" width="5" height="36" rx="2.5"/>
+    <circle cx="24" cy="30" r="9" fill="none" stroke-width="5"/>
+  </symbol>
+
+  <!-- 4 · PUNCHED B — solid B, counters are punch holes -->
+  <symbol id="m4" viewBox="0 0 48 48">
+    <mask id="m4k">
+      <rect width="48" height="48" fill="black"/>
+      <g fill="white">
+        <rect x="12" y="9" width="5" height="30" rx="2.5"/>
+        <circle cx="25" cy="17" r="7.5"/>
+        <circle cx="25" cy="31" r="7.5"/>
+      </g>
+      <g fill="black"><circle cx="25" cy="17" r="2.9"/><circle cx="25" cy="31" r="2.9"/></g>
+    </mask>
+    <rect width="48" height="48" mask="url(#m4k)"/>
+  </symbol>
+
+  <!-- 5 · PUNCHED PAGE — one sheet, three holes down the binding edge -->
+  <symbol id="m5" viewBox="0 0 48 48">
+    <mask id="m5k">
+      <rect width="48" height="48" fill="black"/>
+      <rect x="8" y="5" width="32" height="38" rx="5" fill="white"/>
+      <g fill="black"><circle cx="15" cy="15" r="2.8"/><circle cx="15" cy="24" r="2.8"/><circle cx="15" cy="33" r="2.8"/></g>
+    </mask>
+    <rect width="48" height="48" mask="url(#m5k)"/>
+  </symbol>
+
+  <!-- 6 · TABBED DIVIDER — the sheet plus the tab that names a section -->
+  <symbol id="m6" viewBox="0 0 48 48">
+    <mask id="m6k">
+      <rect width="48" height="48" fill="black"/>
+      <path fill="white" d="M11 9a4 4 0 0 1 4-4h13a4 4 0 0 1 4 4v3h5a4 4 0 0 1 4 4v23a4 4 0 0 1-4 4H15a4 4 0 0 1-4-4Z"/>
+      <g fill="black"><circle cx="18" cy="20" r="2.6"/><circle cx="18" cy="28" r="2.6"/><circle cx="18" cy="36" r="2.6"/></g>
+    </mask>
+    <rect width="48" height="48" mask="url(#m6k)"/>
+  </symbol>
+
+  <!-- 7 · CARD FAN — the cards a binder holds. Keylines cut the overlaps apart. -->
+  <symbol id="m7" viewBox="0 0 48 48">
+    <g stroke="var(--keyline)" stroke-width="2.6">
+      <rect x="16" y="9" width="16" height="29" rx="3.5" transform="rotate(-19 24 52)"/>
+      <rect x="16" y="9" width="16" height="29" rx="3.5" transform="rotate(19 24 52)"/>
+      <rect x="16" y="8" width="16" height="30" rx="3.5"/>
+    </g>
+  </symbol>
+
+  <!-- 8 · OPEN BINDER — two facing pages, rings at the fold -->
+  <symbol id="m8" viewBox="0 0 48 48">
+    <path d="M21.5 13.6 6.8 10.2A2.4 2.4 0 0 0 4 12.6v20.1a2.4 2.4 0 0 0 1.9 2.3l15.6 3.4Z"/>
+    <path d="M26.5 13.6l14.7-3.4A2.4 2.4 0 0 1 44 12.6v20.1a2.4 2.4 0 0 1-1.9 2.3l-15.6 3.4Z"/>
+    <g fill="none" stroke-width="2.8" stroke-linecap="round">
+      <path d="M24 15.6v3.6"/><path d="M24 24v3.6"/><path d="M24 32.4v3.6"/>
+    </g>
+  </symbol>
+
+  <!-- 9 · SQUARED B — the B as stacked shelves -->
+  <symbol id="m9" viewBox="0 0 48 48">
+    <rect x="12" y="8" width="5" height="32" rx="2.5"/>
+    <rect x="12" y="8"    width="19" height="5" rx="2.5"/>
+    <rect x="12" y="21.5" width="21" height="5" rx="2.5"/>
+    <rect x="12" y="35"   width="19" height="5" rx="2.5"/>
+    <rect x="26" y="8"    width="5" height="18.5" rx="2.5"/>
+    <rect x="28" y="21.5" width="5" height="18.5" rx="2.5"/>
+  </symbol>
+
+  <!-- 1s · two-ring reduction of 01, for tiles and favicons -->
+  <symbol id="m1s" viewBox="0 0 48 48">
+    <rect x="14" y="7" width="4.5" height="34" rx="2.25"/>
+    <g fill="none" stroke-width="3.2">
+      <circle cx="26" cy="15" r="6"/>
+      <circle cx="26" cy="33" r="6"/>
+    </g>
+  </symbol>
+</svg>
+
+
+<div class="wrap">
+  <h1>Binders — logo explorations</h1>
+  <p class="sub">
+    Nine marks on one 48&times;48 grid, in the brand gradient already used on the landing page.
+    Each is shown large, then at 32px and 16px &mdash; the current&nbsp;B turns to mush at favicon
+    size, and that is exactly where a mark has to still work.
+  </p>
+
+  <h2>The marks</h2>
+  <div class="grid">
+
+    <div class="card">
+      <div class="card-hero"><svg width="96" height="96" fill="#a5b4fc" stroke="#a5b4fc"><use href="#m1"/></svg></div>
+      <div>
+        <span class="num">01</span>
+        <p class="name">Ring mechanism</p>
+        <p class="why">The three iron rings clasped on their spine plate. Reads as a binder and nothing else &mdash; no letter required.</p>
+      </div>
+      <div class="sizes">
+        <div class="size"><svg width="32" height="32" fill="#a5b4fc" stroke="#a5b4fc"><use href="#m1"/></svg><span>32</span></div>
+        <div class="size"><svg width="16" height="16" fill="#a5b4fc" stroke="#a5b4fc"><use href="#m1"/></svg><span>16</span></div>
+        <div class="size"><div class="tile tile-32"><svg width="26" height="26" fill="#fff" stroke="#fff"><use href="#m1s"/></svg></div><span>tile</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hero"><svg width="96" height="96" fill="#a5b4fc" stroke="#a5b4fc"><use href="#m2"/></svg></div>
+      <div>
+        <span class="num">02</span>
+        <p class="name">Ring B</p>
+        <p class="why">A B whose two bowls <em>are</em> the rings. Monogram and metaphor in the same strokes &mdash; the only mark here that gets to be both.</p>
+      </div>
+      <div class="sizes">
+        <div class="size"><svg width="32" height="32" fill="#a5b4fc" stroke="#a5b4fc"><use href="#m2"/></svg><span>32</span></div>
+        <div class="size"><svg width="16" height="16" fill="#a5b4fc" stroke="#a5b4fc"><use href="#m2"/></svg><span>16</span></div>
+        <div class="size"><div class="tile tile-32"><svg width="26" height="26" fill="#fff" stroke="#fff"><use href="#m2"/></svg></div><span>tile</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hero"><svg width="96" height="96" fill="#a5b4fc" stroke="#a5b4fc"><use href="#m3"/></svg></div>
+      <div>
+        <span class="num">03</span>
+        <p class="name">Single ring b</p>
+        <p class="why">Lowercase b as one bold ring on a spine. The most confident shape at 16px, and the cheapest to recognise anywhere.</p>
+      </div>
+      <div class="sizes">
+        <div class="size"><svg width="32" height="32" fill="#a5b4fc" stroke="#a5b4fc"><use href="#m3"/></svg><span>32</span></div>
+        <div class="size"><svg width="16" height="16" fill="#a5b4fc" stroke="#a5b4fc"><use href="#m3"/></svg><span>16</span></div>
+        <div class="size"><div class="tile tile-32"><svg width="26" height="26" fill="#fff" stroke="#fff"><use href="#m3"/></svg></div><span>tile</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hero"><svg width="96" height="96" fill="#a5b4fc"><use href="#m4"/></svg></div>
+      <div>
+        <span class="num">04</span>
+        <p class="name">Punched B</p>
+        <p class="why">A solid geometric B whose counters are punch holes. Keeps the letter; lets the holes carry the story.</p>
+      </div>
+      <div class="sizes">
+        <div class="size"><svg width="32" height="32" fill="#a5b4fc"><use href="#m4"/></svg><span>32</span></div>
+        <div class="size"><svg width="16" height="16" fill="#a5b4fc"><use href="#m4"/></svg><span>16</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hero"><svg width="96" height="96" fill="#a5b4fc"><use href="#m5"/></svg></div>
+      <div>
+        <span class="num">05</span>
+        <p class="name">Punched page</p>
+        <p class="why">One sheet, three holes down the binding edge. Very legible &mdash; and very close to a hundred other document apps.</p>
+      </div>
+      <div class="sizes">
+        <div class="size"><svg width="32" height="32" fill="#a5b4fc"><use href="#m5"/></svg><span>32</span></div>
+        <div class="size"><svg width="16" height="16" fill="#a5b4fc"><use href="#m5"/></svg><span>16</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hero"><svg width="96" height="96" fill="#a5b4fc"><use href="#m6"/></svg></div>
+      <div>
+        <span class="num">06</span>
+        <p class="name">Tabbed divider</p>
+        <p class="why">The sheet plus the divider tab that names a section &mdash; the part of a binder that actually does the organising.</p>
+      </div>
+      <div class="sizes">
+        <div class="size"><svg width="32" height="32" fill="#a5b4fc"><use href="#m6"/></svg><span>32</span></div>
+        <div class="size"><svg width="16" height="16" fill="#a5b4fc"><use href="#m6"/></svg><span>16</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hero"><svg width="96" height="96" fill="#a5b4fc"><use href="#m7"/></svg></div>
+      <div>
+        <span class="num">07</span>
+        <p class="name">Card fan</p>
+        <p class="why">Three cards fanned. Speaks to what the app holds rather than to the object it is named after.</p>
+      </div>
+      <div class="sizes">
+        <div class="size"><svg width="32" height="32" fill="#a5b4fc"><use href="#m7"/></svg><span>32</span></div>
+        <div class="size"><svg width="16" height="16" fill="#a5b4fc"><use href="#m7"/></svg><span>16</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hero"><svg width="96" height="96" fill="#a5b4fc" stroke="#a5b4fc"><use href="#m8"/></svg></div>
+      <div>
+        <span class="num">08</span>
+        <p class="name">Open binder</p>
+        <p class="why">Two facing pages with the rings at the fold. Warmest of the set, and the first to blur when it shrinks.</p>
+      </div>
+      <div class="sizes">
+        <div class="size"><svg width="32" height="32" fill="#a5b4fc" stroke="#a5b4fc"><use href="#m8"/></svg><span>32</span></div>
+        <div class="size"><svg width="16" height="16" fill="#a5b4fc" stroke="#a5b4fc"><use href="#m8"/></svg><span>16</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hero"><svg width="96" height="96" fill="#a5b4fc"><use href="#m9"/></svg></div>
+      <div>
+        <span class="num">09</span>
+        <p class="name">Squared B</p>
+        <p class="why">The B as stacked shelves. Sharpest and most &ldquo;software&rdquo; of the lot, but it drops the binder entirely.</p>
+      </div>
+      <div class="sizes">
+        <div class="size"><svg width="32" height="32" fill="#a5b4fc"><use href="#m9"/></svg><span>32</span></div>
+        <div class="size"><svg width="16" height="16" fill="#a5b4fc"><use href="#m9"/></svg><span>16</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <h2>Gradient fill, as the mark would actually ship</h2>
+  <div class="lockups">
+    <div class="lockup"><span class="wordmark"><svg width="30" height="30" fill="url(#g)" stroke="url(#g)"><use href="#m1"/></svg> Binders</span><span class="num">01</span></div>
+    <div class="lockup"><span class="wordmark"><svg width="30" height="30" fill="url(#g)" stroke="url(#g)"><use href="#m2"/></svg> Binders</span><span class="num">02</span></div>
+    <div class="lockup"><span class="wordmark"><svg width="30" height="30" fill="url(#g)" stroke="url(#g)"><use href="#m3"/></svg> Binders</span><span class="num">03</span></div>
+    <div class="lockup"><span class="wordmark"><svg width="30" height="30" fill="url(#g)"><use href="#m4"/></svg> Binders</span><span class="num">04</span></div>
+    <div class="lockup"><span class="wordmark"><svg width="30" height="30" fill="url(#g)"><use href="#m5"/></svg> Binders</span><span class="num">05</span></div>
+    <div class="lockup"><span class="wordmark"><svg width="30" height="30" fill="url(#g)"><use href="#m6"/></svg> Binders</span><span class="num">06</span></div>
+    <div class="lockup"><span class="wordmark"><svg width="30" height="30" fill="url(#g)"><use href="#m7"/></svg> Binders</span><span class="num">07</span></div>
+    <div class="lockup"><span class="wordmark"><svg width="30" height="30" fill="url(#g)" stroke="url(#g)"><use href="#m8"/></svg> Binders</span><span class="num">08</span></div>
+    <div class="lockup"><span class="wordmark"><svg width="30" height="30" fill="url(#g)"><use href="#m9"/></svg> Binders</span><span class="num">09</span></div>
+  </div>
+
+  <h2>App icon &amp; favicon &mdash; knocked out of the gradient tile</h2>
+  <div class="lockups">
+    <div class="lockup">
+      <div class="tile tile-64"><svg width="52" height="52" fill="#fff" stroke="#fff"><use href="#m1s"/></svg></div>
+      <div class="tile tile-32"><svg width="26" height="26" fill="#fff" stroke="#fff"><use href="#m1s"/></svg></div>
+      <div class="tile tile-16"><svg width="13" height="13" fill="#fff" stroke="#fff"><use href="#m1s"/></svg></div>
+      <span class="num">01 &middot; reduced to 2 rings</span>
+    </div>
+    <div class="lockup">
+      <div class="tile tile-64"><svg width="52" height="52" fill="#fff" stroke="#fff"><use href="#m2"/></svg></div>
+      <div class="tile tile-32"><svg width="26" height="26" fill="#fff" stroke="#fff"><use href="#m2"/></svg></div>
+      <div class="tile tile-16"><svg width="13" height="13" fill="#fff" stroke="#fff"><use href="#m2"/></svg></div>
+      <span class="num">02</span>
+    </div>
+    <div class="lockup">
+      <div class="tile tile-64"><svg width="52" height="52" fill="#fff" stroke="#fff"><use href="#m3"/></svg></div>
+      <div class="tile tile-32"><svg width="26" height="26" fill="#fff" stroke="#fff"><use href="#m3"/></svg></div>
+      <div class="tile tile-16"><svg width="13" height="13" fill="#fff" stroke="#fff"><use href="#m3"/></svg></div>
+      <span class="num">03</span>
+    </div>
+  </div>
+  <p class="note">
+    01 drops to two rings inside a tile: three rings plus tile padding leaves each ring under 2px of stroke at
+    favicon size. Reducing detail as the mark shrinks is normal practice &mdash; worth deciding on purpose rather than discovering later.
+  </p>
+
+  <h2>Light mode</h2>
+  <div class="lightstrip">
+    <span class="lw"><svg width="28" height="28" fill="#4f46e5" stroke="#4f46e5"><use href="#m1"/></svg> Binders</span>
+    <span class="lw"><svg width="28" height="28" fill="#4f46e5" stroke="#4f46e5"><use href="#m2"/></svg> Binders</span>
+    <span class="lw"><svg width="28" height="28" fill="#4f46e5" stroke="#4f46e5"><use href="#m3"/></svg> Binders</span>
+    <span class="lw"><svg width="28" height="28" fill="#4f46e5"><use href="#m4"/></svg> Binders</span>
+    <span class="lw"><svg width="28" height="28" fill="#4f46e5"><use href="#m6"/></svg> Binders</span>
+    <span class="lw"><svg width="28" height="28" fill="#4f46e5"><use href="#m7"/></svg> Binders</span>
+    <span class="lw"><svg width="28" height="28" fill="#4f46e5"><use href="#m9"/></svg> Binders</span>
+  </div>
+
+  <h2>In the shell, at the size you would live with</h2>
+  <div class="mocks">
+    <div class="mock">
+      <div class="mock-side"><div class="tile tile-24"><svg width="20" height="20" fill="#fff" stroke="#fff"><use href="#m1s"/></svg></div><b>Acme Studio</b><span class="kebab">&#8942;</span></div>
+      <div class="mock-body"><div class="bar w70"></div><div class="bar w45"></div><div class="bar w58"></div></div>
+    </div>
+    <div class="mock">
+      <div class="mock-side"><div class="tile tile-24"><svg width="20" height="20" fill="#fff" stroke="#fff"><use href="#m2"/></svg></div><b>Acme Studio</b><span class="kebab">&#8942;</span></div>
+      <div class="mock-body"><div class="bar w70"></div><div class="bar w45"></div><div class="bar w58"></div></div>
+    </div>
+    <div class="mock">
+      <div class="mock-side"><div class="tile tile-24"><svg width="20" height="20" fill="#fff" stroke="#fff"><use href="#m3"/></svg></div><b>Acme Studio</b><span class="kebab">&#8942;</span></div>
+      <div class="mock-body"><div class="bar w70"></div><div class="bar w45"></div><div class="bar w58"></div></div>
+    </div>
+    <div class="mock">
+      <div class="mock-side"><svg width="24" height="24" fill="url(#g)" stroke="url(#g)"><use href="#m3"/></svg><b>Acme Studio</b><span class="kebab">&#8942;</span></div>
+      <div class="mock-body"><div class="bar w70"></div><div class="bar w45"></div><div class="bar w58"></div></div>
+    </div>
+  </div>
+  <p class="note">
+    Worth flagging: <code>.logo-mark</code> in the sidebar is the <em>workspace</em> initial today, not the product logo.
+    Putting a product mark there would collide with that, so the new mark belongs in the landing nav, the auth screens
+    and the favicon &mdash; and the workspace initial should keep the sidebar.
+  </p>
+
+  <h2>What ships today, for comparison</h2>
+  <div class="lockups">
+    <div class="lockup">
+      <span class="wordmark"><span class="tile tile-30" style="font:800 1rem/1 ui-sans-serif,system-ui;color:#fff">B</span> Binders</span>
+      <span class="num">current</span>
+    </div>
+    <div class="lockup">
+      <div class="tile tile-64" style="font:800 2rem/1 ui-sans-serif,system-ui;color:#fff">B</div>
+      <div class="tile tile-32" style="font:800 1rem/1 ui-sans-serif,system-ui;color:#fff">B</div>
+      <div class="tile tile-16" style="font:800 .55rem/1 ui-sans-serif,system-ui;color:#fff">B</div>
+      <span class="num">current</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

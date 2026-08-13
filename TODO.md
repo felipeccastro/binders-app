@@ -6,15 +6,14 @@
 . bugs
 . support
 . SECRET_KEY
-- invoices
-- tiers
-- postgres
-- archive/restore
 . stripe
+. tiers
+. postgres
+. logo
+. starter
+- archive/restore
 - backblaze
 - backup
-- logo
-- starter
 - launch
 ---
 
