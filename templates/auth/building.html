@@ -66,11 +66,12 @@
 {% endblock %}
 
 {% block body %}
+{% from '_partials/logo.html' import mark %}
 <div class="bp-wrap">
   <div class="bp-card">
     <div class="bp-orbit" aria-hidden="true">
       <span class="bp-ring"></span>
-      <span class="bp-logo">B</span>
+      <span class="bp-logo">{{ mark(38, '#fff') }}</span>
     </div>
     <h1 class="bp-h1">Building your <span class="bp-grad">{{ workspace.name }}</span> workspace</h1>
     <p class="bp-status" id="bp-status" role="status" aria-live="polite">Getting started…</p>

@@ -1,0 +1,24 @@
+{#
+  The Binders mark — a lowercase "b" whose bowl is a binder ring.
+
+  Drawn on a 48x48 grid, tight to its bounding box: the stem starts at x=12,
+  the ring's outer edge lands at x=36, the ascender at y=6 and the baseline at
+  y=42. That is 24x36 centred on the grid, so the mark optically centres inside
+  a square tile without any nudging at the call site.
+
+  Import the macro inside the block that uses it, then call it with a pixel size
+  and a colour: mark(17, '#fff') for a white knockout inside a gradient tile, or
+  mark(24, 'currentColor') to inherit the surrounding text colour.
+
+  The source of truth for this shape is static/favicon.svg; scripts/make_icons.py
+  rasterises the app icons from the same geometry. Change one, change all three.
+
+  Careful: Jinja comments do not nest, so no braces-hash sequences in here.
+#}
+{% macro mark(size=20, color='currentColor') -%}
+<svg class="logo-svg" width="{{ size }}" height="{{ size }}" viewBox="0 0 48 48"
+     aria-hidden="true" focusable="false">
+  <rect x="12" y="6" width="5" height="36" rx="2.5" fill="{{ color }}"/>
+  <circle cx="24.5" cy="30.5" r="9" fill="none" stroke="{{ color }}" stroke-width="5"/>
+</svg>
+{%- endmacro %}

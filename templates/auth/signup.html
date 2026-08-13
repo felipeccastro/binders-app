@@ -1,11 +1,12 @@
 {% extends 'base.html' %}
 {% block title %}Sign up — Binders{% endblock %}
 {% block body %}
+{% from '_partials/logo.html' import mark %}
 <div class="auth-wrap">
   <div class="auth-card">
 
     <div class="auth-brand">
-      <div class="logo-mark">B</div>
+      <div class="logo-mark">{{ mark(17, '#fff') }}</div>
       <span class="auth-brand-name">Binders</span>
     </div>
 

@@ -222,6 +222,7 @@
 {% endblock %}
 
 {% block body %}
+{% from '_partials/logo.html' import mark %}
 {% set signup_url = url_for('auth.setup') %}
 {% set login_url = url_for('auth.login') %}
 {% set demo_url = url_for('auth.login', demo=1) %}
@@ -231,7 +232,7 @@
   <header class="lp-nav">
     <div class="lp-wrap lp-nav-inner">
       <a class="lp-brand" href="{{ url_for('home') }}">
-        <span class="lp-logo">B</span> Binders
+        <span class="lp-logo">{{ mark(21, '#fff') }}</span> Binders
       </a>
       <nav class="lp-nav-links">
         <a class="lp-btn lp-btn-ghost lp-hide-sm" href="#features">Features</a>
@@ -575,7 +576,7 @@
   <!-- Footer -->
   <footer class="lp-footer">
     <div class="lp-wrap lp-footer-inner">
-      <div class="lp-brand" style="font-size:1rem"><span class="lp-logo" style="width:24px;height:24px;font-size:.85rem">B</span> Binders</div>
+      <div class="lp-brand" style="font-size:1rem"><span class="lp-logo" style="width:24px;height:24px">{{ mark(17, '#fff') }}</span> Binders</div>
       <nav class="lp-footer-links">
         <a href="#features">Features</a>
         <a href="#pricing">Pricing</a>

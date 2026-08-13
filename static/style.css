@@ -155,6 +155,13 @@ body {
   flex-shrink: 0;
 }
 
+/* The tile holds either a workspace initial (in the shell) or the product mark
+   (on the auth and legal pages). Blocking the SVG keeps it off the text
+   baseline so the grid centring is exact either way. */
+.logo-svg {
+  display: block;
+}
+
 .sidebar-nav {
   flex: 1;
   padding: 0.625rem;
