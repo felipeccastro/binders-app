@@ -30,6 +30,7 @@ from models import (
     Notification,
     PasswordReset,
     Status,
+    Tag,
     User,
     View,
     Workspace,
@@ -44,6 +45,11 @@ MODELS = [
     WorkspaceMember,
     Binder,
     Status,
+    # Tag postdates this migration (it arrives in 002), but Card is built from
+    # the live model and so carries an inline REFERENCES "tag" — Postgres
+    # rejects that unless the table already exists. Create it here; 002's
+    # create_model(Tag) is then an IF-NOT-EXISTS no-op.
+    Tag,
     Card,
     FieldDef,
     FieldValue,

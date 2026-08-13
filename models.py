@@ -737,6 +737,14 @@ def _legacy_task_is_v0() -> bool:
 
 
 def _column_exists(table: str, column: str) -> bool:
+    if is_postgres():
+        cur = db.execute_sql(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_schema = current_schema() "
+            "AND table_name = %s AND column_name = %s",
+            (table, column),
+        )
+        return cur.fetchone() is not None
     cur = db.execute_sql(f"PRAGMA table_info({table})")
     return any(row[1] == column for row in cur.fetchall())
 
@@ -899,7 +907,8 @@ def _card_has_slug_column() -> bool:
     if is_postgres():
         cur = db.execute_sql(
             "SELECT 1 FROM information_schema.columns "
-            "WHERE table_name = 'card' AND column_name = 'slug'"
+            "WHERE table_schema = current_schema() "
+            "AND table_name = 'card' AND column_name = 'slug'"
         )
         return cur.fetchone() is not None
     cols = [row[1] for row in db.execute_sql("PRAGMA table_info(card)").fetchall()]
