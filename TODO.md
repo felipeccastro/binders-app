@@ -11,6 +11,7 @@
 . postgres
 . logo
 . starter
+- stripe2
 - archive/restore
 - backblaze
 - backup

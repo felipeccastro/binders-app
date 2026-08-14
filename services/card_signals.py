@@ -47,9 +47,11 @@ def _trim_history(user: User) -> None:
             CardVisit.select(CardVisit.id)
             .where(CardVisit.user == user)
             .order_by(CardVisit.viewed_at.desc(), CardVisit.id.desc())
+            # SQLite requires a LIMIT for OFFSET to be legal, but Postgres
+            # rejects a negative one — peewee fills in each backend's own
+            # "no cap" form (limit_max) when only an offset is set, so don't
+            # spell the SQLite spelling out here.
             .offset(VISIT_HISTORY)
-            # SQLite requires a LIMIT for OFFSET to be legal; -1 means "no cap".
-            .limit(-1)
         )
     ]
     if stale:
