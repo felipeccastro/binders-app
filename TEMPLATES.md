@@ -66,7 +66,6 @@
 
 * severity
 * client_relation
-* assignee
 * due_date
 * category
 * notes
@@ -110,7 +109,6 @@ not a built-in card attribute.
 
 * priority
 * requester_relation
-* assignee
 * release
 * effort
 * notes
@@ -128,7 +126,6 @@ not a built-in card attribute.
 
 ### Fields
 
-* assignee
 * due_date
 * priority
 * category
@@ -180,7 +177,6 @@ not a built-in card attribute.
 
 * client_relation
 * deadline
-* assignee
 * budget
 * category
 * notes
@@ -224,7 +220,6 @@ Note: relation now lives on Clients (`invoices`).
 * client_relation
 * channel
 * publish_date
-* assignee
 * campaign
 * notes
 
@@ -310,7 +305,6 @@ Note: relation now lives on Patients (`invoices`).
 
 * patient_relation
 * category
-* assignee
 * priority
 * notes
 
@@ -443,7 +437,6 @@ date field on the binder, not a built-in card attribute.
 ### Fields
 
 * client_relation
-* assignee
 * deadline
 * scope
 * budget

@@ -210,17 +210,25 @@ _COMPUTE = {
 
 
 def render_widgets(layout: dict, workspace: Workspace, user: User) -> list[dict[str, Any]]:
-    """Compute the data payload for every widget in the layout."""
+    """Compute the data payload for every widget in the layout.
+
+    "Assigned to me" is left out on Free, where assignment is hidden across the
+    UI and nothing new can land in it. The spec stays in the saved layout, so
+    the widget comes back on upgrade.
+    """
+    from services import billing
+
     widgets = layout.get("widgets") or []
     widgets = sorted(
         widgets,
         key=lambda spec: 0 if spec.get("kind") == "status_summary" else 1,
     )
+    team = billing.is_team(workspace)
     out: list[dict[str, Any]] = []
     for spec in widgets:
         kind = spec.get("kind")
         fn = _COMPUTE.get(kind)
-        if not fn:
+        if not fn or (kind == "assigned_me" and not team):
             continue
         out.append(fn(workspace, user))
     return out

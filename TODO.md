@@ -18,6 +18,18 @@
 - launch
 ---
 
+. fix markdown <p>
+. hide notifications from free
+. block public form from free
+. remove assignee from free
+
+- kanban be by status by default
+- view type sort by looks like code
+
+- reminders as first class
+- remind this exists in a week if I haven't changed
+- remind me to clean fireplace twice a year
+  popup reminder and not go away until action
 
 Binders — the client tracker your clients can log into.
 

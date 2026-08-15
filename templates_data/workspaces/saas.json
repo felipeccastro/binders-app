@@ -368,11 +368,6 @@
           "related_binder_slug": "clients"
         },
         {
-          "name": "Assignee",
-          "key": "assignee",
-          "type": "text"
-        },
-        {
           "name": "Due date",
           "key": "due_date",
           "type": "date"
@@ -586,11 +581,6 @@
           "related_binder_slug": "clients"
         },
         {
-          "name": "Assignee",
-          "key": "assignee",
-          "type": "text"
-        },
-        {
           "name": "Release",
           "key": "release",
           "type": "text"
@@ -679,11 +669,6 @@
         }
       ],
       "fields": [
-        {
-          "name": "Assignee",
-          "key": "assignee",
-          "type": "text"
-        },
         {
           "name": "Due date",
           "key": "due_date",

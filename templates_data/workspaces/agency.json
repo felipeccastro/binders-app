@@ -170,11 +170,6 @@
           "type": "date"
         },
         {
-          "name": "Assignee",
-          "key": "assignee",
-          "type": "text"
-        },
-        {
           "name": "Budget",
           "key": "budget",
           "type": "number"
@@ -409,11 +404,6 @@
           "name": "Publish date",
           "key": "publish_date",
           "type": "date"
-        },
-        {
-          "name": "Assignee",
-          "key": "assignee",
-          "type": "text"
         },
         {
           "name": "Campaign",

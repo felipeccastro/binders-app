@@ -489,12 +489,18 @@
     'status_changed': 'Status changed',
     'field_changed': 'Field changed',
   } %}
+  {# "Notify assignee" needs an assignee, which is a Team surface — automations
+     already saved with it keep running and still list by name. #}
   {% set action_labels = {
     'set_status': 'Move to status',
     'set_field': 'Set field value',
     'notify_assignee': 'Notify assignee',
     'send_email': 'Send email',
   } %}
+  {% set offered_actions = action_labels if is_team else
+     {'set_status': action_labels.set_status,
+      'set_field': action_labels.set_field,
+      'send_email': action_labels.send_email} %}
 
   <section class="settings-section">
     <h2 class="section-title">Automations</h2>

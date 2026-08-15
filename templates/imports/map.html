@@ -52,7 +52,11 @@
               <option value="title"       {% if slot == 'title' %}selected{% endif %}>Title</option>
               <option value="description" {% if slot == 'description' %}selected{% endif %}>Description</option>
               <option value="status"      {% if slot == 'status' %}selected{% endif %}>Status</option>
-              <option value="assignee"    {% if slot == 'assignee' %}selected{% endif %}>Assignee</option>
+              {# Assignment is Team-only, so Free can't map a column into it —
+                 a suggested Assignee column arrives as Skip instead. #}
+              {% if is_team %}
+                <option value="assignee"    {% if slot == 'assignee' %}selected{% endif %}>Assignee</option>
+              {% endif %}
               <option value="new"         {% if slot == 'new' %}selected{% endif %}>+ New field</option>
               {% for f in existing_fields %}
                 <option value="field:{{ f.id }}"

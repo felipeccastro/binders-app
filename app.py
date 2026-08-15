@@ -212,6 +212,7 @@ def create_app() -> Flask:
             "current_account": None,
             "support_tags": [],
             "is_team": False,
+            "is_solo": False,
         }
         try:
             safe["google_enabled"] = google_oauth.is_configured()
@@ -251,6 +252,14 @@ def create_app() -> Flask:
             from services import billing as billing_service
 
             team = billing_service.is_team(ws) if ws is not None else False
+            # And a workspace of one hides the surfaces that need a second
+            # person to mean anything (notifications, a public intake form) —
+            # see the note in services/billing.py.
+            solo = (
+                billing_service.is_solo(ws)
+                if (ws is not None and not team)
+                else False
+            )
         except Exception:  # noqa: BLE001
             return safe
         safe.update({
@@ -264,6 +273,7 @@ def create_app() -> Flask:
             "current_account": current_account,
             "support_tags": tags,
             "is_team": team,
+            "is_solo": solo,
         })
         return safe
 

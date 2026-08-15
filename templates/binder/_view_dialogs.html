@@ -29,7 +29,12 @@
           <option value="none"    {% if gb == 'none' %}selected{% endif %}>None</option>
           <option value="tag"     {% if gb == 'tag' %}selected{% endif %}>Tag</option>
           <option value="status"  {% if gb == 'status' %}selected{% endif %}>Status</option>
-          <option value="assignee"{% if gb == 'assignee' %}selected{% endif %}>Assignee</option>
+          {# Grouping/filtering by assignee is a Team surface (Free sells one
+             seat). A view saved with either on Team keeps working after a
+             downgrade; it just isn't offered here. #}
+          {% if is_team or gb == 'assignee' %}
+            <option value="assignee"{% if gb == 'assignee' %}selected{% endif %}>Assignee</option>
+          {% endif %}
           {% for f in fields if f.type in ('select', 'multi_select', 'relation') %}
             <option value="field:{{ f.id }}"
                     {% if gb == 'field:' ~ f.id %}selected{% endif %}>{{ f.name }}</option>
@@ -79,6 +84,9 @@
       </div>
       {% endif %}
 
+      {# Kept when a filter is already saved, so saving the dialog doesn't wipe
+         a filter the workspace can no longer see (the POST reads checkboxes). #}
+      {% if is_team or saved_assignee %}
       <div class="task-meta-row">
         <span class="task-meta-label">Assignee filter</span>
         <div class="pill-group">
@@ -96,6 +104,7 @@
           {% endfor %}
         </div>
       </div>
+      {% endif %}
 
       {% set saved_rel = saved_filters.get('relations', {}) %}
       {% for fid, opt in relation_filter_options.items() %}

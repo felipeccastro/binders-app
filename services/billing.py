@@ -42,7 +42,7 @@ from typing import Any
 
 import stripe
 
-from models import Subscription, Workspace
+from models import Subscription, Workspace, WorkspaceMember
 
 
 # ── The catalogue ──────────────────────────────────────────────────────────
@@ -253,7 +253,14 @@ def plan_label(subscription: Subscription) -> str:
 TEAM_ONLY_FEATURES = {
     "members": "Inviting people into a workspace",
     "accounts": "Turning cards into logins for clients or agents",
+    "forms": "A public intake form",
 }
+
+# Features that a Free workspace loses only once it is down to one person.
+# Same reasoning as the note above: a workspace that downgraded to Free with a
+# team (or a client portal) still in it keeps the collaboration surfaces it was
+# already using — what it can't do is start a new one.
+SOLO_GATED_FEATURES = frozenset({"forms"})
 
 
 def team_only_message(feature: str) -> str:
@@ -273,7 +280,39 @@ def gate(workspace: Workspace, feature: str) -> str | None:
     """
     if is_team(workspace):
         return None
+    if feature in SOLO_GATED_FEATURES and not is_solo(workspace):
+        return None
     return team_only_message(feature)
+
+
+# ── One-person workspaces ──────────────────────────────────────────────────
+# Notifications and a public intake form only exist because of other people. On
+# a workspace of one they are chrome that can never do anything, so the UI drops
+# them rather than showing surfaces that stay empty forever. This one is
+# membership, not plan: the moment a second person is in the workspace they come
+# back, and a Team workspace never loses them.
+#
+# A card's assignee is gated on the plan instead (`is_team`, checked in the
+# templates): Free is a single seat, so there is never anyone else to assign to.
+# Hiding it never clears what's stored — an assignment made on Team survives a
+# downgrade and shows again on the way back up.
+
+
+def is_solo(workspace: Workspace) -> bool:
+    """True when `workspace` is on Free and holds exactly one person.
+
+    Client and agent logins are WorkspaceMember rows too (see the model), so a
+    Free workspace with a grandfathered portal login is not solo — its owner
+    still has someone to be notified by.
+    """
+    if is_team(workspace):
+        return False
+    people = (
+        WorkspaceMember.select()
+        .where(WorkspaceMember.workspace == workspace)
+        .count()
+    )
+    return people <= 1
 
 
 # ── Checkout ───────────────────────────────────────────────────────────────

@@ -15,7 +15,7 @@
     <a class="page-header-back"
        href="{{ url_for('binder.show', slug=workspace.slug, binder_slug=binder.slug) }}">‹ {{ binder.name }}</a>
     <h1 class="page-title">
-      {% if form %}{{ form.name }}{% else %}New form{% endif %}
+      {% if form %}{{ form.name }}{% elif forms_denial %}Intake form{% else %}New form{% endif %}
     </h1>
   </div>
 </header>
@@ -24,6 +24,13 @@
   {% for category, message in get_flashed_messages(with_categories=true) %}
     <div class="alert {{ category }}">{{ message }}</div>
   {% endfor %}
+
+  {% if forms_denial %}
+    {# The public URL 404s on Free (routes/forms.py), so the builder gives way
+       to the gate rather than offering a link nobody could submit through. #}
+    {% set gate_feature = 'forms' %}
+    {% include '_partials/upgrade_nudge.html' %}
+  {% else %}
 
   {% if form %}
     {% set public_url = url_for('forms_public.show', ws_slug=workspace.slug, binder_slug=binder.slug, form_slug=form.slug, _external=True) %}
@@ -155,6 +162,7 @@
       </button>
     </div>
   </form>
+  {% endif %}
 </div>
 {% endblock %}
 

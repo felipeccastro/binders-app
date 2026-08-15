@@ -30,7 +30,9 @@
       <tr>
         <th class="th-title">{{ sort_link('title', 'Title') }}</th>
         <th>Status</th>
-        <th>Assignee</th>
+        {# Assignment is a Team surface, so Free gets no Assignee column — a
+           value already stored on a card is kept, just not shown. #}
+        {% if is_team %}<th>Assignee</th>{% endif %}
         {% for f in visible_fields %}
           <th>{{ f.name }}</th>
         {% endfor %}
@@ -39,7 +41,7 @@
     </thead>
     <tbody>
       {% if not cards %}
-        <tr><td colspan="{{ 4 + visible_fields | length }}" class="td-empty">No cards match this view.</td></tr>
+        <tr><td colspan="{{ (4 if is_team else 3) + visible_fields | length }}" class="td-empty">No cards match this view.</td></tr>
       {% endif %}
       {% for card in cards %}
         <tr data-card-id="{{ card.id }}" data-card-open
@@ -52,6 +54,7 @@
               </span>
             {% endif %}
           </td>
+          {% if is_team %}
           <td>
             {% if card.assignee_id %}
               {% set parts = card.assignee.name.split() %}
@@ -63,6 +66,7 @@
               <span class="muted">—</span>
             {% endif %}
           </td>
+          {% endif %}
           {% for f in visible_fields %}
             {% set fv = values_by_card.get(card.id, {}).get(f.id) %}
             <td>{{ field_cell(f, fv, card) }}</td>

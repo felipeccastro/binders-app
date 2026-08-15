@@ -6,6 +6,7 @@ from flask import Blueprint, abort, g, redirect, render_template, request, url_f
 from peewee import DoesNotExist
 
 from models import Notification
+from services import billing
 from services.auth import current_user, load_workspace
 from services.notifications import (
     headline,
@@ -30,6 +31,20 @@ def _load(endpoint: str | None, values: dict[str, Any] | None) -> None:
 def _add_slug(endpoint: str, values: dict[str, Any]) -> None:
     if hasattr(g, "workspace") and "slug" not in values:
         values["slug"] = g.workspace.slug
+
+
+@bp.before_request
+def _hide_from_solo_workspaces() -> Any:
+    """A workspace of one has no notifications surface at all.
+
+    Nothing here can fire without a second person, so the nav drops the link
+    (see _layouts/shell.html) and a stale bookmark 404s rather than landing on
+    a page that will always be empty. Rows already written stay put and the
+    page comes back the moment someone else joins.
+    """
+    if hasattr(g, "workspace") and billing.is_solo(g.workspace):
+        abort(404)
+    return None
 
 
 @bp.route("/", methods=["GET"])

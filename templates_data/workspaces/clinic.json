@@ -324,11 +324,6 @@
           "type": "text"
         },
         {
-          "name": "Assignee",
-          "key": "assignee",
-          "type": "text"
-        },
-        {
           "name": "Priority",
           "key": "priority",
           "type": "select",

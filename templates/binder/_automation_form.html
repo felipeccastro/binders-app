@@ -2,6 +2,7 @@
             prefill_trigger_cfg (dict),
             prefill_action {'type':..., 'config':...}.
    Outer context provides: statuses, fields, settable_fields, action_labels,
+   offered_actions (action_labels minus what this workspace can't use),
    trigger_labels.  #}
 
 <div class="field-inline">
@@ -63,9 +64,17 @@
 
 <div class="field">
   <label>Action</label>
+  {# `offered_actions` drops the actions this workspace can't use; an action a
+     saved automation already runs is added back so editing it doesn't silently
+     swap it for another. #}
+  {% set action_choices = dict(offered_actions) %}
+  {% if prefill_action.type and prefill_action.type not in action_choices %}
+    {% set _ = action_choices.update({
+         prefill_action.type: action_labels.get(prefill_action.type, prefill_action.type)}) %}
+  {% endif %}
   <select name="action_type" data-automation-action>
     <option value="">— pick an action —</option>
-    {% for v, l in action_labels.items() %}
+    {% for v, l in action_choices.items() %}
       <option value="{{ v }}"
               {% if prefill_action.type == v %}selected{% endif %}>{{ l }}</option>
     {% endfor %}
@@ -115,10 +124,12 @@
 
 <div class="field" data-action-when="send_email" hidden>
   <label>Recipient
-    <span class="field-hint">Email address, or <code>assignee</code> to send to the card's assignee.</span>
+    <span class="field-hint">
+      Email address{% if is_team %}, or <code>assignee</code> to send to the card's assignee{% endif %}.
+    </span>
   </label>
   <input type="text" name="action_to"
-         placeholder="assignee"
+         placeholder="{% if is_team %}assignee{% else %}you@example.com{% endif %}"
          value="{{ prefill_action.config.to if (prefill_action.type == 'send_email') else '' }}">
 
   <label style="margin-top:0.5rem">Subject</label>

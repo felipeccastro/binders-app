@@ -296,7 +296,7 @@ SAAS = build_workspace(
          "view": {"kind": "board", "config": {"group_by": "status"}}, "statuses": [
             "New", "Triaged", "Waiting", "Resolved",
         ], "fields": [
-            "severity", "client_relation", "assignee", "due_date",
+            "severity", "client_relation", "due_date",
             "category", "notes",
         ], "automations": [
             {"name": "Triaged when severity changes",
@@ -324,13 +324,13 @@ SAAS = build_workspace(
         {"name": "Product", "slug": "product", "icon": "package", "statuses": [
             "Idea", "Planned", "In Progress", "Review", "Shipped",
         ], "fields": [
-            "priority", "requester_relation", "assignee", "release",
+            "priority", "requester_relation", "release",
             "effort", "notes",
         ]},
         {"name": "Operations", "slug": "operations", "icon": "settings", "statuses": [
             "Todo", "Active", "Blocked", "Done",
         ], "fields": [
-            "assignee", "due_date", "priority", "category", "notes",
+            "due_date", "priority", "category", "notes",
         ], "extra": [
             {"name": "Days to due", "key": "days_to_due", "type": "formula",
              "expr": "DAYS({due_date}, TODAY())", "result_type": "number"},
@@ -363,7 +363,7 @@ AGENCY = build_workspace(
         {"name": "Projects", "slug": "projects", "icon": "briefcase", "statuses": [
             "Planned", "Active", "Review", "Delivered", "Archived",
         ], "fields": [
-            "client_relation", "deadline", "assignee", "budget",
+            "client_relation", "deadline", "budget",
             "category", "notes",
         ], "extra": [
             {"name": "Days to deadline", "key": "days_to_deadline", "type": "formula",
@@ -386,7 +386,7 @@ AGENCY = build_workspace(
         {"name": "Content", "slug": "content", "icon": "edit-3", "statuses": [
             "Idea", "Draft", "Review", "Scheduled", "Published",
         ], "fields": [
-            "client_relation", "channel", "publish_date", "assignee",
+            "client_relation", "channel", "publish_date",
             "campaign", "notes",
         ]},
     ],
@@ -429,7 +429,7 @@ CLINIC = build_workspace(
         {"name": "Support", "slug": "support", "icon": "headphones", "statuses": [
             "New", "Waiting", "Resolved",
         ], "fields": [
-            "patient_relation", "category", "assignee", "priority", "notes",
+            "patient_relation", "category", "priority", "notes",
         ]},
     ],
 )
@@ -503,7 +503,7 @@ CONSULTANCY = build_workspace(
         {"name": "Engagements", "slug": "engagements", "icon": "git-pull-request", "statuses": [
             "Planned", "Active", "Waiting", "Delivered", "Closed",
         ], "fields": [
-            "client_relation", "assignee", "deadline", "scope",
+            "client_relation", "deadline", "scope",
             "budget", "notes",
         ], "extra": [
             {"name": "Days to deadline", "key": "days_to_deadline", "type": "formula",

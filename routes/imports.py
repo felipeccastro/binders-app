@@ -16,6 +16,7 @@ from flask import (
 from peewee import DoesNotExist
 
 from models import Binder, FieldDef
+from services import billing
 from services.auth import current_user, load_workspace, requires
 from services.imports import (
     ColumnInference,
@@ -160,6 +161,14 @@ def upload() -> Any:
         ]
 
     mapping = suggest_mapping(columns, existing_fields)
+    if not billing.is_team(g.workspace):
+        # Free has no assignee to map into (the mapping step doesn't offer it),
+        # so an "Owner"/"Assigned to" column starts out skipped — the importer
+        # can still point it at a field instead.
+        mapping = {
+            idx: ("skip" if slot == "assignee" else slot)
+            for idx, slot in mapping.items()
+        }
 
     token = secrets.token_hex(16)
     _save_stash(token, {

@@ -90,7 +90,8 @@
         <span class="status-chip"><span class="dot dot-{{ card.tag.color }}"></span> {{ card.tag.name }}</span>
       {% endif %}
 
-      {% if card.assignee_id %}
+      {# Assignment is Team-only; a stored assignee just stays hidden on Free. #}
+      {% if card.assignee_id and is_team %}
         {% set parts = card.assignee.name.split() %}
         <span class="avatar sm" title="{{ card.assignee.name }}">{{ parts[0][0]|upper }}{% if parts|length > 1 %}{{ parts[1][0]|upper }}{% endif %}</span>
       {% endif %}

@@ -144,11 +144,6 @@
           "related_binder_slug": "clients"
         },
         {
-          "name": "Assignee",
-          "key": "assignee",
-          "type": "text"
-        },
-        {
           "name": "Deadline",
           "key": "deadline",
           "type": "date"

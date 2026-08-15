@@ -4,6 +4,7 @@
   {% if card.description_md %}
     <div class="task-desc">{{ render_md(card.description_md) | safe | striptags }}</div>
   {% endif %}
+  {% if is_team %}
   <div class="task-foot">
     <div class="assignee-chip">
       {% if card.assignee_id %}
@@ -12,4 +13,5 @@
       {% endif %}
     </div>
   </div>
+  {% endif %}
 </article>

@@ -122,6 +122,10 @@
       </div>
       {% endif %}
 
+      {# Assignment is a Team surface (Free sells one seat), so the row goes
+         away entirely on Free. An assignment made while the workspace was on
+         Team is left on the card, untouched — see services/billing.py. #}
+      {% if is_team %}
       <div class="task-meta-row">
         <span class="task-meta-label">Assignee</span>
         {# A client sees who holds the card, not the roster it was picked from —
@@ -159,6 +163,7 @@
         </div>
         {% endif %}
       </div>
+      {% endif %}
 
       {% if fields %}
         {% set card_values = values_by_card.get(card.id, {}) %}

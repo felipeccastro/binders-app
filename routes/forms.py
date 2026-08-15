@@ -15,6 +15,7 @@ from flask import (
 from peewee import DoesNotExist
 
 from models import Binder, FieldDef, Form, Status, User, Workspace, WorkspaceMember
+from services import billing
 from services.auth import current_user, load_workspace, public, requires
 from services.forms import (
     expand_fields,
@@ -88,6 +89,11 @@ def _load_public_form(
             .get()
         )
     except DoesNotExist:
+        abort(404)
+    # Publishing a form is Team-only. To the visitor the URL simply doesn't
+    # exist — a locked page would tell a stranger about a workspace's billing
+    # state, and the builder already explains the gate to the owner.
+    if billing.gate(ws, "forms"):
         abort(404)
     return ws, form
 
@@ -218,6 +224,10 @@ def _intake_form() -> Form:
 @admin_bp.route("/", methods=["GET"])
 @requires("admin")
 def index() -> Any:
+    if billing.gate(g.workspace, "forms"):
+        # Render the gate rather than lazily creating a form row for a
+        # workspace that can't publish one.
+        return render_template("forms/edit.html", **_form_edit_context(None))
     return redirect(url_for("forms_admin.edit", form_id=_intake_form().id))
 
 
@@ -245,6 +255,9 @@ def _form_edit_context(form: Form | None) -> dict[str, Any]:
         "members": _workspace_users(),
         "selected": selected,
         "selected_field_ids": selected_field_ids,
+        # Set on Free: the template shows the upgrade nudge in place of the
+        # builder and the public link.
+        "forms_denial": billing.gate(g.workspace, "forms"),
     }
 
 
@@ -266,13 +279,16 @@ def edit(form_id: int) -> Any:
     except DoesNotExist:
         abort(404)
     if request.method == "POST":
-        _save_form(form)
-        flash("Saved.", "success")
+        if _save_form(form) is not None:
+            flash("Saved.", "success")
         return redirect(url_for("forms_admin.edit", form_id=form.id))
     return render_template("forms/edit.html", **_form_edit_context(form))
 
 
 def _save_form(form: Form | None) -> Form | None:
+    if denial := billing.gate(g.workspace, "forms"):
+        flash(denial, "error")
+        return None
     name = (request.form.get("name") or "").strip()
     if not name:
         flash("Form name is required.", "error")

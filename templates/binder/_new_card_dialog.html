@@ -37,6 +37,9 @@
           </div>
         </div>
 
+        {# Assignment is a Team surface: Free sells one seat, so there's nobody
+           to hand a card to and the row would be a lone "None". #}
+        {% if is_team %}
         <div class="task-meta-row">
           <span class="task-meta-label">Assignee</span>
           <div class="pill-group">
@@ -54,6 +57,7 @@
             {% endfor %}
           </div>
         </div>
+        {% endif %}
 
         {% if fields %}
           {% include 'card/_fields.html' %}
