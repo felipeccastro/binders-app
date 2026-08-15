@@ -652,9 +652,12 @@
     const editor = form.querySelector('[data-desc-input]');
     const hidden = form.querySelector('[data-desc-hidden]');
     if (!editor || !hidden) return;
+    // Blank means "no content", not "no markup": pressing Enter in an empty
+    // editor leaves behind <p>&nbsp;</p> / <div><br></div>, which would
+    // otherwise be saved as a description.
     const isBlank = () => {
-      const html = editor.innerHTML.replace(/<br\s*\/?\s*>/gi, '').trim();
-      return html === '' || html === '<p></p>';
+      if (editor.querySelector('img')) return false;
+      return !editor.textContent.replace(/\u00a0/g, ' ').trim();
     };
     const sync = () => {
       hidden.value = isBlank() ? '' : editor.innerHTML;

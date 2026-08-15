@@ -864,6 +864,9 @@ def _load_fields_for_cards(card_ids: list[int]) -> dict[int, list[dict]]:
 
 
 _B64_IMG_RE = re.compile(r'<img[^>]+src="data:image/[^"]+"[^>]*>', re.IGNORECASE)
+# Same image in Markdown form — how a description reads once it has been
+# through the Markdown view.
+_B64_MD_IMG_RE = re.compile(r"!\[[^\]]*\]\(data:image/[^)\s]+\)", re.IGNORECASE)
 _DESC_MAX_CHARS = 2000
 
 
@@ -873,7 +876,7 @@ def _clean_description(raw: str | None) -> str:
     and a massive token tax. Anything beyond _DESC_MAX_CHARS gets truncated."""
     if not raw:
         return ""
-    cleaned = _B64_IMG_RE.sub("[image]", raw)
+    cleaned = _B64_MD_IMG_RE.sub("[image]", _B64_IMG_RE.sub("[image]", raw))
     if len(cleaned) > _DESC_MAX_CHARS:
         cleaned = cleaned[:_DESC_MAX_CHARS] + "… [truncated]"
     return cleaned

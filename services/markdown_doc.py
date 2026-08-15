@@ -15,6 +15,13 @@ line whose key resolves to no field or built-in is treated as ordinary
 description text, so prose containing "=" is safe. A binder's date fields
 (e.g. "Due date") round-trip as ordinary custom fields.
 
+Descriptions are authored in a rich-text field, so they're stored as HTML. This
+document is plain text: they're converted to Markdown on the way out
+(services.markdown.html_to_markdown) and land back as Markdown on the way in. An
+inline pasted image would be tens of KB of base64, so it appears as a short
+`![alt](inline-image-1)` token and is restored on apply — delete the line and
+the image goes with it, leave it alone and it survives.
+
 Sync semantics: cards are matched to rows by title (case-insensitive). A titled
 block with no match is created; a matched card is updated (its tag, description,
 order, and any field/status/assignee/due lines present). A card whose ``##``
@@ -40,6 +47,7 @@ from services.fields import (
     option_lookup,
 )
 from services import search
+from services.markdown import html_to_markdown, restore_inline_images
 
 # Field types a person can type in the document. relation/formula/rollup are
 # computed or link-managed and can't be set from text.
@@ -80,7 +88,9 @@ def _field_line(field: FieldDef, fv) -> str | None:
 
 def _card_block(card: Card, fields: list[FieldDef], values: dict[int, object]) -> str:
     lines = [f"## {card.title}"]
-    desc = (card.description_md or "").strip()
+    # Descriptions are written in a rich-text field, so they're usually HTML.
+    # This document is plain text — convert, never show the markup.
+    desc = html_to_markdown(card.description_md or "")
     if desc:
         lines.append("")
         lines.append(desc)
@@ -316,7 +326,12 @@ def apply_document(binder, text: str, actor, role: str) -> dict:
             )
             if match is not None:
                 used.add(match.id)
-                kwargs = {"card_id": match.id, "description": pc["description"]}
+                # An inline image left in place round-trips back to its real
+                # data: URI; one whose line the author deleted stays deleted.
+                description = restore_inline_images(
+                    pc["description"], match.description_md or ""
+                )
+                kwargs = {"card_id": match.id, "description": description}
                 if pc["status_name"]:
                     kwargs["status_name"] = pc["status_name"]
                 if pc["assignee"] is not None:

@@ -1012,6 +1012,18 @@ dialog::backdrop {
   background: rgba(129, 140, 248, 0.05);
 }
 
+/* Lists, whether the author pasted them or they came back from the Markdown
+   view. oat.css lays some lists out as flex rows; these are prose. */
+.task-desc-input ul, .task-desc-input ol,
+.comment-body ul, .comment-body ol {
+  display: block;
+  padding-left: 1.25rem;
+  margin: 0.35rem 0;
+}
+.task-desc-input ul, .comment-body ul { list-style: disc outside; }
+.task-desc-input ol, .comment-body ol { list-style: decimal outside; }
+.task-desc-input li, .comment-body li { margin: 0.1rem 0; }
+
 /* Inline images */
 .task-desc-input img {
   max-width: 100%;
@@ -3222,6 +3234,12 @@ dialog::backdrop {
 }
 .comment-body p { margin: 0 0 0.4rem; }
 .comment-body p:last-child { margin-bottom: 0; }
+/* Rendered Markdown can carry an inline image; keep it inside its column. */
+.comment-body img, .form-intro img, .form-success img {
+  max-width: 100%;
+  border-radius: 6px;
+  display: block;
+}
 .mention {
   background: rgba(129, 140, 248, 0.15);
   color: var(--indigo);
