@@ -1449,6 +1449,21 @@ dialog::backdrop {
     transform: translateX(0);
   }
 
+  /* Desktop nav rows are 13px text on a 6px-tall padding — fine for a cursor,
+     too small for a thumb. Bump the type and the padding so each row is a
+     comfortable tap target while the sidebar is an overlay. */
+  /* Scoped to .sidebar to outweigh .ws-menu-item, which is declared further
+     down the file — a media query adds no specificity of its own. */
+  .sidebar .nav-link,
+  .sidebar .support-btn,
+  .sidebar .ws-menu-item {
+    font-size: 0.9375rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .sidebar .user-name { font-size: 0.9375rem; }
+  .sidebar .nav-label { font-size: 0.75rem; }
+
   /* Backdrop */
   [data-sidebar-layout][data-sidebar-open]::before {
     content: '';
