@@ -28,8 +28,8 @@
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       const where = btn.dataset.pinWhere || 'dashboard';
       const label = (on ? 'Unpin from ' : 'Pin to ') + where;
+      // aria-label only — no title, so the pin shows no tooltip at all.
       btn.setAttribute('aria-label', label);
-      btn.title = label;
     };
     paint(!was);
     btn.disabled = true;

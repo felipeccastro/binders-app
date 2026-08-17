@@ -44,7 +44,7 @@
             data-card-pin aria-pressed="{{ 'true' if pinned else 'false' }}"
             data-pin-url="{{ url_for('card.pin', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
             data-pin-where="{{ pin_where }}"
-            title="{{ pin_label }}" aria-label="{{ pin_label }}">
+            aria-label="{{ pin_label }}">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
            stroke="currentColor" stroke-width="1.8"
            stroke-linecap="round" stroke-linejoin="round">
