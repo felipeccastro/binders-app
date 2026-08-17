@@ -37,6 +37,25 @@
           </div>
         </div>
 
+        {# Same row as the editor's (card/_detail.html): the board and list
+           views group by tag, so a card wants one from the start. #}
+        {% if tags | default([]) %}
+        <div class="task-meta-row">
+          <span class="task-meta-label">Tag</span>
+          <div class="pill-group">
+            {# No "None" here: a new card lands in a tag group, so it starts on
+               the first one. Clearing a tag is the editor's job. #}
+            {% for t in tags %}
+              <label class="pill">
+                <input type="radio" name="tag_id" value="{{ t.id }}"
+                       {% if loop.first %}checked{% endif %}>
+                <span class="dot dot-{{ t.color }}"></span> {{ t.name }}
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
         {# Assignment is a Team surface: Free sells one seat, so there's nobody
            to hand a card to and the row would be a lone "None". #}
         {% if is_team %}

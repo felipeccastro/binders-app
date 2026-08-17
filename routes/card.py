@@ -144,6 +144,7 @@ def create() -> Any:
         .first()
     )
     assignee = _resolve_assignee(request.form.get("assignee_id"))
+    tag = _resolve_tag(request.form.get("tag_id"))
     description = request.form.get("description", "").strip()
 
     # Append at the end of the chosen column.
@@ -162,6 +163,7 @@ def create() -> Any:
         description_md=description,
         status=status,
         assignee=assignee,
+        tag=tag,
         created_by=user,
         position=next_position,
     )
