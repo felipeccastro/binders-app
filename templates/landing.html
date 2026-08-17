@@ -219,6 +219,18 @@
     .lp-board .lp-col:nth-child(3) { display: none; }
   }
 </style>
+
+{# Google Analytics — landing page only. The app itself (behind login) stays
+   untracked, so this lives here rather than in base.html. #}
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-VDXK553075"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-VDXK553075');
+</script>
 {% endblock %}
 
 {% block body %}

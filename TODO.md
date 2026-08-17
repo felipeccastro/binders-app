@@ -26,8 +26,8 @@
 . ask user where did he come from
 . put credit AI
 . better description, hide comments, move activity below
-- bigger mobile menu
-- google analytics
+. bigger mobile menu
+. google analytics
 - kanban be by status by default
 - view type sort by looks like code
 
