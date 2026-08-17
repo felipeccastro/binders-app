@@ -29,7 +29,7 @@
       const where = btn.dataset.pinWhere || 'dashboard';
       const label = (on ? 'Unpin from ' : 'Pin to ') + where;
       btn.setAttribute('aria-label', label);
-      btn.dataset.tip = label;
+      btn.title = label;
     };
     paint(!was);
     btn.disabled = true;

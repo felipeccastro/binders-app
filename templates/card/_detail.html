@@ -44,8 +44,7 @@
             data-card-pin aria-pressed="{{ 'true' if pinned else 'false' }}"
             data-pin-url="{{ url_for('card.pin', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
             data-pin-where="{{ pin_where }}"
-            data-tip="{{ pin_label }}" data-tip-pos="below"
-            aria-label="{{ pin_label }}">
+            title="{{ pin_label }}" aria-label="{{ pin_label }}">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
            stroke="currentColor" stroke-width="1.8"
            stroke-linecap="round" stroke-linejoin="round">
@@ -100,17 +99,14 @@
       </div>
 
       {# The board and list views group and chip by tag, so the card has to be
-         able to say which one it is. Binder-level labels, same shape as
-         Status; "None" clears it (routes/card.update). #}
+         able to say which one it is. Binder-level labels, same shape as Status.
+         No "None" pill: a card belongs to a tag. An older untagged card simply
+         shows nothing checked, and since an unchecked radio group posts no
+         tag_id at all, routes/card.update leaves its tag alone. #}
       {% if tags | default([]) %}
       <div class="task-meta-row">
         <span class="task-meta-label">Tag</span>
         <div class="pill-group">
-          <label class="pill">
-            <input type="radio" name="tag_id" value=""
-                   {% if not card.tag_id %}checked{% endif %}>
-            None
-          </label>
           {% for t in tags %}
             <label class="pill">
               <input type="radio" name="tag_id" value="{{ t.id }}"
@@ -281,21 +277,11 @@
     </div>
   {% endif %}
 
-  {% if role != 'client' %}
-  <div class="task-dialog-delete">
-    <form method="post"
-          action="{{ url_for('card.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
-          onsubmit="return confirm('Delete this card?')">
-      <button type="submit" class="btn-delete-task">Delete card</button>
-    </form>
-  </div>
-  {% endif %}
   </div>{# /task-main #}
 
-  {# The comments + activity rail. Not on Profile: a client's own record isn't
-     a thread — there's nobody on the other side of it, and the activity log
-     is internal bookkeeping. Without the rail the form centres itself
-     (.task-dialog--profile in style.css). #}
+  {# Comments + activity, stacked under the form. Not on Profile: a client's own
+     record isn't a thread — there's nobody on the other side of it, and the
+     activity log is internal bookkeeping. #}
   {% if not is_profile %}
   <aside class="task-side">
   <div class="task-comments">
@@ -343,6 +329,19 @@
     </div>
   {% endif %}
   </aside>
+  {% endif %}
+
+  {# Last thing in the card, below comments and activity: deleting is the one
+     action here you can't undo, so it sits where nobody reaches it by accident.
+     Outside .task-main because that's the form column — this is its own form. #}
+  {% if role != 'client' %}
+  <div class="task-dialog-delete">
+    <form method="post"
+          action="{{ url_for('card.delete', slug=workspace.slug, binder_slug=binder.slug, card_id=card.id) }}"
+          onsubmit="return confirm('Delete this card?')">
+      <button type="submit" class="btn-delete-task">Delete card</button>
+    </form>
+  </div>
   {% endif %}
  </div>{# /task-dialog-cols #}
 </div>

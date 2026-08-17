@@ -792,7 +792,7 @@ dialog::backdrop {
   color: var(--muted);
   padding: 0.3rem;
   margin-left: auto;
-  margin-right: 0.15rem;
+  margin-right: 0.75rem;
   border-radius: 5px;
   line-height: 1;
   display: grid;
@@ -828,7 +828,7 @@ dialog::backdrop {
 /* ── Task edit dialog ─────────────────────────────────────── */
 
 .task-dialog {
-  width: min(1000px, 96vw);
+  width: min(660px, 96vw);
   max-height: 90vh;
   padding: 0;
   /* Close instantly. oat.css gives every <dialog> a .15s fade/scale transition
@@ -865,54 +865,18 @@ dialog::backdrop {
   letter-spacing: 0.03em;
 }
 
+/* One scroller for the whole card — form, then comments and activity below it.
+   Both the editor and the new-card dialog scroll here. */
 .task-dialog-scroll {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
-}
-
-/* The two-column card hands its height down by flex, not by percentage: the
-   dialog's own height comes from `max-height`, so `height: 100%` on a child
-   of a flex item has nothing definite to resolve against and the columns
-   grow past the dialog instead of scrolling inside it. Only applies to the
-   card editor — the new-card dialog scrolls the container itself. */
-.task-dialog-scroll:has(> .task-dialog-cols) {
-  display: flex;
-  flex-direction: column;
-}
-
-/* The new-card dialog has no .task-dialog-cols inner columns to scroll
-   independently (unlike the full task-edit dialog), so its form content
-   needs the scroll container itself to scroll. */
-#new-card .task-dialog-scroll {
   overflow-y: auto;
 }
 
-/* Two-column card: the form/relations on the left, a comments + activity rail
-   on the right. Each column scrolls on its own so a long thread never pushes
-   the form out of view. Collapses to a single scrolling column on mobile. */
-.task-dialog-cols {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-.task-main {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-}
-.task-side {
-  width: 340px;
-  flex-shrink: 0;
-  min-height: 0;
-  overflow-y: auto;
-  border-left: 1px solid var(--border-soft);
-  background: color-mix(in srgb, var(--muted) 6%, transparent);
-}
-/* First rail section shouldn't carry the section divider (the border-left
-   already sets it apart); keep the divider only between comments and activity. */
-.task-side .task-comments { border-top: none; }
+/* .task-dialog-cols / .task-main / .task-side need no layout rules: comments
+   and activity read as the tail of the card, so plain block flow stacks them
+   under the form and .task-comments/.task-activity carry their own dividers.
+   They keep their class names as hooks for the page and profile variants. */
 
 /* Full-page card: the same dialog chrome, but a real page. Fixed over the app
    shell so it fills the screen and reads as a modal; close/Esc navigate back. */
@@ -932,6 +896,13 @@ dialog::backdrop {
   background: var(--page-bg);
 }
 .task-dialog--page .dialog-close { cursor: pointer; }
+/* The page fills the screen, but the card inside it is the same narrow column
+   as the modal — otherwise the form and the comments run the whole width. */
+.task-dialog--page .task-dialog-cols {
+  width: 100%;
+  max-width: 46rem;
+  margin-inline: auto;
+}
 
 /* Profile — a client's own card. Same body, but it's a destination in their
    sidebar rather than a modal over the portal, so it flows inside <main> and
@@ -979,7 +950,7 @@ dialog::backdrop {
   font-size: 0.9375rem;
   color: var(--text);
   padding: 0.625rem 0.75rem;
-  min-height: 6rem;
+  min-height: 12rem;
   line-height: 1.6;
   margin-bottom: 1.25rem;
   border-radius: 6px;
@@ -1562,23 +1533,9 @@ dialog::backdrop {
     padding-left: 0.75rem;
     padding-right: 0.75rem;
   }
-  /* Stack the two columns and hand scrolling back to the outer container so
-     the whole card scrolls as one on small screens. The scroll host drops
-     back to block flow — as a flex parent it would size the columns to the
-     viewport instead of letting them overflow and scroll. */
-  .task-dialog .task-dialog-scroll {
-    display: block;
-    overflow-x: hidden;
-    overflow-y: auto;
-  }
-  .task-dialog .task-dialog-cols { flex-direction: column; }
-  .task-dialog .task-main,
-  .task-dialog .task-side { overflow: visible; width: auto; }
-  .task-dialog .task-side {
-    border-left: none;
-    border-top: 1px solid var(--border-soft);
-    background: none;
-  }
+  /* Keep wide inner content (long titles, images, code blocks) from making the
+     card scroll sideways; the stacked layout itself is the same as desktop. */
+  .task-dialog .task-dialog-scroll { overflow-x: hidden; }
   .task-dialog .task-dialog-scroll * { max-width: 100%; }
   .task-dialog .task-desc-input { overflow-wrap: anywhere; }
 
