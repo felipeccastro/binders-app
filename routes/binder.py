@@ -958,6 +958,14 @@ def set_view_kind(view_id: int) -> Any:
     kind = request.form.get("kind", "").strip()
     if kind in VALID_KINDS:
         view.kind = kind
+        # Board columns *are* statuses (drag/drop moves a card between them), so
+        # switching to Board flips the saved grouping to Status rather than
+        # inheriting whatever the previous kind grouped by. Group by is a saved
+        # setting, so it has to be written here, not defaulted at render time.
+        if kind == "board":
+            cfg = parse_config(view)
+            cfg["group_by"] = "status"
+            view.config_json = json.dumps(cfg)
         view.save()
     return redirect(url_for("binder.show", view=view.id))
 

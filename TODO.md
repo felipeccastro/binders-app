@@ -28,7 +28,7 @@
 . better description, hide comments, move activity below
 . bigger mobile menu
 . google analytics
-- kanban be by status by default
+. kanban be by status by default
 - view type sort by looks like code
 
 - reminders as first class
