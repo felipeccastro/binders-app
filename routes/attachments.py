@@ -22,7 +22,7 @@ from peewee import DoesNotExist
 from werkzeug.utils import secure_filename
 
 from models import Attachment, Binder, Card
-from services import visibility
+from services import storage, visibility
 from services.activity import record as record_activity
 from services.auth import current_user, load_workspace
 from services.urls import card_return_url
@@ -139,16 +139,27 @@ def upload(card_id: int) -> Any:
         flash("That file type can't be uploaded.", "error")
         return redirect(_board_url(card.id))
     stored_name = f"{secrets.token_hex(16)}_{base}"
-    abs_dir = _upload_dir(card)
-    abs_path = os.path.join(abs_dir, stored_name)
-    file.save(abs_path)
-    size = os.path.getsize(abs_path)
+    key = _relpath(card, stored_name)
+    backend = storage.default_backend()
+    if backend == "b2":
+        try:
+            size = storage.b2_save(file, key)
+        except storage.StorageNotConfigured:
+            current_app.logger.exception("B2 upload failed for card %s", card.id)
+            flash("Uploads are misconfigured — ask an admin to check storage settings.", "error")
+            return redirect(_board_url(card.id))
+    else:
+        abs_dir = _upload_dir(card)
+        abs_path = os.path.join(abs_dir, stored_name)
+        file.save(abs_path)
+        size = os.path.getsize(abs_path)
     mime, _ = mimetypes.guess_type(base)
 
     att = Attachment.create(
         card=card,
         filename=base,
-        stored_path=_relpath(card, stored_name),
+        stored_path=key,
+        storage_backend=backend,
         mime=mime or "application/octet-stream",
         size=size,
         uploaded_by=current_user(),
@@ -171,6 +182,15 @@ def download(card_id: int, attachment_id: int) -> Any:
         abort(404)
     if not visibility.can_see_card(getattr(g, "workspace_member", None), att.card):
         abort(404)
+    if att.storage_backend == "b2":
+        try:
+            url = storage.b2_download_url(
+                att.stored_path, att.filename, att.mime or "application/octet-stream"
+            )
+        except storage.StorageNotConfigured:
+            current_app.logger.exception("B2 download failed for attachment %s", att.id)
+            abort(404)
+        return redirect(url)
     abs_path = _stored_abs_path(att)
     if not os.path.exists(abs_path):
         abort(404)
@@ -195,10 +215,13 @@ def delete(card_id: int, attachment_id: int) -> Any:
     role = g.workspace_role
     if att.uploaded_by_id != (user.id if user else None) and role not in ("owner", "admin"):
         abort(403)
-    abs_path = _stored_abs_path(att)
-    try:
-        os.unlink(abs_path)
-    except OSError:
-        pass
+    if att.storage_backend == "b2":
+        storage.b2_delete(att.stored_path)
+    else:
+        abs_path = _stored_abs_path(att)
+        try:
+            os.unlink(abs_path)
+        except OSError:
+            pass
     att.delete_instance()
     return redirect(_board_url(card_id))

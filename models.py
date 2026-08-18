@@ -305,6 +305,12 @@ class Attachment(BaseModel):
     card = ForeignKeyField(Card, backref="attachments", on_delete="CASCADE")
     filename = CharField()
     stored_path = CharField()
+    # Which backend stored_path resolves against: "local" (UPLOAD_FOLDER, or
+    # the legacy static/uploads/ path — see routes/attachments.py
+    # _stored_abs_path) or "b2" (an object key in B2_BUCKET — see
+    # services/storage.py). Recorded per-row so flipping STORAGE_BACKEND never
+    # strands existing attachments on the wrong reader.
+    storage_backend = CharField(default="local")
     mime = CharField(default="application/octet-stream")
     size = IntegerField(default=0)
     uploaded_by = ForeignKeyField(User, backref="uploads", null=True, on_delete="SET NULL")

@@ -15,3 +15,6 @@ psycopg2-binary>=2.9
 # Stripe Billing: subscription Checkout, the Customer Portal, and webhook
 # signature verification (services/billing.py).
 stripe>=15.5
+# Backblaze B2 attachment storage (services/storage.py), via B2's
+# S3-compatible API. Only required when STORAGE_BACKEND=b2.
+boto3>=1.34
