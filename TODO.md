@@ -31,6 +31,8 @@
 . kanban be by status by default
 . view type sort by looks like code
 
+- migrate this tasklist to Binders
+
 - reminders as first class
 - remind this exists in a week if I haven't changed
 - remind me to clean fireplace twice a year
