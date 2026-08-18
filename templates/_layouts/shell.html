@@ -668,6 +668,31 @@
       if (isBlank()) editor.setAttribute('data-empty', '');
       else editor.removeAttribute('data-empty');
     };
+    // Enter is a line break, not a new paragraph. Left to the browser, Enter
+    // in a contenteditable splits the block (<p>/<div>), which reads as a
+    // paragraph gap in a short card description. insertLineBreak gives a plain
+    // <br> — which both render_md and html_to_markdown already carry through.
+    editor.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      const before = editor.innerHTML;
+      try { document.execCommand('insertLineBreak'); } catch (_) {}
+      if (editor.innerHTML !== before) return;
+      // Fallback for a browser that has dropped execCommand: place the <br>
+      // by hand and tell the sync/autosave listeners about it.
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const br = document.createElement('br');
+      range.insertNode(br);
+      range.setStartAfter(br);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
     editor.addEventListener('input', sync);
     editor.addEventListener('blur', sync);
     form.addEventListener('submit', sync);
