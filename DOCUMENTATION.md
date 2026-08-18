@@ -220,7 +220,11 @@ ad-hoc look (e.g. `?tag=` or `?status=` without saving).
 The Markdown view renders a binder as a single document and edits back to the
 cards. The grammar: `# heading` → **tag**, `## heading` → **card title**, the
 body under a card → its **description** (full Markdown), and `key = value` lines
-→ **fields** (`status`, `assignee`, or any custom field by name).
+→ **fields** (`assignee` or any custom field by name).
+
+**Status** is left out of the document: it's a system field, set from the board
+or the card detail. A `status = …` line you type yourself is still applied, and
+any field omitted from the document is left untouched (never cleared).
 
 Saving is a **full sync**: cards are matched by title; a new `##` block creates a
 card, a dropped block archives one, and card order follows the document. Editing

@@ -9,6 +9,10 @@ Document grammar
                             bold, lists — whatever renders nicely).
     key = value           → a field on the card.
 
+``status`` is a system field, managed on the board and in the card detail, so it
+is not written into the document — a `status = …` line you type yourself is
+still applied.
+
 `key = value` reserved keys map to built-ins: ``status`` and ``assignee``
 (name/email/"me"). Any other ``key`` is matched to a custom field by name; a
 line whose key resolves to no field or built-in is treated as ordinary
@@ -95,8 +99,8 @@ def _card_block(card: Card, fields: list[FieldDef], values: dict[int, object]) -
         lines.append("")
         lines.append(desc)
     meta: list[str] = []
-    if card.status_id and card.status:
-        meta.append(f"status = {card.status.name}")
+    # Status is a system field, owned by the board and the card detail — it's
+    # never written into the document (a typed `status =` line still applies).
     if card.assignee_id and card.assignee:
         meta.append(f"assignee = {card.assignee.name}")
     for f in fields:
