@@ -438,7 +438,15 @@ def apply_view(
 
 
 VALID_KINDS = ("board", "table", "list", "markdown")
-VALID_SORT_BY = ("title", "created_at", "updated_at", "position")
+# Sort keys paired with the label the configure-view dialog shows for them, so
+# the UI never exposes the raw column names.
+SORT_BY_OPTIONS = (
+    ("title", "Title"),
+    ("created_at", "Date created"),
+    ("updated_at", "Last updated"),
+    ("position", "Manual order"),
+)
+VALID_SORT_BY = tuple(key for key, _ in SORT_BY_OPTIONS)
 
 
 def list_views(binder, user) -> list[View]:

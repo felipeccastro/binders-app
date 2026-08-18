@@ -51,6 +51,7 @@ from services.relations import (
     related_groups_for_card,
 )
 from services.views import (
+    SORT_BY_OPTIONS,
     VALID_KINDS,
     VALID_SORT_BY,
     apply_view,
@@ -311,7 +312,7 @@ def show() -> Any:
             field_configs=field_configs,
             formula_values_by_card=formula_values_by_card,
             rollup_values_by_card=rollup_values_by_card,
-            valid_sort_by=VALID_SORT_BY,
+            sort_by_options=SORT_BY_OPTIONS,
             relation_filter_options=relation_filter_options,
             **card_context,
         )
@@ -361,7 +362,7 @@ def show() -> Any:
         field_configs=field_configs,
         formula_values_by_card=formula_values_by_card,
         rollup_values_by_card=rollup_values_by_card,
-        valid_sort_by=VALID_SORT_BY,
+        sort_by_options=SORT_BY_OPTIONS,
         relation_filter_options=relation_filter_options,
         **card_context,
     )

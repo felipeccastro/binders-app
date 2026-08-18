@@ -45,14 +45,14 @@
       <div class="task-meta-row">
         <span class="task-meta-label">Sort by</span>
         <select name="sort_by">
-          <option value="">— default —</option>
-          {% for v in valid_sort_by %}
-            <option value="{{ v }}" {% if saved_sort.get('by') == v %}selected{% endif %}>{{ v }}</option>
+          <option value="">Default</option>
+          {% for value, label in sort_by_options %}
+            <option value="{{ value }}" {% if saved_sort.get('by') == value %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
         <select name="sort_dir">
-          <option value="asc"  {% if saved_sort.get('dir', 'asc') == 'asc' %}selected{% endif %}>Asc</option>
-          <option value="desc" {% if saved_sort.get('dir') == 'desc' %}selected{% endif %}>Desc</option>
+          <option value="asc"  {% if saved_sort.get('dir', 'asc') == 'asc' %}selected{% endif %}>Ascending</option>
+          <option value="desc" {% if saved_sort.get('dir') == 'desc' %}selected{% endif %}>Descending</option>
         </select>
       </div>
 
