@@ -447,7 +447,6 @@ def seed_acme_saas() -> None:
                 due=due,
                 fields={
                     "Severity": sev,
-                    "Assignee": assignee,
                     "Category": cat,
                     "Notes": notes,
                 },
@@ -532,7 +531,6 @@ def seed_acme_saas() -> None:
                 product_b, title, status,
                 fields={
                     "Priority": prio,
-                    "Assignee": assignee,
                     "Release": release,
                     "Effort": effort,
                     "Notes": notes,
@@ -567,7 +565,6 @@ def seed_acme_saas() -> None:
                 ops_b, title, status,
                 due=due,
                 fields={
-                    "Assignee": assignee,
                     "Priority": prio,
                     "Category": cat,
                     "Notes": notes,
