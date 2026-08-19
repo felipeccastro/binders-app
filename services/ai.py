@@ -62,6 +62,17 @@ def backend() -> str:
 OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 
+# Reasoning-model families (o1/o3/o4, gpt-5.x, ...) accept a reasoning_effort
+# param and, on /v1/chat/completions, *require* it be set to "none" when
+# function tools are attached — otherwise they apply an implicit default
+# effort that's incompatible with tool calling and the API returns HTTP 400.
+# Non-reasoning models (gpt-4o, gpt-4.1, ...) don't accept the param at all.
+_REASONING_MODEL_PREFIXES = ("o1", "o3", "o4", "gpt-5")
+
+
+def _model_uses_reasoning_effort(model: str) -> bool:
+    return model.startswith(_REASONING_MODEL_PREFIXES)
+
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma4")
 
@@ -1052,6 +1063,8 @@ def _post_openai(convo: list[dict], *, tools: list[dict] | None, key: str) -> di
     if tools:
         payload["tools"] = tools
         payload["tool_choice"] = "auto"
+        if _model_uses_reasoning_effort(OPENAI_MODEL):
+            payload["reasoning_effort"] = "none"
     data = _http_json(
         OPENAI_BASE_URL + "/chat/completions",
         payload=payload,
