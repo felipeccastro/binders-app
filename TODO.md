@@ -11,9 +11,9 @@
 . postgres
 . logo
 . starter
+. backblaze
 - stripe2
 - archive/restore
-- backblaze
 - backup
 - launch
 ---
@@ -31,7 +31,7 @@
 . kanban be by status by default
 . view type sort by looks like code
 
-- migrate this tasklist to Binders
+. migrate this tasklist to Binders
 
 - reminders as first class
 - remind this exists in a week if I haven't changed

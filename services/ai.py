@@ -1047,8 +1047,7 @@ def _post_openai(convo: list[dict], *, tools: list[dict] | None, key: str) -> di
     payload: dict = {
         "model": OPENAI_MODEL,
         "messages": convo,
-        "temperature": 0.3,
-        "max_tokens": 2000,
+        "max_completion_tokens": 2000,
     }
     if tools:
         payload["tools"] = tools
@@ -1275,8 +1274,7 @@ def _capture_completion(convo: list[dict]) -> str:
             payload={
                 "model": OPENAI_MODEL,
                 "messages": convo,
-                "temperature": 0.2,
-                "max_tokens": 500,
+                "max_completion_tokens": 500,
                 "response_format": {"type": "json_object"},
             },
             headers={"Authorization": f"Bearer {key}"},
