@@ -13,7 +13,7 @@
 . starter
 . backblaze
 . stripe test
-- stripe brl/usd price ids
+. stripe brl/usd price ids
 - archive/restore
 - backup
 - launch

@@ -38,23 +38,42 @@ Stripe Tax is deliberately NOT enabled (no `automatic_tax`): it collects
 nothing until there's an active tax registration, so turning it on before then
 would only look like tax is handled. Revisit before charging EU/US customers.
 
-Currency is picked, never asked for: `detect_currency` reads the visitor's
-Accept-Language header (a Portuguese browser gets BRL, everyone else gets
-USD) rather than an IP-geolocation lookup, trading a bit of accuracy for zero
-external calls and zero added latency on the landing page. Once a workspace
-has actually subscribed, its currency is pinned to whatever Stripe billed it
-in (see `_apply`) so it can never appear to change based on where someone
-later happens to browse from.
+Currency is picked, never asked for: `detect_currency` geolocates the
+visitor's IP (ipapi.co) rather than reading Accept-Language — "coming from
+Brazil" is a location fact, not a language preference, and plenty of
+Brazilian setups run an English browser/OS, which made a language-based
+heuristic wrong in practice. The lookup result is cached on the session so a
+repeat page view doesn't re-hit the API, and Accept-Language is kept as a
+fallback for when the IP can't be geolocated at all (localhost/private
+addresses in dev, or the lookup service being unreachable) rather than
+guessing USD outright. Once a workspace has actually subscribed, its currency
+is pinned to whatever Stripe billed it in (see `_apply`) so it can never
+appear to change based on where someone later happens to browse from.
 """
 
 import datetime
+import ipaddress
+import logging
 import os
+import ssl
+import urllib.error
+import urllib.request
 from typing import Any
 
-from flask import request
+from flask import request, session
 import stripe
 
 from models import Subscription, Workspace, WorkspaceMember
+from services.ratelimit import client_ip
+
+try:
+    import certifi
+
+    _SSL_CTX: ssl.SSLContext | None = ssl.create_default_context(cafile=certifi.where())
+except ImportError:
+    _SSL_CTX = None
+
+log = logging.getLogger(__name__)
 
 
 # ── The catalogue ──────────────────────────────────────────────────────────
@@ -185,14 +204,60 @@ def _client() -> Any:
 
 # ── Currency ───────────────────────────────────────────────────────────────
 
+GEO_ENDPOINT = "https://ipapi.co/{ip}/country/"
+# Runs inline on a page render for anyone without a cached result yet, so this
+# is a hard cap, not the expected latency (ipapi.co typically answers in well
+# under a second) — a slow or dead lookup service must not hang the page.
+GEO_TIMEOUT = 2
 
-def detect_currency() -> str:
-    """"brl" for a visitor whose browser asks for Portuguese, else "usd".
 
-    Reads Accept-Language rather than geolocating the IP: no external call, no
-    added latency on the landing page, and close enough for a pricing display.
-    Must be called inside a Flask request context (every real caller is a
-    route or something rendered while handling one).
+def _is_geolocatable(ip: str) -> bool:
+    """False for addresses no geolocation service can place: localhost, LAN
+    addresses in dev, or anything before a reverse proxy sets X-Forwarded-For.
+    """
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return not (
+        addr.is_private
+        or addr.is_loopback
+        or addr.is_link_local
+        or addr.is_reserved
+        or addr.is_unspecified
+    )
+
+
+def _geolocate_country() -> str | None:
+    """Two-letter country code for the current request's IP, or None if it
+    can't be determined — an unresolvable address, a network hiccup, or
+    ipapi.co being down all fail this way rather than raising, since a broken
+    geolocation lookup must never break the page that's asking for a price.
+    """
+    ip = client_ip()
+    if not _is_geolocatable(ip):
+        return None
+    try:
+        req = urllib.request.Request(
+            GEO_ENDPOINT.format(ip=ip), headers={"User-Agent": "binders"}
+        )
+        with urllib.request.urlopen(req, timeout=GEO_TIMEOUT, context=_SSL_CTX) as r:
+            code = r.read().decode("utf-8", errors="replace").strip().upper()
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        # Falls back to Accept-Language (see detect_currency) — logged so a
+        # persistently failing lookup (bad egress rules, ipapi.co down) shows
+        # up somewhere instead of silently degrading forever.
+        log.warning("Currency geolocation failed for %s: %s", ip, e)
+        return None
+    if len(code) != 2 or not code.isalpha():
+        log.warning("Currency geolocation returned unexpected country code %r for %s", code, ip)
+        return None
+    return code
+
+
+def _currency_from_language() -> str:
+    """"brl" for a visitor whose browser asks for Portuguese, else "usd" — the
+    fallback for when the IP can't be geolocated at all.
     """
     header = request.headers.get("Accept-Language") or ""
     for tag in header.split(","):
@@ -200,6 +265,29 @@ def detect_currency() -> str:
         if lang.startswith("pt"):
             return "brl"
     return DEFAULT_CURRENCY
+
+
+def detect_currency() -> str:
+    """"brl" for a visitor geolocated to Brazil, else "usd".
+
+    Cached on the session so a repeat page view from the same browser doesn't
+    re-hit the geolocation API. Must be called inside a Flask request context
+    (every real caller is a route or something rendered while handling one).
+    """
+    cached = session.get("_currency")
+    if cached in CURRENCIES:
+        return cached
+
+    country = _geolocate_country()
+    if country == "BR":
+        currency = "brl"
+    elif country is not None:
+        currency = "usd"
+    else:
+        currency = _currency_from_language()
+
+    session["_currency"] = currency
+    return currency
 
 
 def active_currency(workspace: Workspace | None = None) -> str:
