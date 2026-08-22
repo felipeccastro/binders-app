@@ -60,7 +60,7 @@ def show() -> Any:
         workspace=g.workspace,
         subscription=subscription,
         plan_label=billing.plan_label(subscription),
-        team_price=billing.team_price_display(),
+        team_price=billing.team_price_display(billing.active_currency(g.workspace)),
         config_error=billing.config_error(),
         test_mode=billing.is_test_mode(),
     )

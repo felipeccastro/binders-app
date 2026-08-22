@@ -123,7 +123,7 @@ def create_app() -> Flask:
     def _team_only_message(feature: str) -> str:
         from services import billing
 
-        return billing.team_only_message(feature)
+        return billing.team_only_message(feature, getattr(g, "workspace", None))
 
     # Used by _partials/upgrade_nudge.html so a gate's wording lives in one
     # place (services/billing.py) whether it's flashed or rendered.
@@ -308,7 +308,10 @@ def create_app() -> Flask:
             from services import billing as billing_service
 
             return render_template(
-                "landing.html", team_price=billing_service.team_price_display()
+                "landing.html",
+                team_price=billing_service.team_price_display(
+                    billing_service.active_currency()
+                ),
             )
         spaces = user_workspaces(user)
         if not spaces:

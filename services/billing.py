@@ -28,18 +28,30 @@ Configure via env (see .env.example):
                             checked against the secret key so a test/live
                             mix-up surfaces as a warning, not a silent failure
     STRIPE_WEBHOOK_SECRET   required to accept webhooks (whsec_...)
-    STRIPE_PRICE_ID         optional — pin an exact Price instead of letting
-                            the sandbox auto-create one (required in live mode)
+    STRIPE_PRICE_ID_USD     optional — pin the exact USD Price instead of
+                            letting the sandbox auto-create one (required in
+                            live mode). STRIPE_PRICE_ID (no suffix) is still
+                            read as a fallback for this one.
+    STRIPE_PRICE_ID_BRL     optional — same, for the BRL Price
 
 Stripe Tax is deliberately NOT enabled (no `automatic_tax`): it collects
 nothing until there's an active tax registration, so turning it on before then
 would only look like tax is handled. Revisit before charging EU/US customers.
+
+Currency is picked, never asked for: `detect_currency` reads the visitor's
+Accept-Language header (a Portuguese browser gets BRL, everyone else gets
+USD) rather than an IP-geolocation lookup, trading a bit of accuracy for zero
+external calls and zero added latency on the landing page. Once a workspace
+has actually subscribed, its currency is pinned to whatever Stripe billed it
+in (see `_apply`) so it can never appear to change based on where someone
+later happens to browse from.
 """
 
 import datetime
 import os
 from typing import Any
 
+from flask import request
 import stripe
 
 from models import Subscription, Workspace, WorkspaceMember
@@ -48,11 +60,26 @@ from models import Subscription, Workspace, WorkspaceMember
 # ── The catalogue ──────────────────────────────────────────────────────────
 # One Product per plan the customer can pick (Free needs no Stripe object).
 TEAM_PRODUCT_NAME = "Binders Team"
-TEAM_PRICE_CENTS = 2000
-TEAM_CURRENCY = "usd"
-# Stable handle for the Team price, so the code never hardcodes a price id and
-# the sandbox and production can hold different ones.
-TEAM_LOOKUP_KEY = "binders_team_monthly"
+
+# One Price per currency for the same Team plan. Stable lookup-key handles, so
+# the code never hardcodes a price id and the sandbox and production can hold
+# different ones. `fallback_cents` only matters in test mode, where a missing
+# price is auto-created — it's never used once a real Price exists in Stripe.
+CURRENCIES = {
+    "usd": {
+        "price_env": "STRIPE_PRICE_ID_USD",
+        "lookup_key": "binders_team_monthly_usd",
+        "fallback_cents": 2000,
+        "symbol": "$",
+    },
+    "brl": {
+        "price_env": "STRIPE_PRICE_ID_BRL",
+        "lookup_key": "binders_team_monthly_brl",
+        "fallback_cents": 10000,
+        "symbol": "R$",
+    },
+}
+DEFAULT_CURRENCY = "usd"
 
 # Labels Checkout Sessions in the Dashboard so this flow can be compared with
 # any later one. Stripe asks for an 8-letter random suffix; keep it fixed here
@@ -156,30 +183,90 @@ def _client() -> Any:
     return _client_cache[1]
 
 
+# ── Currency ───────────────────────────────────────────────────────────────
+
+
+def detect_currency() -> str:
+    """"brl" for a visitor whose browser asks for Portuguese, else "usd".
+
+    Reads Accept-Language rather than geolocating the IP: no external call, no
+    added latency on the landing page, and close enough for a pricing display.
+    Must be called inside a Flask request context (every real caller is a
+    route or something rendered while handling one).
+    """
+    header = request.headers.get("Accept-Language") or ""
+    for tag in header.split(","):
+        lang = tag.split(";", 1)[0].strip().lower()
+        if lang.startswith("pt"):
+            return "brl"
+    return DEFAULT_CURRENCY
+
+
+def active_currency(workspace: Workspace | None = None) -> str:
+    """The currency to show — and, at checkout, to charge — for `workspace`.
+
+    A workspace that has already subscribed keeps the currency Stripe billed
+    it in (stamped onto `workspace.currency` by `_apply`), so its price never
+    appears to change just because an admin happens to browse from a
+    different country later. Anything before that first subscription —
+    including the checkout that creates it — goes by the current request.
+    """
+    if workspace is not None:
+        row = for_workspace(workspace)
+        if row.subscription_id:
+            stored = (workspace.currency or "").strip().lower()
+            if stored in CURRENCIES:
+                return stored
+    return detect_currency()
+
+
+def _format_amount(cents: int, currency: str) -> str:
+    """"$20" / "R$100" / "R$19,90" — the two currencies this app knows about,
+    without pulling in Babel for a decimal-separator convention."""
+    amount = cents / 100
+    symbol = CURRENCIES.get(currency, {}).get("symbol", "")
+    whole = amount == int(amount)
+    if whole:
+        return f"{symbol}{int(amount)}"
+    text = f"{amount:.2f}"
+    if currency == "brl":
+        text = text.replace(".", ",")
+    return f"{symbol}{text}"
+
+
 # ── The Team price ─────────────────────────────────────────────────────────
 
 _price_id_cache: dict[str, str] = {}
+_price_amount_cache: dict[str, tuple[int, str]] = {}
 
 
-def team_price_id() -> str:
-    """Resolve the Price to charge, creating it in a sandbox if it's missing.
+def team_price_id(currency: str = DEFAULT_CURRENCY) -> str:
+    """Resolve the Price to charge for `currency`, creating it in a sandbox if
+    it's missing.
 
-    Order: STRIPE_PRICE_ID, then the price carrying TEAM_LOOKUP_KEY, then (test
-    mode only) create the Product + Price. Live mode refuses to invent
-    catalogue objects — a production price should be a deliberate act in the
-    Dashboard, pinned via STRIPE_PRICE_ID or given the lookup key.
+    Order: the currency's STRIPE_PRICE_ID_* env var (STRIPE_PRICE_ID, no
+    suffix, is also honored for USD so an existing deploy keeps working),
+    then the price carrying that currency's lookup key, then (test mode only)
+    create the Product + Price. Live mode refuses to invent catalogue objects
+    — a production price should be a deliberate act in the Dashboard, pinned
+    via the env var or given the lookup key.
     """
-    pinned = (os.environ.get("STRIPE_PRICE_ID") or "").strip()
+    currency = currency if currency in CURRENCIES else DEFAULT_CURRENCY
+    cfg = CURRENCIES[currency]
+
+    pinned = (os.environ.get(cfg["price_env"]) or "").strip()
+    if not pinned and currency == "usd":
+        pinned = (os.environ.get("STRIPE_PRICE_ID") or "").strip()
     if pinned:
         return pinned
 
-    key = _secret_key() or ""
+    key = f"{_secret_key() or ''}:{currency}"
     if key in _price_id_cache:
         return _price_id_cache[key]
 
     client = _client()
     found = client.v1.prices.list(
-        {"lookup_keys": [TEAM_LOOKUP_KEY], "active": True, "limit": 1}
+        {"lookup_keys": [cfg["lookup_key"]], "active": True, "limit": 1}
     )
     if found.data:
         _price_id_cache[key] = found.data[0].id
@@ -187,8 +274,9 @@ def team_price_id() -> str:
 
     if not is_test_mode():
         raise BillingError(
-            "No Team price found in Stripe. Create a $20/month recurring price "
-            f"with lookup key “{TEAM_LOOKUP_KEY}”, or set STRIPE_PRICE_ID."
+            f"No Team price found in Stripe for {currency.upper()}. Create a "
+            f"recurring price with lookup key “{cfg['lookup_key']}”, or set "
+            f"{cfg['price_env']}."
         )
 
     product = client.v1.products.create(
@@ -200,10 +288,10 @@ def team_price_id() -> str:
     price = client.v1.prices.create(
         {
             "product": product.id,
-            "unit_amount": TEAM_PRICE_CENTS,
-            "currency": TEAM_CURRENCY,
+            "unit_amount": cfg["fallback_cents"],
+            "currency": currency,
             "recurring": {"interval": "month"},
-            "lookup_key": TEAM_LOOKUP_KEY,
+            "lookup_key": cfg["lookup_key"],
             # An archived price may still be holding the lookup key; take it.
             "transfer_lookup_key": True,
         }
@@ -212,12 +300,40 @@ def team_price_id() -> str:
     return price.id
 
 
-def team_price_display() -> str:
-    """"$20" — the headline number, from the same constant Stripe charges."""
-    dollars = TEAM_PRICE_CENTS / 100
-    symbol = "$" if TEAM_CURRENCY == "usd" else ""
-    whole = int(dollars)
-    return f"{symbol}{whole}" if dollars == whole else f"{symbol}{dollars:.2f}"
+def _price_amount(price_id: str, currency: str) -> tuple[int, str]:
+    """(cents, currency) for `price_id`, fetched once and cached for the life
+    of the process — same idea as `_price_id_cache` above: a Price is set once
+    in the Dashboard and isn't expected to change under a running server.
+    """
+    if price_id in _price_amount_cache:
+        return _price_amount_cache[price_id]
+    fallback = (CURRENCIES.get(currency) or CURRENCIES[DEFAULT_CURRENCY])["fallback_cents"]
+    try:
+        price = _client().v1.prices.retrieve(price_id)
+        cents = int(_get(price, "unit_amount") or fallback)
+        price_currency = _get(price, "currency") or currency
+    except stripe.StripeError:
+        cents, price_currency = fallback, currency
+    _price_amount_cache[price_id] = (cents, price_currency)
+    return _price_amount_cache[price_id]
+
+
+def team_price_display(currency: str = DEFAULT_CURRENCY) -> str:
+    """"$20" or "R$100" — the headline number, read from the actual Stripe
+    Price so the two currencies' displays can never drift from what Stripe
+    charges.
+    """
+    currency = currency if currency in CURRENCIES else DEFAULT_CURRENCY
+    try:
+        price_id = team_price_id(currency)
+        cents, price_currency = _price_amount(price_id, currency)
+    except (BillingError, stripe.StripeError):
+        # Not configured for this currency yet (e.g. BRL price missing in live
+        # mode), or Stripe itself is unreachable/misconfigured — this renders
+        # on the public landing page, so a Stripe hiccup must never take it
+        # down. Show a plausible number instead of a broken page.
+        cents, price_currency = CURRENCIES[currency]["fallback_cents"], currency
+    return _format_amount(cents, price_currency)
 
 
 # ── Local state ────────────────────────────────────────────────────────────
@@ -263,11 +379,12 @@ TEAM_ONLY_FEATURES = {
 SOLO_GATED_FEATURES = frozenset({"forms"})
 
 
-def team_only_message(feature: str) -> str:
+def team_only_message(feature: str, workspace: Workspace | None = None) -> str:
     """The one sentence shown at a gate — server flash and UI nudge alike."""
     what = TEAM_ONLY_FEATURES.get(feature, "This")
+    price = team_price_display(active_currency(workspace))
     return (
-        f"{what} is part of the Team plan — {team_price_display()}/month for a "
+        f"{what} is part of the Team plan — {price}/month for a "
         f"team of any size, with unlimited client logins."
     )
 
@@ -282,7 +399,7 @@ def gate(workspace: Workspace, feature: str) -> str | None:
         return None
     if feature in SOLO_GATED_FEATURES and not is_solo(workspace):
         return None
-    return team_only_message(feature)
+    return team_only_message(feature, workspace)
 
 
 # ── One-person workspaces ──────────────────────────────────────────────────
@@ -361,6 +478,7 @@ def start_checkout(
 
     client = _client()
     customer = _ensure_customer(row, workspace, email)
+    currency = active_currency(workspace)
     try:
         session = client.v1.checkout.sessions.create(
             {
@@ -369,7 +487,7 @@ def start_checkout(
                 # No payment_method_types: Stripe picks the eligible methods
                 # from the Dashboard settings, which converts better than
                 # hardcoding cards.
-                "line_items": [{"price": team_price_id(), "quantity": 1}],
+                "line_items": [{"price": team_price_id(currency), "quantity": 1}],
                 "client_reference_id": f"workspace:{workspace.id}",
                 "subscription_data": {
                     "metadata": {
@@ -459,6 +577,23 @@ def _period_end(stripe_subscription: Any) -> datetime.datetime | None:
     return datetime.datetime.fromtimestamp(int(stamp))
 
 
+def _subscription_currency(stripe_subscription: Any) -> str | None:
+    """The currency Stripe is actually billing this subscription in, if any.
+
+    Read the same defensive way `_period_end` reads its field: the top-level
+    `currency` on current API versions, falling back to the first item's price
+    on older ones.
+    """
+    currency = _get(stripe_subscription, "currency")
+    if not currency:
+        items = _get(stripe_subscription, "items")
+        for item in _get(items, "data") or []:
+            currency = _get(_get(item, "price"), "currency")
+            if currency:
+                break
+    return str(currency).lower() if currency else None
+
+
 def _row_for_stripe_subscription(stripe_subscription: Any) -> Subscription | None:
     """Find the local row a Stripe subscription belongs to.
 
@@ -497,6 +632,15 @@ def _apply(row: Subscription, stripe_subscription: Any) -> Subscription:
     )
     row.updated_at = datetime.datetime.now()
     row.save()
+
+    # Pin the workspace to whatever currency Stripe actually billed it in, so
+    # `active_currency` stops guessing from the request once there's a real
+    # answer — see its docstring.
+    currency = _subscription_currency(stripe_subscription)
+    if currency in CURRENCIES and (row.workspace.currency or "").lower() != currency:
+        row.workspace.currency = currency.upper()
+        row.workspace.save()
+
     return row
 
 
