@@ -12,7 +12,8 @@
 . logo
 . starter
 . backblaze
-- stripe2
+. stripe test
+- stripe brl/usd price ids
 - archive/restore
 - backup
 - launch
