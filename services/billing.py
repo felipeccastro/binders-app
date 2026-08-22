@@ -205,6 +205,12 @@ def _client() -> Any:
 # ── Currency ───────────────────────────────────────────────────────────────
 
 GEO_ENDPOINT = "https://ipapi.co/{ip}/country/"
+# No IP in the path: geolocates whoever is making *this* HTTP call. Useless in
+# production (that's always this server, not the visitor), but on a laptop
+# running the dev server with no reverse proxy in front of it, the visitor's
+# address is unroutable localhost/LAN — this instead resolves to wherever the
+# laptop's own connection actually is, which is what local testing needs.
+GEO_SELF_ENDPOINT = "https://ipapi.co/country/"
 # Runs inline on a page render for anyone without a cached result yet, so this
 # is a hard cap, not the expected latency (ipapi.co typically answers in well
 # under a second) — a slow or dead lookup service must not hang the page.
@@ -230,17 +236,14 @@ def _is_geolocatable(ip: str) -> bool:
 
 def _geolocate_country() -> str | None:
     """Two-letter country code for the current request's IP, or None if it
-    can't be determined — an unresolvable address, a network hiccup, or
-    ipapi.co being down all fail this way rather than raising, since a broken
-    geolocation lookup must never break the page that's asking for a price.
+    can't be determined — a network hiccup or ipapi.co being down fails this
+    way rather than raising, since a broken geolocation lookup must never
+    break the page that's asking for a price.
     """
     ip = client_ip()
-    if not _is_geolocatable(ip):
-        return None
+    url = GEO_ENDPOINT.format(ip=ip) if _is_geolocatable(ip) else GEO_SELF_ENDPOINT
     try:
-        req = urllib.request.Request(
-            GEO_ENDPOINT.format(ip=ip), headers={"User-Agent": "binders"}
-        )
+        req = urllib.request.Request(url, headers={"User-Agent": "binders"})
         with urllib.request.urlopen(req, timeout=GEO_TIMEOUT, context=_SSL_CTX) as r:
             code = r.read().decode("utf-8", errors="replace").strip().upper()
     except (urllib.error.URLError, TimeoutError, OSError) as e:
