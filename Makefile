@@ -9,10 +9,22 @@
 #
 # Override any setting inline, e.g.:  make db-start DB_MODE=local PG_PORT=5444
 
-.PHONY: help db-start db-stop db-restart db-status db-logs db-shell db-destroy db-migrate
+.PHONY: run dev help db-start db-stop db-restart db-status db-logs db-shell db-destroy db-migrate
+
+# Default target: bare `make` starts the production server (gunicorn), same
+# command Render's start command runs. Migrations are NOT applied here — run
+# `make db-migrate` first (see README's Deployment section).
+run:
+	gunicorn app:app --bind 0.0.0.0:$${PORT:-5000} --workers 2 --worker-class gthread --threads 4 --timeout 120
+
+# Local dev server: auto-reload, auto-migrate, debug mode.
+dev:
+	python3 app.py
 
 help:
 	@echo "Targets:"
+	@echo "  run         Start the production server (gunicorn) — this is the default"
+	@echo "  dev         Start the local dev server (python app.py, auto-reload)"
 	@echo "  db-start    Start Postgres (Docker if up, else local pg_ctl cluster)"
 	@echo "  db-stop     Stop Postgres"
 	@echo "  db-restart  Restart Postgres"

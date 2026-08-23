@@ -56,7 +56,8 @@ cp .env.example .env
 #   edit .env to add OpenAI/Ollama, Postmark, Google OAuth, SECRET_KEY, etc.
 
 # 4. Run
-python app.py
+make dev
+# (equivalent to `python app.py`)
 ```
 
 The app starts on **http://localhost:5000** (host `0.0.0.0`, port `5000`,
@@ -65,6 +66,8 @@ created automatically on first run — there is no separate migration step.
 
 > You can also run it with `flask run`, but `python app.py` is the supported
 > path: its `__main__` block initializes the database and applies migrations.
+> Bare `make` (no `dev`) starts the production server instead — see
+> Deployment below.
 
 ### First run
 
@@ -81,8 +84,13 @@ disable `debug`, no hardening against slow clients). In production, run
 `app:app` under gunicorn instead:
 
 ```bash
+make run
+# equivalent to:
 gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --worker-class gthread --threads 4 --timeout 120
 ```
+
+This is what Render's start command should run (`$PORT` defaults to `5000`
+when unset, e.g. for a local smoke test).
 
 - `--worker-class gthread --threads 4` mirrors the dev server's
   `threaded=True`: a long request (e.g. a slow LLM call) shouldn't block other
