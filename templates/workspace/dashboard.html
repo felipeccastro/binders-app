@@ -1,6 +1,9 @@
 {% extends '_layouts/shell.html' %}
 {% set nav_active = 'dashboard' %}
 {% block title %}Dashboard — {{ workspace.name }}{% endblock %}
+{# Status-summary counts shift as cards move between binders; skip the cache
+   so a revisit doesn't show a stale count. #}
+{% block cache_control %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
 
 {% set widget_labels = {
   'assigned_me':    'Assigned to me',

@@ -1,5 +1,8 @@
 {% extends '_layouts/shell.html' %}
 {% block title %}Chat — {{ workspace.name }}{% endblock %}
+{# Same reasoning as the old prerendering exclusion: chat history mutates
+   constantly, so a restored snapshot would show stale messages. #}
+{% block cache_control %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
 
 {% block main %}
 <header class="page-header">

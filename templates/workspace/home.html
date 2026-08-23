@@ -1,6 +1,9 @@
 {% extends '_layouts/shell.html' %}
 {% set nav_active = 'home' %}
 {% block title %}Home — {{ workspace.name }}{% endblock %}
+{# Status-group counts and the "what happened since you were last here" feed
+   are the whole point of this page; skip the cache so they never go stale. #}
+{% block cache_control %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
 
 {# The client portal home. Fixed layout, zero configuration: the client never
    arranges widgets, they just get the four answers they came for — what needs

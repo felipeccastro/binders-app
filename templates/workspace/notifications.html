@@ -1,6 +1,10 @@
 {% extends '_layouts/shell.html' %}
 {% set nav_active = 'notifications' %}
 {% block title %}Notifications — {{ workspace.name }}{% endblock %}
+{# Unread state changes from other actions (mark-all-read, new activity);
+   skip the cache so a revisit doesn't show already-read notifications as
+   unread or vice versa. #}
+{% block cache_control %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
 
 {% block main %}
 <header class="page-header">

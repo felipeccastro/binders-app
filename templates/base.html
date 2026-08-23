@@ -7,11 +7,14 @@
      non-prerendered chat page would briefly show the default white canvas
      when paint-holding expires before our stylesheet applies. #}
   <meta name="color-scheme" content="dark">
-  {# Turbo always fetches fresh and never restores a cached snapshot. This is
-     deliberate: the app's data mutates constantly (boards, chat, counts) and
-     a restored snapshot would show stale state — the same staleness that made
-     us exclude chat from the old prerendering setup. #}
-  <meta name="turbo-cache-control" content="no-cache">
+  {# Most pages get Turbo's normal snapshot cache, which is what shows an
+     instant preview of the last-seen page while a fresh response loads on
+     slow connections. Pages whose primary content mutates constantly enough
+     that a restored snapshot would actively mislead (boards, chat, the
+     workspace count/activity views) override this block to opt back out —
+     the same staleness that made us exclude chat from the old prerendering
+     setup. #}
+  {% block cache_control %}{% endblock %}
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}Binders{% endblock %}</title>
