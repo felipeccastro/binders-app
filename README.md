@@ -73,6 +73,27 @@ creates their account and their first workspace (optionally from a starter
 template). After that, additional people join by **invitation** (or, if Google
 sign-in is enabled, by signing in with Google).
 
+## Deployment
+
+`python app.py` runs Flask's builtin dev server — fine for local work, not
+meant to be exposed publicly (single-threaded request handling once you
+disable `debug`, no hardening against slow clients). In production, run
+`app:app` under gunicorn instead:
+
+```bash
+gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --worker-class gthread --threads 4 --timeout 120
+```
+
+- `--worker-class gthread --threads 4` mirrors the dev server's
+  `threaded=True`: a long request (e.g. a slow LLM call) shouldn't block other
+  users. Tune worker/thread counts to the host's CPU and expected concurrency.
+- `create_app()` wires up the database connection on import, so gunicorn's
+  import of `app:app` is enough to get a live DB — but it does **not** run
+  migrations (only the `python app.py` `__main__` block does that). Run
+  `make db-migrate` as a separate deploy step before starting gunicorn.
+- Set `SECRET_KEY` and `PUBLIC_BASE_URL` (see Configuration below) — both
+  default to dev-only fallbacks.
+
 ---
 
 ## Configuration

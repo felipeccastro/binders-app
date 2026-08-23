@@ -18,3 +18,7 @@ stripe>=15.5
 # Backblaze B2 attachment storage (services/storage.py), via B2's
 # S3-compatible API. Only required when STORAGE_BACKEND=b2.
 boto3>=1.34
+# Production WSGI server. Flask's builtin dev server (used by `python app.py`)
+# is single-purpose and not meant to be exposed publicly; gunicorn is what
+# Render's start command runs instead. See README's Deployment section.
+gunicorn>=22.0
