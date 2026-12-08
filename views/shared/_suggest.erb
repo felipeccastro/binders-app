@@ -1,0 +1,20 @@
+<% if @hits.empty? && @actions.empty? %>
+  <p class="suggest-empty">Press Enter to run “<%= @q %>” as a command.</p>
+<% else %>
+  <% @hits.group_by(&:kind).each do |kind, hits| %>
+    <h3 class="suggest-group" data-entity="<%= kind %>"><%= entity_label(kind) %></h3>
+    <% hits.each do |hit| %>
+      <a role="option" class="suggest-item" href="<%= hit.record.link %>" data-entity="<%= kind %>">
+        <strong><%= hit.record.to_label %></strong>
+        <%== status_tape(hit.record.try(:status)) %>
+        <% if hit.snippet.present? %><small><%== hit.snippet %></small><% end %>
+      </a>
+    <% end %>
+  <% end %>
+  <% if @actions.any? %>
+    <h3 class="suggest-group">Actions</h3>
+    <% @actions.each do |a| %>
+      <a role="option" class="suggest-item" href="<%= a.path %>" data-action="<%= a.name %>"><strong><%= a.title %></strong><small><%= a.description %></small></a>
+    <% end %>
+  <% end %>
+<% end %>

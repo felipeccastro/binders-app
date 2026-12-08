@@ -1,0 +1,4 @@
+<div class="narrow">
+  <% if @record %><a class="crumb" href="<%= @record.link %>">← <%= @record.to_label %></a><% end %>
+  <%== partial :action_form, action: @action, prefill: @prefill || {}, error: @error %>
+</div>

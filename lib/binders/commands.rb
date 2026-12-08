@@ -1,0 +1,99 @@
+# frozen_string_literal: true
+
+module Binders
+  # The omnibar's answer is a list of blocks rendered inline on the current page
+  # (never a chat thread). Blocks:
+  #
+  #   { type: "records", entity:, title:, records: [...] }
+  #   { type: "form", action:, title:, prefill: {}, note: }
+  #   { type: "custom_form", title:, fields: [...], steps: [...], token: }
+  #   { type: "text", markdown: }
+  #
+  # `Commands.interpret` handles everyday phrasings without any AI, so the app
+  # works fully offline; anything it doesn't recognise goes to `AI.interpret`.
+  module Commands
+    ENTITY = /(clients?|requests?|agents?)/
+
+    module_function
+
+    def answer(m, q, uploads: [])
+      q = q.to_s.strip
+      return import_blocks(m, uploads) if uploads.any?(&:csv?) && (q.empty? || q.match?(/import/i))
+      return attach_blocks(m, uploads, q) if uploads.any? && (q.empty? || q.match?(/\battach\b/i))
+      interpret(m, q) || AI.interpret(m, q, uploads:) || fallback(m, q)
+    end
+
+    def interpret(m, q)
+      s = q.downcase.squish
+      if (md = s.match(/\A(?:create|new|add|make)\s+(?:an?\s+)?(agent|client|request)\b(?:\s+(?:named|called|for|titled))?\s*(.*)\z/))
+        return create_form(m, md[1], q[(q.length - md[2].length)..].to_s.strip)
+      end
+      if (md = s.match(/\A(?:show\s+|list\s+)?(?:(last|latest|recent|newest|oldest|first)\s+)?(\d+)?\s*(open|urgent|high|low|unassigned)?\s*#{ENTITY}(?:\s+(?:in|with status|status|tagged|with tag)\s+([\w-]+))?\z/))
+        return list_blocks(m, md)
+      end
+      if (action = Actions.available_to(m).find { s == _1.title.downcase || s == _1.name.to_s.tr("_", " ") })
+        return [{ type: "form", action: action.name, title: action.title, prefill: {} }] if action.mutating
+      end
+      nil
+    end
+
+    def list_blocks(m, md)
+      order_word, count, adjective, entity, qualifier = md.captures
+      entity = entity.pluralize
+      filters = { "limit" => (count || 10).to_i, "order" => order_word == "oldest" || order_word == "first" ? "oldest" : "newest" }
+      case adjective
+      when "open" then filters["open"] = "true"
+      when "urgent", "high", "low" then filters["priority"] = adjective
+      end
+      if qualifier
+        statuses = Binders.entity(entity)::STATUSES
+        statuses.include?(qualifier) ? filters["status"] = qualifier : filters["tag"] = qualifier
+      end
+      records = Actions.query(m, entity, filters).to_a
+      records = records.select { _1.agent_id.nil? } if adjective == "unassigned"
+      title = [order_word&.capitalize || "Latest", adjective, entity, qualifier && "· #{qualifier}"].compact.join(" ")
+      [{ type: "records", entity:, title:, records: }]
+    end
+
+    def create_form(m, kind, rest)
+      action = Actions[:"create_#{kind}"]
+      return [{ type: "text", markdown: "You can't #{action.title.downcase}." }] unless action.allowed?(m)
+      key = kind == "request" ? "title" : "name"
+      prefill = {}
+      if kind == "request" && (md = rest.match(/\A(.+?)\s+for\s+(.+)\z/i)) && (c = Client.visible_to(m).find_by("lower(name) = ?", md[2].downcase))
+        prefill = { "title" => md[1], "client_id" => c.id }
+      elsif rest.present?
+        prefill[key] = rest
+      end
+      [{ type: "form", action: action.name, title: action.title, prefill: }]
+    end
+
+    def import_blocks(m, uploads)
+      return [{ type: "text", markdown: "Only staff can import records." }] unless m.staff?
+      uploads.select(&:csv?).map do |u|
+        header = File.open(u.path, &:gets).to_s.downcase
+        guess = { "agents" => /bio|roles|report/, "requests" => /title|priority|slug/ }.find { |_, re| header.match?(re) }&.first || "clients"
+        { type: "import", upload: u, entity: guess, title: "Import #{u.filename}" }
+      end
+    end
+
+    def attach_blocks(m, uploads, _q)
+      [{ type: "attach", uploads:, title: "Attach #{uploads.size} #{"file".pluralize(uploads.size)}" }]
+    end
+
+    def fallback(m, q)
+      hits = Search.query(m, q)
+      actions = Actions.search(m, q)
+      blocks = []
+      blocks << { type: "hits", title: "Matches for “#{q}”", hits: } if hits.any?
+      actions.each { |a| blocks << { type: "form", action: a.name, title: a.title, prefill: {} } if a.mutating }
+      blocks << { type: "text", markdown: tips(q) } if blocks.empty?
+      blocks
+    end
+
+    def tips(q)
+      ai = AI.enabled? ? "" : " Set `ANTHROPIC_API_KEY` to let the omnibar handle free-form requests."
+      "Nothing matched “#{q}”. Try *last 10 clients*, *open requests*, *create agent Ana Lima*, or *requests tagged web*.#{ai}"
+    end
+  end
+end

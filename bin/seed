@@ -1,0 +1,84 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Fills a demo org. `bin/seed --reset` wipes the database first.
+# Sign in afterwards as admin@example.com or demo@example.com / password123
+# (also ana@example.com as an agent and client@example.com as a client).
+require_relative "../lib/binders"
+Binders::Database.connect!
+
+Binders::Database.reset! if ARGV.include?("--reset")
+
+abort "Already seeded (admin@example.com exists). Use --reset to start over." if User.exists?(email: "admin@example.com")
+
+ActiveRecord::Base.transaction do
+  org = Org.create!(name: "Northwind Studio")
+  admin = User.create!(name: "Morgan Reyes", email: "admin@example.com", phone: "+1 555 0100", password: "password123")
+  Current.membership = Membership.create!(user: admin, org:, role: "admin")
+
+  lead = Agent.create!(org:, name: "Ana Lima", roles: "Account lead, Strategy", email: "ana@example.com", phone: "+1 555 0101",
+                       tags: "senior", bio: "Ten years running brand programs for **hospitality** and *retail* clients.")
+  bo = Agent.create!(org:, name: "Bo Chen", roles: "Designer", email: "bo@example.com", report_to: lead, tags: "design")
+  sam = Agent.create!(org:, name: "Sam Okafor", roles: "Developer", email: "sam@example.com", report_to: lead, status: "away")
+
+  clients = [
+    ["Harbor Coffee Co.", "active", lead, "Priya Shah", "Three-location roaster refreshing packaging and site."],
+    ["Fieldnote Legal", "onboarding", bo, "Dan Morris", "Boutique firm, needs a calmer website and intake forms."],
+    ["Juniper Clinics", "proposal", lead, "Lee Park", "Regional clinics evaluating a patient comms overhaul."],
+    ["Atlas Outdoor", "lead", nil, "Rosa Diaz", "Inbound lead from the outdoor trade show."],
+    ["Copperline Bikes", "paused", sam, "Theo Grant", "Paused e-commerce rebuild until spring."]
+  ].map do |name, status, agent, contact, desc|
+    c = Client.create!(org:, name:, agent:, contact:, description: desc, email: "#{contact.split.first.downcase}@#{name.parameterize.split("-").first}.test",
+                       website: "#{name.parameterize.split("-").first}.test", phone: "+1 555 01#{rand(10..99)}")
+    Client::STATUSES.take_while { _1 != status }.drop(1).each { c.update!(status: _1) }
+    c.update!(status:)
+    c.onboarding_steps.limit(Client::STATUSES.index(status)).update_all(done: true)
+    c
+  end
+
+  [
+    ["Seasonal packaging refresh", clients[0], bo, "in_progress", "high", "Designer", "Packaging", "print, brand"],
+    ["Wholesale order portal", clients[0], sam, "triaged", "normal", "Developer", "Web", "web"],
+    ["Intake form redesign", clients[1], bo, "new", "urgent", "Designer", "Website", "web, forms"],
+    ["Patient SMS reminders proposal", clients[2], lead, "waiting", "normal", "Strategy", "Comms", "proposal"],
+    ["Trade show follow-up deck", clients[3], nil, "new", "low", nil, nil, "sales"]
+  ].each do |title, client, agent, status, priority, role, project, tags|
+    r = Request.create!(org:, title:, client:, agent:, priority:, role:, project:, tags:,
+                        description: "## Goal\n#{title} for **#{client.name}**.\n\n- [x] Kickoff notes\n- [ ] First draft\n- [ ] Review")
+    r.update!(status:) unless status == "new"
+    ["Gather references", "First draft", "Client review"].each_with_index { |t, i| r.tasks.create!(title: t, position: i, done: i.zero?) }
+  end
+
+  ana_user = User.create!(name: "Ana Lima", email: "ana@example.com", password: "password123")
+  Membership.create!(user: ana_user, org:, role: "agent", agent: lead)
+  client_user = User.create!(name: "Priya Shah", email: "client@example.com", password: "password123")
+  Membership.create!(user: client_user, org:, role: "client", client: clients[0])
+  clients[0].messages.create!(org:, user: admin, direction: "outbound", body: "Hi Priya — first packaging concepts land Friday.", filter_verdict: "pass")
+  clients[0].messages.create!(org:, user: client_user, direction: "inbound", body: "Great, thanks! Can we include the cold brew can?", filter_verdict: "pass")
+
+  # Demo account: an admin with its own agent, clients and requests to click through.
+  demo = User.create!(name: "Demo User", email: "demo@example.com", password: "password123")
+  Membership.create!(user: demo, org:, role: "admin")
+  demo_agent = Agent.create!(org:, name: "Dee Demo", roles: "Account manager", email: "dee@example.com", phone: "+1 555 0110",
+                             tags: "demo", report_to: lead, bio: "The demo agent. Try **assigning** requests or messaging a client.")
+  demo_clients = [
+    ["Demo Bakery", "active", "Jo Baker", "Neighborhood bakery launching online preorders."],
+    ["Demo Dental", "qualified", "Sam Molar", "Two-chair practice that wants a booking page."]
+  ].map do |name, status, contact, desc|
+    c = Client.create!(org:, name:, agent: demo_agent, contact:, description: desc, email: "#{contact.split.first.downcase}@#{name.parameterize}.test")
+    c.update!(status:)
+    c
+  end
+  [
+    ["Demo preorder form", demo_clients[0], "in_progress", "high", "web, demo"],
+    ["Demo holiday menu flyer", demo_clients[0], "new", "normal", "print, demo"],
+    ["Demo booking page", demo_clients[1], "triaged", "urgent", "web, demo"]
+  ].each do |title, client, status, priority, tags|
+    r = Request.create!(org:, title:, client:, agent: demo_agent, priority:, tags:,
+                        description: "Demo request for **#{client.name}**.\n\n- [ ] Draft\n- [ ] Review")
+    r.update!(status:) unless status == "new"
+    r.tasks.create!(title: "Draft", position: 0)
+  end
+end
+
+puts "Seeded. Sign in as demo@example.com or admin@example.com / password123 (agent: ana@example.com, client: client@example.com)."

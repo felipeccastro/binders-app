@@ -1,0 +1,56 @@
+<% r = @record %>
+<%== partial :record_head, record: r %>
+
+<tab-nav data-entity="requests">
+  <a href="#overview">Overview</a>
+  <a href="#tasks">Tasks <small><%= r.tasks.count(&:done) %>/<%= r.tasks.size %></small></a>
+  <a href="#attachments">Attachments <small><%= r.attachments.size %></small></a>
+  <a href="#history">History</a>
+</tab-nav>
+
+<section id="overview" class="sheet">
+  <dl class="facts">
+    <div><dt>Client</dt><dd><% if r.client %><%== m.staff? ? %(<a href="#{r.client.link}">#{Rack::Utils.escape_html(r.client.name)}</a>) : Rack::Utils.escape_html(r.client.name) %><% else %>—<% end %></dd></div>
+    <div><dt>Agent</dt><dd><% if r.agent %><%== m.staff? ? %(<a href="#{r.agent.link}">#{Rack::Utils.escape_html(r.agent.name)}</a>) : Rack::Utils.escape_html(r.agent.name) %><% else %>Unassigned<% end %></dd></div>
+    <div><dt>Role</dt><dd><%= r.role.presence || "—" %></dd></div>
+    <div><dt>Project</dt><dd><%= r.project.presence || "—" %></dd></div>
+    <div><dt>Slug</dt><dd><code><%= r.slug %></code></dd></div>
+    <div><dt>Opened</dt><dd><%== ago(r.created_at) %></dd></div>
+  </dl>
+  <div class="prose"><%== md(r.description.presence || "_No description yet._") %></div>
+</section>
+
+<section id="tasks" class="sheet">
+  <h2 class="sheet-h">Tasks</h2>
+  <% if r.tasks.empty? %><p class="empty">No tasks yet — break the work into steps.</p><% end %>
+  <ul class="checklist">
+    <% r.tasks.each do |t| %>
+      <li class="<%= "done" if t.done %>">
+        <% if m.staff? %>
+          <form method="post" action="/tasks/<%= t.id %>/toggle" data-toggle><%== csrf_field %>
+            <button class="check-btn" aria-pressed="<%= t.done %>"><span class="box" aria-hidden="true"></span><%= t.title %><% if t.due_on %> <small>due <%= t.due_on.strftime("%b %-d") %></small><% end %></button>
+          </form>
+        <% else %>
+          <span class="box" aria-hidden="true"></span><%= t.title %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+  <% if m.staff? %>
+    <form class="inline-form" method="post" action="/requests/<%= r.slug %>/tasks"><%== csrf_field %>
+      <label class="grow"><span class="visually-hidden">Task</span><input name="title" placeholder="Add a task" required></label>
+      <label><span class="visually-hidden">Due</span><input type="date" name="due_on"></label>
+      <button class="btn ghost">Add task</button>
+    </form>
+  <% end %>
+</section>
+
+<section id="attachments" class="sheet">
+  <h2 class="sheet-h">Attachments</h2>
+  <%== partial :documents, files: r.attachments, upload_to: "/requests/#{r.slug}/documents", empty: "No attachments. Drop files here, or onto the omnibar." %>
+</section>
+
+<section id="history" class="sheet">
+  <h2 class="sheet-h">History</h2>
+  <%== partial :timeline, events: (m.client? ? r.events.where(kind: %w[created status]) : r.events).includes(:user), record: r %>
+</section>

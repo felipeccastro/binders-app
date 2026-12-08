@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+# Boot file: loads gems, connects the database, loads the domain.
+# Everything (app, console, tests, seeds) starts with `require_relative "lib/binders"`.
+
+# ActiveRecord parses DATABASE_URL on load and only understands `sqlite3:path`,
+# so accept the friendlier `sqlite://path` and translate it first.
+ENV["DATABASE_URL"] = ENV["DATABASE_URL"].sub(%r{\Asqlite3?://}, "sqlite3:") if ENV["DATABASE_URL"]&.start_with?("sqlite")
+
+require "active_record"
+require "active_support/all"
+require "securerandom"
+require "json"
+require "csv"
+require "fileutils"
+
+module Binders
+  ROOT = File.expand_path("..", __dir__)
+
+  def self.root(*parts) = File.join(ROOT, *parts)
+  def self.uploads_dir = ENV.fetch("UPLOADS_DIR", root("data", "uploads"))
+  def self.secret = ENV["SESSION_SECRET"] || (@secret ||= load_or_create_secret)
+
+  def self.load_or_create_secret
+    path = root("data", ".session_secret")
+    return File.read(path) if File.exist?(path)
+    FileUtils.mkdir_p(File.dirname(path))
+    SecureRandom.hex(64).tap { File.write(path, _1) }
+  end
+end
+
+require_relative "binders/database"
+require_relative "binders/markdown"
+require_relative "binders/fields"
+require_relative "binders/models"
+require_relative "binders/search"
+require_relative "binders/actions"
+require_relative "binders/commands"
+require_relative "binders/ai"
+require_relative "binders/message_filter"
+require_relative "binders/csv_io"

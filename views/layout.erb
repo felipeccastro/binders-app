@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-page="<%= @home ? "home" : (@record ? "detail" : "list") %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="csrf-token" content="<%= csrf_token %>">
+  <meta name="color-scheme" content="dark light">
+  <title><%= [@title || @record&.to_label || (@entity && entity_label(@entity)), m&.org&.name || "Binders"].compact.join(" · ") %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Martian+Mono:wght@400;600&family=Schibsted+Grotesk:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="/lib.css">
+  <script src="/lib.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Binders home">
+      <binder-rings aria-hidden="true"><i></i><i></i><i></i></binder-rings>
+      <span>Binders</span>
+      <% if m %><small><%= m.org.name %></small><% end %>
+    </a>
+    <% if m&.staff? %>
+      <nav class="primary" aria-label="Sections">
+        <a href="/clients" data-entity="clients" <%== 'aria-current="page"' if nav_active?("/clients") %>>Clients</a>
+        <a href="/requests" data-entity="requests" <%== 'aria-current="page"' if nav_active?("/requests") %>>Requests</a>
+        <a href="/agents" data-entity="agents" <%== 'aria-current="page"' if nav_active?("/agents") %>>Agents</a>
+      </nav>
+    <% end %>
+    <% if m %>
+      <a class="profile-link" href="/profile" title="Profile, password and organizations">
+        <span class="avatar"><%= current_user.name.split.map(&:first).first(2).join.upcase %></span>
+        <span class="profile-name"><%= current_user.name.split.first %></span>
+        <% if unread_count > 0 %><span class="dot" aria-label="<%= unread_count %> unread notifications"><%= unread_count %></span><% end %>
+      </a>
+    <% end %>
+  </header>
+
+  <% if m && !@home %>
+    <%== partial :omnibar, size: "compact" %>
+  <% end %>
+
+  <main id="main">
+    <% if flash %><flash-note role="status"><%= flash %></flash-note><% end %>
+    <%== yield %>
+  </main>
+</body>
+</html>

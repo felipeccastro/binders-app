@@ -1,0 +1,46 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# A REPL with every entity loaded. Examples:
+#
+#   Client.where(status: "lead").count
+#   Request.unresolved.where(priority: "urgent").pluck(:title)
+#   Agent.find_by(name: "Ana Lima").clients
+#   as "admin@example.com"                 # act as someone (scopes + actions)
+#   visible(Client).count                  # what that person can see
+#   run :create_agent, name: "Bo Chen"     # any registered action
+#   search "logo"                          # full-text search
+#   sql "SELECT status, count(*) FROM clients GROUP BY 1"
+require_relative "../lib/binders"
+require "irb"
+
+Binders::Database.connect!
+
+module ConsoleHelpers
+  def as(email_or_user, org: nil)
+    user = email_or_user.is_a?(User) ? email_or_user : User.find_by!(email: email_or_user.to_s.downcase)
+    mem = org ? user.memberships.find_by!(org_id: org.is_a?(Org) ? org.id : org) : user.memberships.first!
+    Current.membership = mem
+    puts "Acting as #{user.name} (#{mem.role}) in #{mem.org.name}"
+    mem
+  end
+
+  def me = Current.membership || raise("Call `as \"email\"` first")
+  def visible(model) = model.visible_to(me)
+  def run(action, **params) = Binders::Actions.run(action, me, params)
+  def search(q) = Binders::Search.query(me, q).map { "#{_1.kind}: #{_1.record.to_label}" }
+  def sql(query) = ActiveRecord::Base.connection.select_all(query).to_a
+  def entities = Binders::ENTITIES
+  def actions = Binders::Actions::REGISTRY.values.map { "#{_1.name} — #{_1.description}" }
+end
+include ConsoleHelpers
+
+puts "Binders console · #{Binders::Database.url.sub(/:[^:@\/]+@/, ":***@")}"
+puts "Entities: #{Binders::ENTITIES.values.map(&:name).join(", ")} (+ User, Org, Membership, Task, Event, Message…)"
+puts "Helpers: as, me, visible, run, search, sql, actions"
+if (admin = Membership.find_by(role: "admin"))
+  Current.membership = admin
+  puts "Acting as #{admin.user.email} (admin). Use `as \"email\"` to switch."
+end
+ARGV.clear
+IRB.start(__FILE__)

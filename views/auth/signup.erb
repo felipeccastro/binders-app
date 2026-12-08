@@ -1,0 +1,11 @@
+<form method="post" action="/signup" class="auth-card">
+  <input type="hidden" name="authenticity_token" value="<%= csrf_token %>">
+  <h1>Set up your business</h1>
+  <% if @error %><p class="form-error" role="alert"><%= @error %></p><% end %>
+  <div class="field"><label for="s-org">Business name</label><input id="s-org" name="org" value="<%= params[:org] %>" required autofocus></div>
+  <div class="field"><label for="s-name">Your name</label><input id="s-name" name="name" value="<%= params[:name] %>" required autocomplete="name"></div>
+  <div class="field"><label for="s-email">Email</label><input id="s-email" type="email" name="email" value="<%= params[:email] %>" required autocomplete="email"></div>
+  <div class="field"><label for="s-pass">Password</label><input id="s-pass" type="password" name="password" minlength="8" required autocomplete="new-password"><small class="hint">At least 8 characters.</small></div>
+  <button class="btn primary block">Create my binder</button>
+  <p class="hint">Already have an account? <a href="/login">Sign in</a></p>
+</form>

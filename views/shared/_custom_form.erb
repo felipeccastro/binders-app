@@ -1,0 +1,23 @@
+<form class="record-form custom" method="post" action="/custom" data-inline>
+  <%== csrf_field %>
+  <input type="hidden" name="token" value="<%= block[:token] %>">
+  <header>
+    <h2 class="block-title"><%= block[:title] %> <status-tape data-value="generated">generated</status-tape></h2>
+    <% if block[:note].present? %><p class="hint"><%= block[:note] %></p><% end %>
+  </header>
+  <div class="field-grid">
+    <% block[:fields].each do |fd| %>
+      <% f = Binders::Fields::Field.new(fd["name"].to_sym, fd["type"].to_sym, fd["label"], fd["options"], fd["required"], fd["to"], nil, false) %>
+      <%== partial :field, f:, value: fd["value"], name: "values[#{fd["name"]}]" %>
+    <% end %>
+  </div>
+  <details class="plan">
+    <summary>What this will do (<%= block[:steps].size %> <%= "step".pluralize(block[:steps].size) %>)</summary>
+    <ol>
+      <% block[:steps].each do |s| %>
+        <li><strong><%= Binders::Actions[s["action"]].title %></strong> <code><%= s["params"].map { |k, v| "#{k}: #{v}" }.join(", ") %></code></li>
+      <% end %>
+    </ol>
+  </details>
+  <footer class="form-actions"><button class="btn primary" type="submit">Run</button></footer>
+</form>

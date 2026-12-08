@@ -1,0 +1,34 @@
+<% kind = record.class.entity %>
+<header class="record-head" data-entity="<%= kind %>">
+  <a class="crumb" href="/<%= kind %>"><%= entity_label(kind) %></a>
+  <div class="record-title">
+    <h1><%= record.to_label %></h1>
+    <div class="tapes">
+      <%== status_tape(record.status) %>
+      <% if record.is_a?(::Request) %><%== status_tape(record.priority, "priority") %><% end %>
+      <% record.try(:tag_list)&.each do |t| %><tag-chip>#<%= t %></tag-chip><% end %>
+    </div>
+  </div>
+  <% if m.staff? %>
+    <div class="record-actions">
+      <% status_field = record.class.field_named(:status) %>
+      <% update = Binders::Actions[:"update_#{record.model_name.singular}"] %>
+      <% if update.allowed?(m) %>
+        <form method="post" action="<%= update.path %>" class="status-form">
+          <%== csrf_field %>
+          <input type="hidden" name="id" value="<%= record.id %>">
+          <label><span class="visually-hidden">Status</span>
+            <select name="status" data-autosubmit>
+              <% status_field.options.each do |s| %><option value="<%= s %>" <%== "selected" if record.status == s %>><%= s.humanize %></option><% end %>
+            </select>
+          </label>
+          <noscript><button class="btn ghost small">Move</button></noscript>
+        </form>
+        <a class="btn ghost small" href="/<%= kind %>/<%= record.to_param %>/edit">Edit</a>
+      <% end %>
+      <% if m.admin? %>
+        <form method="post" action="/<%= kind %>/<%= record.id %>/delete" data-confirm="Delete <%= record.to_label %>? This can't be undone."><%== csrf_field %><button class="btn ghost small danger">Delete</button></form>
+      <% end %>
+    </div>
+  <% end %>
+</header>

@@ -1,0 +1,61 @@
+<div class="narrow profile">
+  <header class="page-head"><div><p class="eyebrow">Signed in as <%= current_user.email %></p><h1>Profile</h1></div>
+    <form method="post" action="/logout"><%== csrf_field %><button class="btn ghost">Sign out</button></form>
+  </header>
+
+  <tab-nav>
+    <a href="#contact">Contact</a>
+    <a href="#password">Password</a>
+    <a href="#orgs">Organizations <small><%= @memberships.size %></small></a>
+  </tab-nav>
+
+  <section id="contact" class="sheet">
+    <h2 class="sheet-h">Contact details</h2>
+    <form method="post" action="/profile" class="record-form">
+      <%== csrf_field %>
+      <div class="field-grid">
+        <div class="field"><label for="p-name">Name</label><input id="p-name" name="name" value="<%= current_user.name %>" required autocomplete="name"></div>
+        <div class="field"><label for="p-email">Email</label><input id="p-email" type="email" name="email" value="<%= current_user.email %>" required autocomplete="email"></div>
+        <div class="field"><label for="p-phone">Phone</label><input id="p-phone" type="tel" name="phone" value="<%= current_user.phone %>" autocomplete="tel"></div>
+      </div>
+      <footer class="form-actions"><button class="btn primary">Save contact details</button></footer>
+    </form>
+  </section>
+
+  <section id="password" class="sheet">
+    <h2 class="sheet-h">Password</h2>
+    <form method="post" action="/profile/password" class="record-form">
+      <%== csrf_field %>
+      <div class="field-grid">
+        <div class="field"><label for="p-cur">Current password</label><input id="p-cur" type="password" name="current_password" required autocomplete="current-password"></div>
+        <div class="field"><label for="p-new">New password</label><input id="p-new" type="password" name="password" minlength="8" required autocomplete="new-password"></div>
+        <div class="field"><label for="p-conf">Repeat new password</label><input id="p-conf" type="password" name="password_confirmation" minlength="8" required autocomplete="new-password"></div>
+      </div>
+      <footer class="form-actions"><button class="btn primary">Change password</button></footer>
+    </form>
+  </section>
+
+  <section id="orgs" class="sheet">
+    <h2 class="sheet-h">Organizations</h2>
+    <ul class="org-list">
+      <% @memberships.each do |mem| %>
+        <li class="<%= "current" if mem.org_id == m.org_id %>">
+          <span><strong><%= mem.org.name %></strong> <%== status_tape(mem.role, "role") %></span>
+          <span class="org-actions">
+            <% if mem.org_id == m.org_id %>
+              <small>current</small>
+            <% else %>
+              <form method="post" action="/orgs/<%= mem.org_id %>/switch"><%== csrf_field %><button class="btn ghost small">Switch</button></form>
+            <% end %>
+            <form method="post" action="/orgs/<%= mem.org_id %>/leave" data-confirm="Leave <%= mem.org.name %>?"><%== csrf_field %><button class="link-btn danger">Leave</button></form>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+    <form method="post" action="/orgs" class="inline-form">
+      <%== csrf_field %>
+      <label class="grow">New organization <input name="name" required placeholder="Business name"></label>
+      <button class="btn ghost">Create</button>
+    </form>
+  </section>
+</div>

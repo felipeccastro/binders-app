@@ -1,0 +1,26 @@
+<% if events.empty? %>
+  <p class="empty">No history yet.</p>
+<% else %>
+<ol class="timeline">
+  <% events.each do |e| %>
+    <li data-kind="<%= e.kind %>">
+      <span class="when"><%== ago(e.created_at) %></span>
+      <span class="what">
+        <% if e.kind == "status" %>
+          <%== status_tape(e.from_value) %> <span aria-hidden="true">→</span> <%== status_tape(e.to_value) %>
+        <% else %>
+          <%= e.sentence %>
+        <% end %>
+      </span>
+      <span class="who"><%= e.user&.name || "system" %></span>
+    </li>
+  <% end %>
+</ol>
+<% end %>
+<% if m.staff? %>
+<form class="inline-form" method="post" action="<%= record.class.entity == "requests" ? "/requests/#{record.slug}" : "/#{record.class.entity}/#{record.id}" %>/notes">
+  <%== csrf_field %>
+  <label class="grow"><span class="visually-hidden">Note</span><input name="note" placeholder="Add a note to the history" required></label>
+  <button class="btn ghost">Add note</button>
+</form>
+<% end %>

@@ -1,0 +1,29 @@
+<% if records.empty? %>
+  <p class="empty">Nothing here yet.</p>
+<% else %>
+<record-list>
+  <% records.each do |r| %>
+    <% kind = r.class.entity %>
+    <a class="record-row" href="<%= r.link %>" data-entity="<%= kind %>">
+      <span class="row-main">
+        <strong><%= r.to_label %></strong>
+        <span class="row-meta">
+          <% case r %>
+          <% when ::Client %>
+            <%= [r.contact, r.agent&.name && "with #{r.agent.name}"].compact_blank.join(" · ").presence || r.email %>
+          <% when ::Request %>
+            <%= [r.client&.name, r.agent&.name, r.project].compact_blank.join(" · ") %>
+          <% when ::Agent %>
+            <%= [r.role_list.first(2).join(", ").presence, r.report_to && "reports to #{r.report_to.name}"].compact.join(" · ") %>
+          <% end %>
+        </span>
+      </span>
+      <span class="row-side">
+        <% if r.is_a?(::Request) && r.priority != "normal" %><%== status_tape(r.priority, "priority") %><% end %>
+        <%== status_tape(r.status) %>
+        <small><%== ago(r.updated_at) %></small>
+      </span>
+    </a>
+  <% end %>
+</record-list>
+<% end %>

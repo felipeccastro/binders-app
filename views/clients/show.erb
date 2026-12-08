@@ -1,0 +1,90 @@
+<% c = @record %>
+<%== partial :record_head, record: c %>
+
+<tab-nav data-entity="clients">
+  <a href="#overview">Overview</a>
+  <a href="#onboarding">Onboarding <small><%= c.onboarding_progress %>%</small></a>
+  <a href="#requests">Requests <small><%= c.requests.size %></small></a>
+  <a href="#documents">Documents <small><%= c.documents.size %></small></a>
+  <a href="#messages">Messages <small><%= c.messages.size %></small></a>
+  <a href="#pipeline">Pipeline</a>
+</tab-nav>
+
+<section id="overview" class="sheet">
+  <dl class="facts">
+    <div><dt>Contact</dt><dd><%= c.contact.presence || "—" %></dd></div>
+    <div><dt>Email</dt><dd><% if c.email.present? %><a href="mailto:<%= c.email %>"><%= c.email %></a><% else %>—<% end %></dd></div>
+    <div><dt>Phone</dt><dd><% if c.phone.present? %><a href="tel:<%= c.phone %>"><%= c.phone %></a><% else %>—<% end %></dd></div>
+    <div><dt>Website</dt><dd><% if c.website.present? %><a href="<%= c.website.start_with?("http") ? c.website : "https://#{c.website}" %>" rel="noopener"><%= c.website.sub(%r{\Ahttps?://}, "") %></a><% else %>—<% end %></dd></div>
+    <div class="wide"><dt>Address</dt><dd><%= c.address.presence || "—" %></dd></div>
+    <div><dt>Agent</dt><dd><% if c.agent %><a href="<%= c.agent.link %>"><%= c.agent.name %></a><% else %>Unassigned<% end %></dd></div>
+    <div><dt>Client since</dt><dd><%= c.created_at.to_date.strftime("%b %-d, %Y") %></dd></div>
+  </dl>
+  <div class="prose"><%== md(c.description.presence || "_No description yet._") %></div>
+  <% if m.admin? %>
+    <% portal = c.memberships.includes(:user).first %>
+    <div class="portal-access">
+      <% if portal %>
+        <p>Portal access: <strong><%= portal.user.email %></strong></p>
+      <% else %>
+        <form method="post" action="/clients/<%= c.id %>/invite" class="inline-form">
+          <%== csrf_field %>
+          <label class="grow">Give portal access <input type="email" name="email" value="<%= c.email %>" placeholder="client email" required></label>
+          <button class="btn ghost">Create login</button>
+        </form>
+      <% end %>
+    </div>
+  <% end %>
+</section>
+
+<section id="onboarding" class="sheet">
+  <h2 class="sheet-h">Onboarding steps</h2>
+  <progress-meter style="--p: <%= c.onboarding_progress %>%" aria-label="<%= c.onboarding_progress %>% complete"><i></i></progress-meter>
+  <ul class="checklist">
+    <% c.onboarding_steps.each do |s| %>
+      <li class="<%= "done" if s.done %>">
+        <form method="post" action="/steps/<%= s.id %>/toggle" data-toggle><%== csrf_field %>
+          <button class="check-btn" aria-pressed="<%= s.done %>"><span class="box" aria-hidden="true"></span><%= s.title %></button>
+        </form>
+      </li>
+    <% end %>
+  </ul>
+  <form class="inline-form" method="post" action="/clients/<%= c.id %>/steps"><%== csrf_field %>
+    <label class="grow"><span class="visually-hidden">New step</span><input name="title" placeholder="Add an onboarding step" required></label>
+    <button class="btn ghost">Add step</button>
+  </form>
+</section>
+
+<section id="requests" class="sheet">
+  <header class="sheet-head"><h2 class="sheet-h">Requests</h2><a class="btn ghost small" href="/requests/new?client_id=<%= c.id %>">New request</a></header>
+  <%== partial :record_list, entity: "requests", records: c.requests.order(updated_at: :desc).includes(:agent).to_a %>
+</section>
+
+<section id="documents" class="sheet">
+  <h2 class="sheet-h">Documents</h2>
+  <%== partial :documents, files: c.documents, upload_to: "/clients/#{c.id}/documents" %>
+</section>
+
+<section id="messages" class="sheet">
+  <h2 class="sheet-h">Messages</h2>
+  <p class="hint">Outgoing messages pass a communications filter: card numbers, credentials and risky promises are held for a second look.</p>
+  <%== partial :messages, messages: c.messages.includes(:user), viewer: :staff %>
+  <form class="message-form" method="post" action="/clients/<%= c.id %>/messages">
+    <%== csrf_field %>
+    <label class="visually-hidden" for="msg-body">Message <%= c.name %></label>
+    <textarea id="msg-body" name="body" rows="2" placeholder="Write to <%= c.contact.presence || c.name %>…" required></textarea>
+    <label class="check"><input type="checkbox" name="confirm" value="yes"> Send anyway if flagged</label>
+    <button class="btn primary">Send</button>
+  </form>
+</section>
+
+<section id="pipeline" class="sheet">
+  <h2 class="sheet-h">Pipeline history</h2>
+  <pipeline-track>
+    <% reached = c.pipeline_history.map(&:to_value).compact + [c.status] %>
+    <% ::Client::STATUSES.each do |s| %>
+      <span data-value="<%= s %>" class="<%= "current" if s == c.status %> <%= "reached" if reached.include?(s) %>"><%= s.humanize %></span>
+    <% end %>
+  </pipeline-track>
+  <%== partial :timeline, events: c.events.includes(:user), record: c %>
+</section>

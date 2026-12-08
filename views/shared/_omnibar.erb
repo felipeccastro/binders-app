@@ -1,0 +1,25 @@
+<omni-bar data-size="<%= size %>">
+  <form class="omni-form" action="/omni" method="post">
+    <%== csrf_field %>
+    <div class="omni-field">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <label class="visually-hidden" for="omni-q-<%= size %>">Search or tell Binders what to do</label>
+      <input id="omni-q-<%= size %>" name="q" type="search" autocomplete="off" spellcheck="false"
+             placeholder="<%= size == "hero" ? "How can we help?" : "Search or type a command…" %>"
+             aria-controls="omni-suggest-<%= size %>" aria-autocomplete="list" enterkeyhint="go">
+      <kbd class="omni-key" aria-hidden="true">/</kbd>
+      <button type="submit" class="omni-go">Go</button>
+    </div>
+    <omni-files aria-live="polite"></omni-files>
+    <% if size == "hero" && m.staff? %>
+      <p class="omni-hint">Find any client, request or agent — or ask: <button type="button" data-fill="last 10 clients">last 10 clients</button> <button type="button" data-fill="urgent requests">urgent requests</button> <button type="button" data-fill="create agent ">create agent</button>. Drop a CSV or file here to import or attach it.</p>
+    <% elsif size == "hero" %>
+      <p class="omni-hint">Search your requests, or try <button type="button" data-fill="open requests">open requests</button> <button type="button" data-fill="new request ">new request</button></p>
+    <% end %>
+  </form>
+  <omni-suggest id="omni-suggest-<%= size %>" role="listbox" hidden></omni-suggest>
+  <omni-output aria-live="polite"></omni-output>
+  <% if size == "compact" %>
+    <button type="button" class="omni-toggle" aria-expanded="true" aria-label="Collapse the omnibar"><span aria-hidden="true">⌃</span></button>
+  <% end %>
+</omni-bar>

@@ -1,0 +1,8 @@
+<done-note role="status">
+  <span class="tick" aria-hidden="true">✓</span>
+  <span><%= @message %></span>
+  <% if @link %><a href="<%= @link %>">Open →</a><% end %>
+</done-note>
+<% if @records %>
+  <%== partial :record_list, entity: nil, records: @records %>
+<% end %>

@@ -1,0 +1,65 @@
+<% hour = Time.current.hour %>
+<section class="home-hero">
+  <p class="greeting"><%= hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening" %>, <%= current_user.name.split.first %> <span>· <%= Date.current.strftime("%A, %B %-d") %><%= " · your book" if m.agent? %></span></p>
+
+  <nav class="dividers" aria-label="Your binders">
+    <a class="divider" href="/clients" data-entity="clients">
+      <span class="divider-tab">Clients</span>
+      <strong class="big"><%= @counts["clients"] %></strong>
+      <span class="pipeline-bar" aria-label="Pipeline">
+        <% total = [@pipeline.values.sum, 1].max %>
+        <% ::Client::STATUSES.each do |s| %>
+          <% next unless @pipeline[s].to_i > 0 %>
+          <i data-value="<%= s %>" style="flex: <%= @pipeline[s] %>" title="<%= @pipeline[s] %> <%= s %>"></i>
+        <% end %>
+      </span>
+      <small><%= @pipeline["active"].to_i %> active · <%= @pipeline["lead"].to_i + @pipeline["qualified"].to_i + @pipeline["proposal"].to_i %> in the pipeline</small>
+    </a>
+    <a class="divider" href="/requests?open=true" data-entity="requests">
+      <span class="divider-tab">Requests</span>
+      <strong class="big"><%= @open_requests %></strong>
+      <small>open · <%= @counts["requests"] %> all time</small>
+    </a>
+    <a class="divider" href="/agents" data-entity="agents">
+      <span class="divider-tab">Agents</span>
+      <strong class="big"><%= @counts["agents"] %></strong>
+      <small><%= m.admin? ? "on the team" : "you and your team" %></small>
+    </a>
+  </nav>
+
+  <%== partial :omnibar, size: "hero" %>
+</section>
+
+<div class="home-grid">
+  <section class="panel" aria-labelledby="notif-h">
+    <header class="panel-head">
+      <h2 id="notif-h">Notifications</h2>
+      <% if unread_count > 0 %>
+        <form method="post" action="/notifications/read_all"><%== csrf_field %><button class="link-btn">Mark all read</button></form>
+      <% end %>
+    </header>
+    <% if @notifications.empty? %>
+      <p class="empty">You're all caught up. Assignments, status changes and client messages land here.</p>
+    <% else %>
+      <ul class="notifications">
+        <% @notifications.each do |n| %>
+          <li class="<%= "unread" unless n.read_at %>">
+            <form method="post" action="/notifications/<%= n.id %>/read"><%== csrf_field %>
+              <button><span><%= n.body %></span><small><%== ago(n.created_at) %></small></button>
+            </form>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+
+  <section class="panel" aria-labelledby="urgent-h" data-entity="requests">
+    <header class="panel-head"><h2 id="urgent-h">Needs attention</h2><a href="/requests?open=true&amp;order=updated">All open →</a></header>
+    <%== partial :record_list, entity: "requests", records: @urgent.presence || @recent["requests"] %>
+  </section>
+
+  <section class="panel" aria-labelledby="clients-h" data-entity="clients">
+    <header class="panel-head"><h2 id="clients-h">Recent clients</h2><a href="/clients">All clients →</a></header>
+    <%== partial :record_list, entity: "clients", records: @recent["clients"] %>
+  </section>
+</div>
