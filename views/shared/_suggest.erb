@@ -6,7 +6,7 @@
     <% hits.each do |hit| %>
       <a role="option" class="suggest-item" href="<%= hit.record.link %>" data-entity="<%= kind %>">
         <strong><%= hit.record.to_label %></strong>
-        <%== status_tape(hit.record.try(:status)) %>
+        <%== status_pill(hit.record.try(:status)) %>
         <% if hit.snippet.present? %><small><%== hit.snippet %></small><% end %>
       </a>
     <% end %>

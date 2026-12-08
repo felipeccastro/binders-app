@@ -7,7 +7,7 @@
       <span class="when"><%== ago(e.created_at) %></span>
       <span class="what">
         <% if e.kind == "status" %>
-          <%== status_tape(e.from_value) %> <span aria-hidden="true">→</span> <%== status_tape(e.to_value) %>
+          <%== status_pill(e.from_value) %> <span aria-hidden="true">→</span> <%== status_pill(e.to_value) %>
         <% else %>
           <%= e.sentence %>
         <% end %>
@@ -18,7 +18,7 @@
 </ol>
 <% end %>
 <% if m.staff? %>
-<form class="inline-form" method="post" action="<%= record.class.entity == "requests" ? "/requests/#{record.slug}" : "/#{record.class.entity}/#{record.id}" %>/notes">
+<form class="inline-form" method="post" action="<%= record.link %>/notes">
   <%== csrf_field %>
   <label class="grow"><span class="visually-hidden">Note</span><input name="note" placeholder="Add a note to the history" required></label>
   <button class="btn ghost">Add note</button>

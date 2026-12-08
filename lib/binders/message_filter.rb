@@ -61,7 +61,7 @@ module Binders
       status = verdict.level == "hold" && !confirmed ? "held" : "sent"
       msg = client.messages.create!(org_id: client.org_id, user: m.user, direction: "outbound", body:, status:,
                                     filter_verdict: verdict.level, filter_note: verdict.note)
-      Notification.notify(Membership.where(org_id: client.org_id, client_id: client.id).map(&:user), "New message from #{m.user.name}", "/#messages") if msg.status == "sent"
+      Notification.notify(Membership.where(org_id: client.org_id, client_id: client.id).map(&:user), "New message from #{m.user.name}", "/portal/team#messages") if msg.status == "sent"
       msg
     end
 

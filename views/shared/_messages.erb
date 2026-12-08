@@ -9,7 +9,7 @@
       <small>
         <%= msg.user&.name %> · <%== ago(msg.created_at) %>
         <% if viewer == :staff && msg.filter_verdict && msg.filter_verdict != "pass" %>
-          · <status-tape data-value="<%= msg.filter_verdict %>" data-kind="filter"><%= msg.held? ? "held" : msg.filter_verdict %></status-tape> <%= msg.filter_note %>
+          · <status-pill data-kind="badge" data-value="<%= msg.filter_verdict %>"><%= msg.held? ? "Held" : "Flagged" %></status-pill> <%= msg.filter_note %>
         <% end %>
       </small>
       <% if viewer == :staff && msg.held? %>

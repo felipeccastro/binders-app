@@ -40,7 +40,7 @@
     <ul class="org-list">
       <% @memberships.each do |mem| %>
         <li class="<%= "current" if mem.org_id == m.org_id %>">
-          <span><strong><%= mem.org.name %></strong> <%== status_tape(mem.role, "role") %></span>
+          <span><strong><%= mem.org.name %></strong> <%== status_pill(mem.role, "role") %></span>
           <span class="org-actions">
             <% if mem.org_id == m.org_id %>
               <small>current</small>

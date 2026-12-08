@@ -7,13 +7,14 @@ class AdminJourneyTest < JourneyTest
     sign_up
     assert_includes_text "How can we help?"
     assert_includes_text "Notifications"
+    %w[Clients Requests Team].each { assert_includes_text %(<span class="tile-label">#{_1}</span>) }
 
     # The omnibar turns "create agent …" into a prefilled form, rendered in place.
     xhr_post "/omni", q: "create agent Ana Lima"
     assert_includes_text 'action="/actions/create_agent"'
     assert_includes_text 'value="Ana Lima"'
     xhr_post "/actions/create_agent", name: "Ana Lima", roles: "Strategy, Design", status: "active", email: "ana@example.com"
-    assert_includes_text "Created agent Ana Lima"
+    assert_includes_text "Added Ana Lima to the team"
     ana = Agent.find_by!(name: "Ana Lima")
     assert_equal %w[strategy design], ana.role_list
 
@@ -82,8 +83,8 @@ class AdminJourneyTest < JourneyTest
     id = JSON.parse(html)["id"]
     xhr_post "/omni", q: "", upload_ids: [id]
     assert_includes_text "Import team.csv"
-    assert_includes_text %(<option value="agents" selected)
-    xhr_post "/agents/import", upload_id: id
+    assert_includes_text %(<option value="team" selected)
+    xhr_post "/team/import", upload_id: id
     assert_includes_text "1 created"
     assert Agent.exists?(name: "Bo Chen")
   end
@@ -99,6 +100,22 @@ class AdminJourneyTest < JourneyTest
   end
 end
 
+class TeamRenameTest < JourneyTest
+  def test_team_replaces_agents_in_the_ui
+    sign_up
+    post_form "/actions/create_agent", name: "Ana Lima"
+    ana = Agent.find_by!(name: "Ana Lima")
+    get "/agents/#{ana.id}"
+    assert_equal 301, last_response.status
+    assert_equal "http://example.org/team/#{ana.id}", last_response.location
+    get "/team"
+    assert_includes_text "New team member"
+    xhr_post "/omni", q: "add team member Bo Chen"
+    assert_includes_text 'action="/actions/create_agent"'
+    assert_includes_text 'value="Bo Chen"'
+  end
+end
+
 class AgentJourneyTest < JourneyTest
   def test_agents_see_only_their_book
     sign_up
@@ -108,10 +125,10 @@ class AgentJourneyTest < JourneyTest
     post_form "/actions/create_client", name: "Ana's Client", agent_id: ana.id
     post_form "/actions/create_client", name: "Bo's Client", agent_id: bo.id
     bos_client = Client.find_by!(name: "Bo's Client")
-    post_form "/agents/#{bo.id}/documents", files: [Rack::Test::UploadedFile.new(StringIO.new("salary"), "text/plain", original_filename: "contract.txt")]
+    post_form "/team/#{bo.id}/documents", files: [Rack::Test::UploadedFile.new(StringIO.new("salary"), "text/plain", original_filename: "contract.txt")]
     contract = bo.documents.first
 
-    password = invite("/agents/#{ana.id}", "ana@example.com")
+    password = invite("/team/#{ana.id}", "ana@example.com")
     sign_in "ana@example.com", password
 
     get "/"
@@ -148,7 +165,7 @@ class ClientJourneyTest < JourneyTest
     sign_up
     post_form "/actions/create_agent", name: "Ana Lima", email: "ana@example.com"
     ana = Agent.find_by!(name: "Ana Lima")
-    ana_password = invite("/agents/#{ana.id}", "ana@example.com")
+    ana_password = invite("/team/#{ana.id}", "ana@example.com")
     post_form "/actions/create_client", name: "Harbor Coffee Co.", agent_id: ana.id, contact: "Priya Shah", email: "priya@harbor.test"
     client = Client.find_by!(name: "Harbor Coffee Co.")
 
@@ -165,11 +182,13 @@ class ClientJourneyTest < JourneyTest
     sign_in "priya@harbor.test", password
 
     get "/"
-    assert_includes_text "Your profile"
-    assert_includes_text "My agent"
+    ["Your profile", "Requests", "My team"].each { assert_includes_text %(<span class="tile-label">#{_1}</span>) }
+    get "/portal/team"
     assert_includes_text "Ana Lima"
     assert_includes_text "Welcome aboard"
     refute_includes_text "4242", "held messages never reach the client"
+    get "/portal/profile"
+    assert_includes_text "Onboarding"
 
     # Clients open requests for themselves only; agent comes from their account.
     other = Client.create!(org_id: client.org_id, name: "Someone Else")
@@ -187,6 +206,9 @@ class ClientJourneyTest < JourneyTest
 
     get "/clients"
     assert_equal 403, last_response.status
+    get "/requests"
+    assert_includes_text "Need new menu boards"
+    refute_includes_text "Filed elsewhere"
     get "/requests/#{request.slug}"
     assert last_response.ok?
 
@@ -218,7 +240,7 @@ class ProfileJourneyTest < JourneyTest
     first_org = Org.find_by!(name: "Northwind Studio")
     post_form "/orgs/#{first_org.id}/switch"
     get "/clients"
-    assert_includes_text "0 total", "records never cross organizations"
+    assert_includes_text %(<small class="count">0</small>), "records never cross organizations"
 
     side = Org.find_by!(name: "Side Project LLC")
     post_form "/orgs/#{side.id}/leave"

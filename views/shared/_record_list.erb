@@ -10,7 +10,7 @@
         <span class="row-meta">
           <% case r %>
           <% when ::Client %>
-            <%= [r.contact, r.agent&.name && "with #{r.agent.name}"].compact_blank.join(" · ").presence || r.email %>
+            <%= [r.contact, r.agent&.name].compact_blank.join(" · ").presence || r.email %>
           <% when ::Request %>
             <%= [r.client&.name, r.agent&.name, r.project].compact_blank.join(" · ") %>
           <% when ::Agent %>
@@ -19,8 +19,8 @@
         </span>
       </span>
       <span class="row-side">
-        <% if r.is_a?(::Request) && r.priority != "normal" %><%== status_tape(r.priority, "priority") %><% end %>
-        <%== status_tape(r.status) %>
+        <% if r.is_a?(::Request) && r.priority != "normal" %><%== status_pill(r.priority, "priority") %><% end %>
+        <%== status_pill(r.status) %>
         <small><%== ago(r.updated_at) %></small>
       </span>
     </a>

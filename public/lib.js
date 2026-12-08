@@ -57,7 +57,7 @@ class OmniBar extends HTMLElement {
     this.uploads = [];
     this.compact = this.dataset.size === "compact";
 
-    if (this.compact && store.get("omni:collapsed") === "1") this.collapse(true);
+    if (this.compact && store.get("omni:collapsed") === "1") this.collapse(true, false);
     this.querySelector(".omni-toggle")?.addEventListener("click", () => this.collapse(!this.hasAttribute("data-collapsed")));
 
     const lookup = debounce(() => this.lookup(), 140);
@@ -94,24 +94,31 @@ class OmniBar extends HTMLElement {
     this.addEventListener("drop", (e) => this.addFiles(e.dataTransfer.files));
     this.input.addEventListener("paste", (e) => { if (e.clipboardData.files.length) { e.preventDefault(); this.addFiles(e.clipboardData.files); } });
 
-    if (!this.compact) document.addEventListener("keydown", (e) => this.slashFocus(e));
-    else if (!document.querySelector('omni-bar[data-size="hero"]')) document.addEventListener("keydown", (e) => this.slashFocus(e));
+    document.addEventListener("keydown", (e) => this.shortcut(e));
   }
 
-  slashFocus(e) {
-    if (e.key !== "/" || e.target.closest("input, textarea, select, [contenteditable]")) return;
-    e.preventDefault();
-    if (this.hasAttribute("data-collapsed")) this.collapse(false);
-    this.input.focus();
+  // ⌘K / Ctrl+K anywhere, or "/" outside a field, opens the bar. Escape steps back.
+  shortcut(e) {
+    const typing = e.target.closest("input, textarea, select, [contenteditable]");
+    if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !typing)) {
+      e.preventDefault();
+      if (this.hasAttribute("data-collapsed")) this.collapse(false);
+      this.input.focus();
+      this.input.select();
+    } else if (e.key === "Escape" && this.contains(e.target)) {
+      if (!this.suggest.hidden) this.hideSuggest();
+      else if (this.output.innerHTML) this.output.innerHTML = "";
+      else this.input.blur();
+    }
   }
 
-  collapse(on) {
+  collapse(on, focus = true) {
     this.toggleAttribute("data-collapsed", on);
     const btn = this.querySelector(".omni-toggle");
     btn?.setAttribute("aria-expanded", String(!on));
-    btn?.setAttribute("aria-label", on ? "Show the omnibar" : "Collapse the omnibar");
+    btn?.setAttribute("aria-label", on ? "Show the command bar" : "Hide the command bar");
     store.set("omni:collapsed", on ? "1" : null);
-    if (!on) this.input.focus();
+    if (!on && focus) this.input.focus();
   }
 
   async lookup() {
@@ -129,7 +136,6 @@ class OmniBar extends HTMLElement {
 
   keys(e) {
     const items = [...this.suggest.querySelectorAll(".suggest-item")];
-    if (e.key === "Escape") { this.hideSuggest(); return; }
     if (!items.length || this.suggest.hidden) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();

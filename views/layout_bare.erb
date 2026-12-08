@@ -7,12 +7,12 @@
   <title><%= @title || "Binders" %></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Martian+Mono:wght@400;600&family=Schibsted+Grotesk:wght@700;800&display=swap">
-  <link rel="stylesheet" href="/lib.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="<%= asset "lib.css" %>">
 </head>
 <body>
   <main id="main" class="auth">
-    <a class="brand" href="/"><binder-rings aria-hidden="true"><i></i><i></i><i></i></binder-rings><span>Binders</span></a>
+    <a class="brand" href="/"><brand-mark aria-hidden="true"></brand-mark><span>Binders</span></a>
     <%== yield %>
   </main>
 </body>

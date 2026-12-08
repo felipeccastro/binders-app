@@ -1,16 +1,16 @@
 <% model = Binders.entity(entity) %>
+<% path = entity_path(entity) %>
 <header class="page-head" data-entity="<%= entity %>">
   <div>
-    <p class="eyebrow"><%= @records.size %> <%= @filters.any? ? "matching" : "total" %></p>
-    <h1><%= entity_label(entity) %></h1>
+    <h1><%= entity_label(entity) %> <small class="count"><%= @records.size %></small></h1>
   </div>
   <% if Binders::Actions[:"create_#{model.model_name.singular}"].allowed?(m) %>
-    <a class="btn primary" href="/<%= entity %>/new">New <%= model.model_name.human.downcase %></a>
+    <a class="btn primary" href="<%= path %>/new"><span aria-hidden="true">+</span> New <%= entity_singular(entity) %></a>
   <% end %>
 </header>
 
-<form class="filters" method="get" action="/<%= entity %>" role="search">
-  <label class="grow"><span class="visually-hidden">Text</span><input type="search" name="q" value="<%= params[:q] %>" placeholder="Filter <%= entity %>…"></label>
+<form class="filters" method="get" action="<%= path %>" role="search">
+  <label class="grow"><span class="visually-hidden">Text</span><input type="search" name="q" value="<%= params[:q] %>" placeholder="Filter <%= entity_label(entity).downcase %>…"></label>
   <label><span class="visually-hidden">Status</span>
     <select name="status" data-autosubmit>
       <option value="">Any status</option>
@@ -31,22 +31,23 @@
   <% if m.admin? && model != ::Agent %>
     <label><span class="visually-hidden">Agent</span>
       <select name="agent_id" data-autosubmit>
-        <option value="">Any agent</option>
+        <option value="">Anyone</option>
         <% ::Agent.visible_to(m).order(:name).each do |a| %><option value="<%= a.id %>" <%== "selected" if params[:agent_id] == a.id.to_s %>><%= a.name %></option><% end %>
       </select>
     </label>
   <% end %>
   <button class="btn ghost">Filter</button>
-  <% if @filters.any? %><a class="btn ghost" href="/<%= entity %>">Clear</a><% end %>
+  <% if @filters.any? %><a class="btn ghost" href="<%= path %>">Clear</a><% end %>
 </form>
 
+<% if m.staff? %>
 <details class="io">
   <summary>Import / export</summary>
   <div class="io-body">
     <p>Export <%= @filters.any? ? "this filtered view" : "everything" %>:
-      <a href="/<%= entity %>.csv?<%= query_string %>">CSV</a> ·
-      <a href="/<%= entity %>.json?<%= query_string %>">JSON</a></p>
-    <form method="post" action="/<%= entity %>/import" enctype="multipart/form-data" class="inline-form">
+      <a href="<%= path %>.csv?<%= query_string %>">CSV</a> ·
+      <a href="<%= path %>.json?<%= query_string %>">JSON</a></p>
+    <form method="post" action="<%= path %>/import" enctype="multipart/form-data" class="inline-form">
       <%== csrf_field %>
       <label>Import CSV <input type="file" name="file" accept=".csv,text/csv" required></label>
       <button class="btn ghost">Import</button>
@@ -54,3 +55,4 @@
     <p class="hint">Columns: <code><%= Binders::CsvIO.columns(model).join(", ") %></code>. Rows match by id, then <%= model == ::Request ? "slug" : "email" %>.</p>
   </div>
 </details>
+<% end %>

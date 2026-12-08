@@ -1,0 +1,33 @@
+<% agent = @client.agent %>
+<div class="narrow">
+  <header class="page-head" data-entity="agents">
+    <div><p class="eyebrow"><%= @client.name %></p><h1>My team</h1></div>
+  </header>
+
+  <section class="sheet">
+    <% if agent %>
+      <div class="person">
+        <span class="avatar large"><%= agent.initials %></span>
+        <div>
+          <strong><%= agent.name %></strong>
+          <p class="muted"><%= agent.role_list.map(&:titleize).join(" · ") %></p>
+          <p class="muted"><% if agent.email.present? %><a href="mailto:<%= agent.email %>"><%= agent.email %></a><% end %> <%= agent.phone %></p>
+        </div>
+      </div>
+      <% if agent.bio.present? %><div class="prose"><%== md(agent.bio) %></div><% end %>
+    <% else %>
+      <p class="empty">We'll introduce your contact here as soon as they're assigned.</p>
+    <% end %>
+  </section>
+
+  <section class="sheet" id="messages">
+    <h2 class="sheet-h">Messages</h2>
+    <%== partial :messages, messages: @messages, viewer: :client %>
+    <form class="message-form" method="post" action="/portal/messages">
+      <%== csrf_field %>
+      <label class="visually-hidden" for="pm-body">Message the team</label>
+      <textarea id="pm-body" name="body" rows="3" placeholder="Write to <%= agent&.name&.split&.first || "the team" %>…" required></textarea>
+      <button class="btn primary">Send</button>
+    </form>
+  </section>
+</div>

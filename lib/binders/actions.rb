@@ -117,14 +117,14 @@ module Binders
       Result.ok("Updated #{c.name}", record: c)
     end
 
-    define :create_agent, title: "Create agent", description: "Add a team member", roles: %w[admin],
+    define :create_agent, title: "Add team member", description: "Add someone to the team", roles: %w[admin],
                           params: -> { ::Agent.fields } do |m, p|
       a = ::Agent.create!(p.merge(org_id: m.org_id))
-      Result.ok("Created agent #{a.name}", record: a)
+      Result.ok("Added #{a.name} to the team", record: a)
     end
 
-    define :update_agent, title: "Update agent", description: "Change an agent's profile or status", roles: %w[admin],
-                          params: -> { [field(:id, :ref, to: "Agent", label: "Agent", required: true)] + optional(::Agent.fields) } do |m, p|
+    define :update_agent, title: "Update team member", description: "Change a team member's profile or status", roles: %w[admin],
+                          params: -> { [field(:id, :ref, to: "Agent", label: "Team member", required: true)] + optional(::Agent.fields) } do |m, p|
       a = ::Agent.visible_to(m).find(p.delete(:id))
       a.update!(p)
       Result.ok("Updated #{a.name}", record: a)
@@ -171,11 +171,11 @@ module Binders
       Result.ok(note, record: client, link: "#{client.link}#messages")
     end
 
-    define :list_records, title: "List records", description: "Find clients, requests or agents with filters", mutating: false, roles: Membership::ROLES,
+    define :list_records, title: "List records", description: "Find clients, requests or team members with filters", mutating: false, roles: Membership::ROLES,
                           params: -> {
                             [field(:entity, :select, options: ENTITIES.keys, required: true),
                              field(:status), field(:tag), field(:priority, :select, options: ::Request::PRIORITIES),
-                             field(:agent_id, :ref, to: "Agent"), field(:client_id, :ref, to: "Client"),
+                             field(:agent_id, :ref, to: "Agent", label: "Team member"), field(:client_id, :ref, to: "Client"),
                              field(:q, label: "Text"), field(:open, :select, options: %w[true false], hint: "requests only: unresolved"),
                              field(:order, :select, options: ORDERS.keys), field(:limit, hint: "1-500")]
                           } do |m, p|

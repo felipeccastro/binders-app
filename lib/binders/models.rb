@@ -151,7 +151,7 @@ class Agent < ApplicationRecord
   }
 
   def role_list = roles.to_s.split(",").map(&:strip).reject(&:blank?)
-  def link = "/agents/#{id}"
+  def link = "/team/#{id}"
   def recipients = Membership.where(org_id:).where("role = 'admin' OR agent_id = ?", id).includes(:user).map(&:user)
   def search_text = [bio, roles, tags, email, phone, address].join(" ")
   def initials = name.split.map(&:first).first(2).join.upcase
@@ -170,7 +170,7 @@ class Client < ApplicationRecord
   field :phone, :tel, client_editable: true
   field :website, :url, client_editable: true
   field :address, client_editable: true
-  field :agent_id, :ref, to: "Agent", label: "Agent"
+  field :agent_id, :ref, to: "Agent", label: "Owner", hint: "the team member who looks after this client"
   field :description, :markdown
 
   belongs_to :org
@@ -211,7 +211,7 @@ class Request < ApplicationRecord
   field :status, :select, options: STATUSES
   field :priority, :select, options: PRIORITIES
   field :client_id, :ref, to: "Client", label: "Client"
-  field :agent_id, :ref, to: "Agent", label: "Agent"
+  field :agent_id, :ref, to: "Agent", label: "Assignee"
   field :role, hint: "the kind of expertise needed"
   field :project
   field :tags, :tags

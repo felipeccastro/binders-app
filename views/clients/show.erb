@@ -17,7 +17,7 @@
     <div><dt>Phone</dt><dd><% if c.phone.present? %><a href="tel:<%= c.phone %>"><%= c.phone %></a><% else %>—<% end %></dd></div>
     <div><dt>Website</dt><dd><% if c.website.present? %><a href="<%= c.website.start_with?("http") ? c.website : "https://#{c.website}" %>" rel="noopener"><%= c.website.sub(%r{\Ahttps?://}, "") %></a><% else %>—<% end %></dd></div>
     <div class="wide"><dt>Address</dt><dd><%= c.address.presence || "—" %></dd></div>
-    <div><dt>Agent</dt><dd><% if c.agent %><a href="<%= c.agent.link %>"><%= c.agent.name %></a><% else %>Unassigned<% end %></dd></div>
+    <div><dt>Owner</dt><dd><% if c.agent %><a href="<%= c.agent.link %>"><%= c.agent.name %></a><% else %>Unassigned<% end %></dd></div>
     <div><dt>Client since</dt><dd><%= c.created_at.to_date.strftime("%b %-d, %Y") %></dd></div>
   </dl>
   <div class="prose"><%== md(c.description.presence || "_No description yet._") %></div>

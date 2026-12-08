@@ -11,7 +11,7 @@
 <section id="overview" class="sheet">
   <dl class="facts">
     <div><dt>Client</dt><dd><% if r.client %><%== m.staff? ? %(<a href="#{r.client.link}">#{Rack::Utils.escape_html(r.client.name)}</a>) : Rack::Utils.escape_html(r.client.name) %><% else %>—<% end %></dd></div>
-    <div><dt>Agent</dt><dd><% if r.agent %><%== m.staff? ? %(<a href="#{r.agent.link}">#{Rack::Utils.escape_html(r.agent.name)}</a>) : Rack::Utils.escape_html(r.agent.name) %><% else %>Unassigned<% end %></dd></div>
+    <div><dt>Assignee</dt><dd><% if r.agent %><%== m.staff? ? %(<a href="#{r.agent.link}">#{Rack::Utils.escape_html(r.agent.name)}</a>) : Rack::Utils.escape_html(r.agent.name) %><% else %>Unassigned<% end %></dd></div>
     <div><dt>Role</dt><dd><%= r.role.presence || "—" %></dd></div>
     <div><dt>Project</dt><dd><%= r.project.presence || "—" %></dd></div>
     <div><dt>Slug</dt><dd><code><%= r.slug %></code></dd></div>

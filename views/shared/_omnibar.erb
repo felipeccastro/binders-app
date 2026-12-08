@@ -1,25 +1,38 @@
+<%# Docked at the bottom of every page. Answers and suggestions open upward. %>
 <omni-bar data-size="<%= size %>">
-  <form class="omni-form" action="/omni" method="post">
-    <%== csrf_field %>
-    <div class="omni-field">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <label class="visually-hidden" for="omni-q-<%= size %>">Search or tell Binders what to do</label>
-      <input id="omni-q-<%= size %>" name="q" type="search" autocomplete="off" spellcheck="false"
-             placeholder="<%= size == "hero" ? "How can we help?" : "Search or type a command…" %>"
-             aria-controls="omni-suggest-<%= size %>" aria-autocomplete="list" enterkeyhint="go">
-      <kbd class="omni-key" aria-hidden="true">/</kbd>
-      <button type="submit" class="omni-go">Go</button>
-    </div>
-    <omni-files aria-live="polite"></omni-files>
-    <% if size == "hero" && m.staff? %>
-      <p class="omni-hint">Find any client, request or agent — or ask: <button type="button" data-fill="last 10 clients">last 10 clients</button> <button type="button" data-fill="urgent requests">urgent requests</button> <button type="button" data-fill="create agent ">create agent</button>. Drop a CSV or file here to import or attach it.</p>
-    <% elsif size == "hero" %>
-      <p class="omni-hint">Search your requests, or try <button type="button" data-fill="open requests">open requests</button> <button type="button" data-fill="new request ">new request</button></p>
-    <% end %>
-  </form>
-  <omni-suggest id="omni-suggest-<%= size %>" role="listbox" hidden></omni-suggest>
-  <omni-output aria-live="polite"></omni-output>
-  <% if size == "compact" %>
-    <button type="button" class="omni-toggle" aria-expanded="true" aria-label="Collapse the omnibar"><span aria-hidden="true">⌃</span></button>
-  <% end %>
+  <div class="omni-stack">
+    <omni-output aria-live="polite"></omni-output>
+    <omni-suggest id="omni-suggest" role="listbox" hidden></omni-suggest>
+    <form class="omni-form" action="/omni" method="post">
+      <%== csrf_field %>
+      <omni-files aria-live="polite"></omni-files>
+      <div class="omni-field">
+        <svg class="omni-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <label class="visually-hidden" for="omni-q">Search or tell Binders what to do</label>
+        <input id="omni-q" name="q" type="search" autocomplete="off" spellcheck="false"
+               placeholder="<%= size == "hero" ? "How can we help?" : "Search or run a command…" %>"
+               aria-controls="omni-suggest" aria-autocomplete="list" enterkeyhint="go">
+        <kbd class="omni-key" aria-hidden="true">⌘K</kbd>
+        <button type="submit" class="omni-go" aria-label="Run">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <% if size == "hero" %>
+        <p class="omni-hint">
+          <% if m.staff? %>
+            <button type="button" data-fill="last 10 clients">last 10 clients</button>
+            <button type="button" data-fill="urgent requests">urgent requests</button>
+            <button type="button" data-fill="add team member ">add team member</button>
+            <span>· drop a CSV to import</span>
+          <% else %>
+            <button type="button" data-fill="open requests">open requests</button>
+            <button type="button" data-fill="new request ">new request</button>
+          <% end %>
+        </p>
+      <% end %>
+    </form>
+  </div>
+  <button type="button" class="omni-toggle" aria-expanded="true" aria-controls="omni-q" aria-label="Hide the command bar">
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
 </omni-bar>

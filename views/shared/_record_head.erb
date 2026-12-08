@@ -1,11 +1,11 @@
 <% kind = record.class.entity %>
 <header class="record-head" data-entity="<%= kind %>">
-  <a class="crumb" href="/<%= kind %>"><%= entity_label(kind) %></a>
+  <a class="crumb" href="<%= entity_path(kind) %>"><%= entity_label(kind) %></a>
   <div class="record-title">
     <h1><%= record.to_label %></h1>
     <div class="tapes">
-      <%== status_tape(record.status) %>
-      <% if record.is_a?(::Request) %><%== status_tape(record.priority, "priority") %><% end %>
+      <%== status_pill(record.status) %>
+      <% if record.is_a?(::Request) %><%== status_pill(record.priority, "priority") %><% end %>
       <% record.try(:tag_list)&.each do |t| %><tag-chip>#<%= t %></tag-chip><% end %>
     </div>
   </div>
@@ -24,10 +24,10 @@
           </label>
           <noscript><button class="btn ghost small">Move</button></noscript>
         </form>
-        <a class="btn ghost small" href="/<%= kind %>/<%= record.to_param %>/edit">Edit</a>
+        <a class="btn ghost small" href="<%= entity_path(kind) %>/<%= record.to_param %>/edit">Edit</a>
       <% end %>
       <% if m.admin? %>
-        <form method="post" action="/<%= kind %>/<%= record.id %>/delete" data-confirm="Delete <%= record.to_label %>? This can't be undone."><%== csrf_field %><button class="btn ghost small danger">Delete</button></form>
+        <form method="post" action="<%= entity_path(kind) %>/<%= record.id %>/delete" data-confirm="Delete <%= record.to_label %>? This can't be undone."><%== csrf_field %><button class="btn ghost small danger">Delete</button></form>
       <% end %>
     </div>
   <% end %>

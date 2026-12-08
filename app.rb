@@ -9,7 +9,9 @@ require_relative "lib/binders"
 # action from Binders::Actions, and render a template. Fragment responses
 # (omnibar, inline forms) are plain HTML partials swapped in by lib.js.
 class App < Sinatra::Base
-  ENTITY_RE = "(clients|requests|agents)"
+  # URL segment → internal entity key. Agents are called "Team" in the UI.
+  SEGMENTS = { "clients" => "clients", "requests" => "requests", "team" => "agents" }.freeze
+  ENTITY_RE = "(clients|requests|team)"
 
   configure do
     set :root, __dir__
@@ -43,6 +45,9 @@ class App < Sinatra::Base
     end
 
     def m = Current.membership
+
+    # Versioned asset URLs so browsers never pair new HTML with a stale stylesheet.
+    def asset(name) = "/#{name}?v=#{File.mtime(File.join(settings.public_folder, name)).to_i}"
     def fragment? = request.xhr? || request.env["HTTP_X_FRAGMENT"] == "1"
     def csrf_token = Rack::Protection::AuthenticityToken.token(session)
     def csrf_field = %(<input type="hidden" name="authenticity_token" value="#{csrf_token}">)
@@ -59,10 +64,48 @@ class App < Sinatra::Base
     def require_staff! = (require_login!; m.staff? || halt(403, erb(:denied)))
     def require_admin! = (require_login!; m.admin? || halt(403, erb(:denied)))
 
-    def status_tape(value, kind = nil)
+    # Linear-style status: a small state icon plus the word. The icon's shape
+    # encodes the stage (dashed = not started, half = moving, check = done).
+    STATUS_STAGE = {
+      "lead" => "backlog", "new" => "backlog",
+      "qualified" => "todo", "triaged" => "todo",
+      "proposal" => "progress", "onboarding" => "progress", "in_progress" => "progress",
+      "waiting" => "paused", "paused" => "paused", "away" => "paused",
+      "active" => "done", "done" => "done",
+      "churned" => "cancelled", "cancelled" => "cancelled", "inactive" => "cancelled"
+    }.freeze
+    STATUS_ICONS = {
+      "backlog" => '<circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.2 2"/>',
+      "todo" => '<circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+      "progress" => '<circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 3.5a3.5 3.5 0 0 1 0 7z" fill="currentColor"/>',
+      "paused" => '<circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.6 4.8v4.4M8.4 4.8v4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+      "done" => '<circle cx="7" cy="7" r="6.25" fill="currentColor"/><path d="m4.4 7.2 1.8 1.8 3.4-3.6" fill="none" stroke="var(--bg)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+      "cancelled" => '<circle cx="7" cy="7" r="6.25" fill="currentColor"/><path d="m5 5 4 4m0-4-4 4" stroke="var(--bg)" stroke-width="1.5" stroke-linecap="round"/>'
+    }.freeze
+    PRIORITY_ICONS = {
+      "low" => 1, "normal" => 2, "high" => 3
+    }.freeze
+
+    def status_pill(value, kind = nil)
       return "" if value.blank?
-      %(<status-tape data-value="#{Rack::Utils.escape_html(value)}"#{%( data-kind="#{kind}") if kind}>#{Rack::Utils.escape_html(value.to_s.humanize.downcase)}</status-tape>)
+      v = Rack::Utils.escape_html(value)
+      label = Rack::Utils.escape_html(kind == "role" ? role_label(value) : value.to_s.humanize)
+      return %(<status-pill data-kind="#{kind}" data-value="#{v}">#{priority_icon(value)}#{label}</status-pill>) if kind == "priority"
+      return %(<status-pill data-kind="badge" data-value="#{v}">#{label}</status-pill>) if kind
+      stage = STATUS_STAGE.fetch(value.to_s, "todo")
+      %(<status-pill data-stage="#{stage}" data-value="#{v}"><svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">#{STATUS_ICONS[stage]}</svg>#{label}</status-pill>)
     end
+
+    def priority_icon(value)
+      if value.to_s == "urgent"
+        return '<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="3" fill="currentColor"/><path d="M7 3.8v3.6" stroke="var(--bg)" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="9.9" r=".95" fill="var(--bg)"/></svg>'
+      end
+      on = PRIORITY_ICONS.fetch(value.to_s, 0)
+      bars = 3.times.map { |i| %(<rect x="#{1.5 + i * 4}" y="#{9 - i * 3}" width="3" height="#{4 + i * 3}" rx="1" fill="currentColor" opacity="#{i < on ? 1 : 0.25}"/>) }.join
+      %(<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">#{bars}</svg>)
+    end
+
+    def role_label(role) = { "admin" => "Admin", "agent" => "Team", "client" => "Client" }.fetch(role.to_s, role.to_s.humanize)
 
     def ago(t)
       return "" unless t
@@ -78,7 +121,10 @@ class App < Sinatra::Base
 
     def ref_options(field) = field.ref_class.visible_to(m).order(field.ref_class == ::Request ? :title : :name).limit(500)
     def nav_active?(path) = request.path_info == path || request.path_info.start_with?("#{path}/")
-    def entity_label(entity) = { "clients" => "Clients", "requests" => "Requests", "agents" => "Agents" }[entity]
+    def entity_label(entity) = { "clients" => "Clients", "requests" => "Requests", "agents" => "Team" }[entity]
+    def entity_singular(entity) = { "clients" => "client", "requests" => "request", "agents" => "team member" }[entity]
+    def entity_path(entity) = "/#{SEGMENTS.key(entity)}"
+    def notifications = @notifications ||= current_user.notifications.where(org_id: m.org_id).order(created_at: :desc).limit(12).to_a
     def query_string(overrides = {}) = Rack::Utils.build_query(params.slice("status", "tag", "q", "priority", "agent_id", "client_id", "open", "order").merge(overrides).compact_blank)
     def unread_count = @unread_count ||= current_user ? current_user.notifications.unread.where(org_id: m&.org_id).count : 0
   end
@@ -122,7 +168,7 @@ class App < Sinatra::Base
       session.clear
       session[:user_id], session[:org_id] = user.id, org.id
     end
-    notice! "Welcome to Binders. Start by adding an agent or a client."
+    notice! "Welcome to Binders. Start by adding a client or a team member."
     redirect "/"
   rescue ActiveRecord::RecordInvalid => e
     @error = e.record.errors.full_messages.to_sentence
@@ -136,20 +182,11 @@ class App < Sinatra::Base
 
   get "/" do
     require_login!
-    @notifications = current_user.notifications.where(org_id: m.org_id).order(created_at: :desc).limit(8)
+    @home = true
     if m.client?
       @client = m.client or halt 403, erb(:denied)
-      @requests = ::Request.visible_to(m).order(updated_at: :desc)
-      @messages = @client.messages.delivered.last(30)
-      @home = true
       return erb :"portal/home"
     end
-    @counts = Binders::ENTITIES.to_h { |k, model| [k, model.visible_to(m).count] }
-    @recent = Binders::ENTITIES.to_h { |k, _| [k, Binders::Actions.query(m, k, "limit" => 5).to_a] }
-    @open_requests = ::Request.visible_to(m).unresolved.count
-    @urgent = ::Request.visible_to(m).unresolved.where(priority: %w[urgent high]).order(updated_at: :desc).limit(5)
-    @pipeline = ::Client.visible_to(m).group(:status).count
-    @home = true
     erb :home
   end
 
@@ -247,10 +284,11 @@ class App < Sinatra::Base
   # ── Lists, export, import ───────────────────────────────────────────────────
 
   get %r{/#{ENTITY_RE}\.(csv|json)} do |entity, format|
+    entity = SEGMENTS.fetch(entity)
     require_staff!
     model = Binders.entity(entity)
     records = Binders::Actions.query(m, entity, params.slice("status", "tag", "q", "priority", "agent_id", "client_id", "open", "order"))
-    attachment "#{entity}-#{Date.current.iso8601}.#{format}"
+    attachment "#{SEGMENTS.key(entity)}-#{Date.current.iso8601}.#{format}"
     if format == "csv"
       content_type "text/csv"
       Binders::CsvIO.export_csv(records.includes(*model.fields.select(&:ref?).map { _1.name.to_s.delete_suffix("_id").to_sym }), model)
@@ -261,6 +299,7 @@ class App < Sinatra::Base
   end
 
   post %r{/#{ENTITY_RE}/import} do |entity|
+    entity = SEGMENTS.fetch(entity)
     require_staff!
     model = Binders.entity(entity)
     io = params.dig(:file, :tempfile)
@@ -272,13 +311,15 @@ class App < Sinatra::Base
     @report = Binders::CsvIO.import(m, model, io)
     upload&.destroy
     @entity = entity
-    @message = "Imported #{entity}: #{@report.created} created, #{@report.updated} updated#{", #{@report.errors.size} skipped" if @report.errors.any?}"
-    @link = "/#{entity}"
-    fragment? ? erb(:"shared/_done", layout: false) : (notice!([@message, *@report.errors.first(5)].join(" — ")); redirect("/#{entity}"))
+    @message = "Imported #{entity_label(entity).downcase}: #{@report.created} created, #{@report.updated} updated#{", #{@report.errors.size} skipped" if @report.errors.any?}"
+    @link = entity_path(entity)
+    fragment? ? erb(:"shared/_done", layout: false) : (notice!([@message, *@report.errors.first(5)].join(" — ")); redirect(@link))
   end
 
   get %r{/#{ENTITY_RE}} do |entity|
-    require_staff!
+    entity = SEGMENTS.fetch(entity)
+    require_login!
+    halt 403, erb(:denied) unless m.staff? || entity == "requests"
     @entity = entity
     @model = Binders.entity(entity)
     @filters = params.slice("status", "tag", "q", "priority", "agent_id", "client_id", "open", "order").compact_blank
@@ -287,6 +328,7 @@ class App < Sinatra::Base
   end
 
   get %r{/#{ENTITY_RE}/new} do |entity|
+    entity = SEGMENTS.fetch(entity)
     require_login!
     @model = Binders.entity(entity)
     @action = Binders::Actions[:"create_#{@model.model_name.singular}"]
@@ -296,6 +338,7 @@ class App < Sinatra::Base
   end
 
   get %r{/#{ENTITY_RE}/([\w-]+)/edit} do |entity, id|
+    entity = SEGMENTS.fetch(entity)
     require_staff!
     @record = Binders::Actions.find!(m, entity, id)
     @action = Binders::Actions[:"update_#{@record.model_name.singular}"]
@@ -305,28 +348,32 @@ class App < Sinatra::Base
   end
 
   get %r{/#{ENTITY_RE}/([\w-]+)} do |entity, id|
+    entity = SEGMENTS.fetch(entity)
     require_login!
     @record = Binders::Actions.find!(m, entity, id)
     erb :"#{entity}/show"
   end
 
   post %r{/#{ENTITY_RE}/(\d+)/delete} do |entity, id|
+    entity = SEGMENTS.fetch(entity)
     require_admin!
     rec = Binders.entity(entity).visible_to(m).find(id)
     rec.destroy!
     notice! "Deleted #{rec.to_label}"
-    redirect "/#{entity}"
+    redirect entity_path(entity)
   end
 
   # ── Record sub-resources ────────────────────────────────────────────────────
 
-  post %r{/(clients|agents|requests)/([\w-]+)/notes} do |entity, id|
+  post %r{/(clients|team|requests)/([\w-]+)/notes} do |entity, id|
+    entity = SEGMENTS.fetch(entity)
     require_staff!
     Binders::Actions.run(:add_note, m, "entity" => entity, "id" => id, "note" => params[:note])
     redirect "#{Binders::Actions.find!(m, entity, id).link}#history"
   end
 
-  post %r{/(clients|agents|requests)/([\w-]+)/documents} do |entity, id|
+  post %r{/(clients|team|requests)/([\w-]+)/documents} do |entity, id|
+    entity = SEGMENTS.fetch(entity)
     require_staff!
     rec = Binders::Actions.find!(m, entity, id)
     halt 403, erb(:denied) if rec.is_a?(::Agent) && !(m.admin? || m.agent_id == rec.id)
@@ -398,7 +445,7 @@ class App < Sinatra::Base
     require_login!
     halt 403 unless m.client?
     Binders::MessageFilter.receive(m, m.client, params[:body].to_s.strip) if params[:body].present?
-    redirect "/#messages"
+    redirect "/portal/team#messages"
   end
 
   post "/portal/profile" do
@@ -407,11 +454,12 @@ class App < Sinatra::Base
     allowed = ::Client.fields.select(&:client_editable).map { _1.name.to_s }
     m.client.update!(::Client.permit(params.slice(*allowed)))
     notice! "Profile updated"
-    redirect "/#profile"
+    redirect "/portal/profile"
   end
 
   # Gives an agent or client a login. The temporary password is shown once.
-  post %r{/(clients|agents)/(\d+)/invite} do |entity, id|
+  post %r{/(clients|team)/(\d+)/invite} do |entity, id|
+    entity = SEGMENTS.fetch(entity)
     require_admin!
     rec = Binders.entity(entity).visible_to(m).find(id)
     email = params[:email].presence || rec.email
@@ -422,6 +470,24 @@ class App < Sinatra::Base
     mem.update!(role: entity.singularize, agent_id: (rec.id if rec.is_a?(::Agent)), client_id: (rec.id if rec.is_a?(::Client)))
     notice!(user.previously_new_record? ? "Portal access for #{email} — temporary password: #{password}" : "#{email} already had an account; they now have access to this org.")
     redirect rec.link
+  end
+
+  # Agents were renamed to Team; keep old links working.
+  get(%r{/agents(/.*)?}) { |rest| redirect "/team#{rest}#{"?#{request.query_string}" if request.query_string.present?}", 301 }
+
+  # ── Client portal ───────────────────────────────────────────────────────────
+
+  before %r{/portal/.*} do
+    require_login!
+    halt 403, erb(:denied) unless m.client? && m.client
+    @client = m.client
+  end
+
+  get("/portal/profile") { erb :"portal/profile" }
+
+  get "/portal/team" do
+    @messages = @client.messages.delivered.includes(:user).last(50)
+    erb :"portal/team"
   end
 
   # ── Profile, orgs, notifications ────────────────────────────────────────────

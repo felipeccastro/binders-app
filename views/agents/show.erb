@@ -7,7 +7,7 @@
   <a href="#clients">Clients <small><%= a.clients.size %></small></a>
   <a href="#requests">Requests <small><%= a.requests.size %></small></a>
   <% if can_see_private %><a href="#documents">Documents <small><%= a.documents.size %></small></a><% end %>
-  <a href="#team">Team</a>
+  <a href="#reports">Reports</a>
   <a href="#history">History</a>
 </tab-nav>
 
@@ -31,7 +31,7 @@
       <% if portal %>
         <p>Signs in as <strong><%= portal.user.email %></strong></p>
       <% else %>
-        <form method="post" action="/agents/<%= a.id %>/invite" class="inline-form">
+        <form method="post" action="/team/<%= a.id %>/invite" class="inline-form">
           <%== csrf_field %>
           <label class="grow">Give a login <input type="email" name="email" value="<%= a.email %>" placeholder="agent email" required></label>
           <button class="btn ghost">Create login</button>
@@ -53,13 +53,13 @@
 
 <% if can_see_private %>
 <section id="documents" class="sheet">
-  <h2 class="sheet-h">Documents <status-tape data-value="private">private</status-tape></h2>
-  <%== partial :documents, files: a.documents, upload_to: "/agents/#{a.id}/documents", private_note: "Only admins and #{a.name.split.first} can see these." %>
+  <h2 class="sheet-h">Documents <status-pill data-kind="badge" data-value="private">Private</status-pill></h2>
+  <%== partial :documents, files: a.documents, upload_to: "/team/#{a.id}/documents", private_note: "Only admins and #{a.name.split.first} can see these." %>
 </section>
 <% end %>
 
-<section id="team" class="sheet">
-  <h2 class="sheet-h">Team</h2>
+<section id="reports" class="sheet">
+  <h2 class="sheet-h">Reports</h2>
   <% if a.report_to %><p>Reports to <a href="<%= a.report_to.link %>"><%= a.report_to.name %></a></p><% end %>
   <%== partial :record_list, entity: "agents", records: a.reports.to_a %>
 </section>

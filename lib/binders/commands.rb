@@ -12,7 +12,8 @@ module Binders
   # `Commands.interpret` handles everyday phrasings without any AI, so the app
   # works fully offline; anything it doesn't recognise goes to `AI.interpret`.
   module Commands
-    ENTITY = /(clients?|requests?|agents?)/
+    ENTITY = /(clients?|requests?|agents?|team(?: members?)?|members?|teammates?)/
+    def self.entity_key(word) = word.match?(/\A(agent|team|member|teammate)/) ? "agents" : word.pluralize
 
     module_function
 
@@ -25,8 +26,9 @@ module Binders
 
     def interpret(m, q)
       s = q.downcase.squish
-      if (md = s.match(/\A(?:create|new|add|make)\s+(?:an?\s+)?(agent|client|request)\b(?:\s+(?:named|called|for|titled))?\s*(.*)\z/))
-        return create_form(m, md[1], q[(q.length - md[2].length)..].to_s.strip)
+      if (md = s.match(/\A(?:create|new|add|make|invite)\s+(?:an?\s+)?(agent|client|request|team member|teammate|member)\b(?:\s+(?:named|called|for|titled))?\s*(.*)\z/))
+        kind = md[1].match?(/client|request/) ? md[1] : "agent"
+        return create_form(m, kind, q[(q.length - md[2].length)..].to_s.strip)
       end
       if (md = s.match(/\A(?:show\s+|list\s+)?(?:(last|latest|recent|newest|oldest|first)\s+)?(\d+)?\s*(open|urgent|high|low|unassigned)?\s*#{ENTITY}(?:\s+(?:in|with status|status|tagged|with tag)\s+([\w-]+))?\z/))
         return list_blocks(m, md)
@@ -39,7 +41,7 @@ module Binders
 
     def list_blocks(m, md)
       order_word, count, adjective, entity, qualifier = md.captures
-      entity = entity.pluralize
+      entity = entity_key(entity)
       filters = { "limit" => (count || 10).to_i, "order" => order_word == "oldest" || order_word == "first" ? "oldest" : "newest" }
       case adjective
       when "open" then filters["open"] = "true"
@@ -51,7 +53,8 @@ module Binders
       end
       records = Actions.query(m, entity, filters).to_a
       records = records.select { _1.agent_id.nil? } if adjective == "unassigned"
-      title = [order_word&.capitalize || "Latest", adjective, entity, qualifier && "· #{qualifier}"].compact.join(" ")
+      noun = entity == "agents" ? "team" : entity
+      title = [order_word&.capitalize || "Latest", adjective, noun, qualifier && "· #{qualifier}"].compact.join(" ")
       [{ type: "records", entity:, title:, records: }]
     end
 
@@ -93,7 +96,7 @@ module Binders
 
     def tips(q)
       ai = AI.enabled? ? "" : " Set `ANTHROPIC_API_KEY` to let the omnibar handle free-form requests."
-      "Nothing matched “#{q}”. Try *last 10 clients*, *open requests*, *create agent Ana Lima*, or *requests tagged web*.#{ai}"
+      "Nothing matched “#{q}”. Try *last 10 clients*, *open requests*, *add team member Ana Lima*, or *requests tagged web*.#{ai}"
     end
   end
 end

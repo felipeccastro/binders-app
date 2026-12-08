@@ -1,87 +1,24 @@
-<% agent = @client.agent %>
-<section class="home-hero portal">
-  <p class="greeting">Hello, <%= current_user.name.split.first %> <span>· <%= @client.name %></span></p>
+<section class="home">
+  <header class="home-head">
+    <p class="eyebrow"><%= @client.name %></p>
+    <h1>Hello, <%= current_user.name.split.first %></h1>
+  </header>
 
-  <nav class="dividers" aria-label="Your account">
-    <a class="divider" href="#profile" data-entity="clients">
-      <span class="divider-tab">Your profile</span>
-      <strong class="big small-big"><%= @client.name %></strong>
-      <small><%== status_tape(@client.status) %> · onboarding <%= @client.onboarding_progress %>%</small>
+  <nav class="tiles" aria-label="Your account">
+    <a class="tile" href="/portal/profile" data-entity="clients">
+      <span class="tile-label">Your profile</span>
+      <span class="tile-note">Contact details and onboarding</span>
+      <span class="tile-go" aria-hidden="true">→</span>
     </a>
-    <a class="divider" href="#requests" data-entity="requests">
-      <span class="divider-tab">Requests</span>
-      <strong class="big"><%= @requests.count(&:open?) %></strong>
-      <small>open · <%= @requests.size %> total</small>
+    <a class="tile tile-main" href="/requests" data-entity="requests">
+      <span class="tile-label">Requests</span>
+      <span class="tile-note">What you've asked us for, and where it stands</span>
+      <span class="tile-go" aria-hidden="true">→</span>
     </a>
-    <a class="divider" href="#agent" data-entity="agents">
-      <span class="divider-tab">My agent</span>
-      <strong class="big small-big"><%= agent&.name || "Being assigned" %></strong>
-      <small><%= agent&.role_list&.first(2)&.join(", ").presence || "We'll introduce you soon" %></small>
+    <a class="tile" href="/portal/team" data-entity="agents">
+      <span class="tile-label">My team</span>
+      <span class="tile-note"><%= @client.agent ? "#{@client.agent.name} and messages" : "Messages with the team" %></span>
+      <span class="tile-go" aria-hidden="true">→</span>
     </a>
   </nav>
-
-  <%== partial :omnibar, size: "hero" %>
 </section>
-
-<div class="home-grid portal-grid">
-  <section class="panel" id="requests" aria-labelledby="req-h" data-entity="requests">
-    <header class="panel-head"><h2 id="req-h">Your requests</h2><a class="btn primary small" href="/requests/new">New request</a></header>
-    <%== partial :record_list, entity: "requests", records: @requests.to_a %>
-  </section>
-
-  <section class="panel" id="agent" aria-labelledby="agent-h" data-entity="agents">
-    <header class="panel-head"><h2 id="agent-h">My agent</h2></header>
-    <% if agent %>
-      <div class="agent-card">
-        <span class="avatar large"><%= agent.initials %></span>
-        <div>
-          <strong><%= agent.name %></strong>
-          <p class="row-meta"><%= agent.role_list.join(", ") %></p>
-          <p><% if agent.email.present? %><a href="mailto:<%= agent.email %>"><%= agent.email %></a><% end %> <%= agent.phone %></p>
-        </div>
-      </div>
-      <% if agent.bio.present? %><div class="prose"><%== md(agent.bio) %></div><% end %>
-    <% else %>
-      <p class="empty">Your agent will appear here once assigned.</p>
-    <% end %>
-
-    <h3 class="sub-h" id="messages">Messages</h3>
-    <%== partial :messages, messages: @messages, viewer: :client %>
-    <form class="message-form" method="post" action="/portal/messages">
-      <%== csrf_field %>
-      <label class="visually-hidden" for="pm-body">Message your agent</label>
-      <textarea id="pm-body" name="body" rows="2" placeholder="Write to <%= agent&.name&.split&.first || "the team" %>…" required></textarea>
-      <button class="btn primary">Send</button>
-    </form>
-  </section>
-
-  <section class="panel" id="profile" aria-labelledby="prof-h" data-entity="clients">
-    <header class="panel-head"><h2 id="prof-h">Your profile</h2></header>
-    <form method="post" action="/portal/profile" class="record-form">
-      <%== csrf_field %>
-      <div class="field-grid">
-        <% ::Client.fields.select(&:client_editable).each do |f| %>
-          <%== partial :field, f:, value: @client[f.name] %>
-        <% end %>
-      </div>
-      <footer class="form-actions"><button class="btn primary">Save profile</button></footer>
-    </form>
-    <h3 class="sub-h">Onboarding</h3>
-    <ul class="checklist">
-      <% @client.onboarding_steps.each do |s| %><li class="<%= "done" if s.done %>"><span class="box" aria-hidden="true"></span><%= s.title %><span class="visually-hidden"><%= s.done ? " (done)" : " (to do)" %></span></li><% end %>
-    </ul>
-  </section>
-
-  <section class="panel" aria-labelledby="notif-h">
-    <header class="panel-head"><h2 id="notif-h">Notifications</h2></header>
-    <% if @notifications.empty? %>
-      <p class="empty">Updates on your requests will show up here.</p>
-    <% else %>
-      <ul class="notifications">
-        <% @notifications.each do |n| %>
-          <li class="<%= "unread" unless n.read_at %>"><form method="post" action="/notifications/<%= n.id %>/read"><%== csrf_field %><button><span><%= n.body %></span><small><%== ago(n.created_at) %></small></button></form></li>
-        <% end %>
-      </ul>
-    <% end %>
-  </section>
-</div>

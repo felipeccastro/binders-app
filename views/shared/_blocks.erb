@@ -11,7 +11,7 @@
       <section class="answer-block">
         <h2 class="block-title"><%= b[:title] %> <small><%= b[:records].size %></small></h2>
         <%== partial :record_list, entity: b[:entity], records: b[:records] %>
-        <a class="more" href="/<%= b[:entity] %>">Open <%= b[:entity] %> →</a>
+        <a class="more" href="<%= entity_path(b[:entity]) %>">Open <%= entity_label(b[:entity]).downcase %> →</a>
       </section>
     <% when "hits" %>
       <section class="answer-block">
@@ -29,12 +29,12 @@
     <% when "import" %>
       <section class="answer-block">
         <h2 class="block-title"><%= b[:title] %></h2>
-        <form method="post" action="/<%= b[:entity] %>/import" data-inline class="stack" id="import-form-<%= b[:upload].id %>">
+        <form method="post" action="<%= entity_path(b[:entity]) %>/import" data-inline class="stack" id="import-form-<%= b[:upload].id %>">
           <%== csrf_field %>
           <input type="hidden" name="upload_id" value="<%= b[:upload].id %>">
           <label>Import as
             <select name="entity_switch" data-retarget="import-form-<%= b[:upload].id %>">
-              <% Binders::ENTITIES.each_key do |e| %><option value="<%= e %>" <%== "selected" if e == b[:entity] %>><%= entity_label(e) %></option><% end %>
+              <% Binders::ENTITIES.each_key do |e| %><option value="<%= entity_path(e).delete("/") %>" <%== "selected" if e == b[:entity] %>><%= entity_label(e) %></option><% end %>
             </select>
           </label>
           <p class="hint">Rows are matched by id, then email or slug; the rest are created. Columns: <code><%= Binders::CsvIO.columns(Binders.entity(b[:entity])).join(", ") %></code></p>
