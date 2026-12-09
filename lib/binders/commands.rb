@@ -30,7 +30,8 @@ module Binders
         kind = md[1].match?(/client|request/) ? md[1] : "agent"
         return create_form(m, kind, q[(q.length - md[2].length)..].to_s.strip)
       end
-      if (md = s.match(/\A(?:show\s+|list\s+)?(?:(last|latest|recent|newest|oldest|first)\s+)?(\d+)?\s*(open|urgent|high|low|unassigned)?\s*#{ENTITY}(?:\s+(?:in|with status|status|tagged|with tag)\s+([\w-]+))?\z/))
+      s = "my requests" if s.match?(/\A(assigned to me|my work|mine)\z/)
+      if (md = s.match(/\A(?:show\s+|list\s+)?(?:(last|latest|recent|newest|oldest|first)\s+)?(\d+)?\s*(open|urgent|high|low|unassigned|my|blocked)?\s*#{ENTITY}(?:\s+(?:in|with status|status|tagged|with tag)\s+([\w-]+))?\z/))
         return list_blocks(m, md)
       end
       if (action = Actions.available_to(m).find { s == _1.title.downcase || s == _1.name.to_s.tr("_", " ") })
@@ -46,6 +47,8 @@ module Binders
       case adjective
       when "open" then filters["open"] = "true"
       when "urgent", "high", "low" then filters["priority"] = adjective
+      when "my" then filters["mine"] = "true"
+      when "blocked" then filters["status"] = "blocked"
       end
       if qualifier
         statuses = Binders.entity(entity)::STATUSES

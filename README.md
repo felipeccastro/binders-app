@@ -1,6 +1,6 @@
 # Binders
 
-A small operating system for a service business: **clients**, the **requests** you do for them, and the **agents** who do the work. It's Sinatra with server-rendered ERB, ActiveRecord on SQLite or Postgres, one `lib.css` and one `lib.js`. It's meant to stay small enough that you can read the whole thing and build your own business on top of it.
+A small operating system for a service business: **clients**, the **requests** you do for them, and the **team** that does the work. It's Sinatra with server-rendered ERB, ActiveRecord on SQLite or Postgres, one `lib.css` and one `lib.js`. It's meant to stay small enough that you can read the whole thing and build your own business on top of it.
 
 ## Run it
 
@@ -8,15 +8,24 @@ A small operating system for a service business: **clients**, the **requests** y
 sudo apt install ruby ruby-sinatra ruby-rackup ruby-webrick ruby-erubi \
   ruby-activerecord ruby-sqlite3 ruby-pg ruby-bcrypt ruby-rack-test ruby-minitest
 
-bin/seed            # demo data; --reset to start over
+bin/seed --reset    # demo data
 bin/server          # http://localhost:4567
 ```
 
-Sign in as `demo@example.com` / `password123`. Other seeded logins: `admin@example.com` (admin), `ana@example.com` (agent) and `client@example.com` (client portal).
+Every seeded account uses the password `password123`:
+
+| Account | Role | Sees |
+|---|---|---|
+| `demo@example.com` | Admin | everything |
+| `support@example.com` | Support | `help` requests, plus their own clients and work |
+| `engineer@example.com` | Engineering | `bug` and `feature` requests, plus their own work; one request is freshly assigned to them |
+| `client@example.com` | Client | the client portal for Harbor Coffee Co. |
 
 | Variable | Default | |
 |---|---|---|
 | `DATABASE_URL` | `sqlite://data/binders.db` | `postgres://user:pass@host/db` switches to Postgres. SQLite runs in WAL mode. |
+| `SMTP_URL` | unset | `smtp://user:pass@host:587` sends email for real. Without it, emails go to `data/mail/`, and admins can read them at `/dev/mail`. |
+| `MAIL_FROM`, `APP_URL` | `no-reply@…`, `http://localhost:4567` | Sender address, and the base URL used for links in emails. |
 | `ANTHROPIC_API_KEY` | unset | Turns on free-form omnibar requests and the AI half of the message filter (`gem install anthropic`). |
 | `BINDERS_AI_MODEL` | `claude-opus-5-5` | |
 | `SESSION_SECRET` | generated into `data/` | Set this in production. |
@@ -24,15 +33,17 @@ Sign in as `demo@example.com` / `password123`. Other seeded logins: `admin@examp
 
 ## What's in it
 
-- **Home.** Clients, Requests and Agents appear as binder dividers above a "How can we help?" omnibar, with notifications and work that needs attention underneath. Agents get the same home page scoped to their own book (themselves plus their direct reports). Clients get a portal with their profile, their requests, their agent and a message thread.
-- **Omnibar.** Typing searches agents, clients, requests and actions with full-text search (FTS5 on SQLite, `tsvector` on Postgres). Pressing Enter runs it as a command, and the answer renders on the same page, not as a chat thread: *last 10 clients*, *urgent requests*, *clients in onboarding*, *create agent Ana Lima*, *new request Logo for Harbor*. Anything else goes to Claude when it's enabled. You can drop CSVs onto the omnibar to import them, or other files to attach them. It stays at the top of every page and can be collapsed.
-- **AI that can't write on its own.** Claude gets read-only domain tools (search, list, get) that go through the same permission scopes as the person asking. To change anything it renders a form: either a registered action prefilled, or a generated *custom form* whose steps are registered actions. Custom-form plans are signed, so the browser can't edit them, and every step re-checks permissions when it runs.
-- **Details pages** use a horizontal tab nav. Clients: overview, onboarding steps, requests, documents, messages, pipeline history. Requests: overview, tasks, attachments, history. Agents: profile, clients, requests, private documents, team, history.
-- **Markdown descriptions** with write/preview. You can drop or paste images straight into the editor. Rendering is escaped and only allows safe URLs.
-- **Messaging with a filter.** Outgoing messages that contain card numbers, SSNs or credentials are held for a second look. Promises and hostile tone get a warning. Incoming client messages are triaged, and urgent ones notify the agent.
-- **Import/export.** Every list exports its current filtered view as CSV or JSON. CSV imports go through the same actions as the UI.
-- **Profile.** Contact details, password, and organizations (create, switch, leave).
-- **Console.** `bin/console` opens IRB with every model loaded plus helpers: `as "email"`, `visible(Client)`, `run :create_agent, name: "Bo"`, `search "logo"`, `sql "…"`.
+- **Requests board.** Requests open as a kanban board with Backlog, Triage, In progress, Blocked and Done columns; Cancelled and Archived requests appear only in the list view when you filter for them. Drag a card by its grip to another column to change its status, or within a column to reprioritize. The list view can be reordered the same way. Tags are picked from Feature, Bug and Help.
+- **Assignment with a comment.** *Assign* opens a dialog where you pick a team member and add a note. They get an email with the note and are subscribed to the request. Until they open it, the request glows on their board and list with "Assigned to you" and the comment. That highlight replaces in-app notifications.
+- **Subscriptions.** Anyone can subscribe to a request and gets an email when its status changes, unless they made the change themselves. Creators and assignees are subscribed automatically.
+- **Lists remember you.** Each list keeps the filters and view you last used, and `/` opens the last list you were on. The tile dashboard is always at `/dashboard`, linked from the logo. Clients default to the *Active* list; *Leads* switches to a pipeline board (Lead → Qualified → Proposal → Onboarding); *All* shows everything. Requests have an *Assigned to me* filter.
+- **Team.** Admins invite people by email with a role: Admin, Support or Engineering. The role decides which requests a person sees beyond their own and their reports' work. Deactivating someone turns off their sign-in and removes them from assignment pickers; reactivating restores both. Client portal access is an emailed invite too.
+- **Detail pages** are a single scrolling page. A section nav sits on the left on desktop (along the top on phones) and highlights the section you're reading.
+- **Edit in dialogs.** Edit, New, Assign and Invite open in a dialog. Without JavaScript they fall back to full pages.
+- **Command bar.** It's docked at the bottom of every page; ⌘K / Ctrl+K or `/` focuses it. Typing searches clients, requests, team members and actions. Enter runs commands such as *my requests*, *urgent requests*, *clients in onboarding* or *add team member Ana Lima*, and answers appear on the same page. Anything else goes to Claude when it's enabled. Drop a CSV on it to import, or other files to attach them.
+- **AI that can't write on its own.** Claude reads through the same permission scopes as the person asking. To change anything it renders a form: either a registered action prefilled, or a signed *custom form* made of registered actions. Every step re-checks permissions when it runs.
+- **Messaging with a filter.** Outgoing messages that contain card numbers, SSNs or credentials are held for a second look. Incoming client messages are triaged, and urgent ones email the client's owner.
+- **Also:** Markdown descriptions with image drop and paste; CSV/JSON export of any filtered list, and CSV import; a profile page for contact details, password and organizations; and `bin/console`, a REPL with every model loaded (`as "email"`, `visible(Request)`, `run :assign_request, …`).
 
 ## How it's built
 
@@ -45,8 +56,9 @@ lib/binders/ai.rb          Claude tool loop: read tools + render blocks
 lib/binders/search.rb      FTS5 / tsvector behind one interface
 lib/binders/csv_io.rb      import/export
 lib/binders/message_filter.rb
+lib/binders/mailer.rb      SMTP or local outbox
 views/                     ERB with escape-by-default (<%= %> escapes, <%== %> is raw)
-public/lib.css, lib.js     custom elements: <omni-bar> <tab-nav> <md-editor> <drop-zone> …
+public/lib.css, lib.js     custom elements: <omni-bar> <kanban-board> <tab-nav> <md-editor> <drop-zone> …
 test/journeys_test.rb      end-to-end user journeys (Rack::Test)
 ```
 
@@ -63,4 +75,15 @@ ruby -Itest test/journeys_test.rb
 DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ```
 
-The journeys cover: an admin running the business end to end; an agent limited to their own book; a client using the portal while the message filter holds a leaked card number; profile and organizations; and an AI-generated custom form, including a tampered plan being rejected.
+The 13 journeys cover:
+
+- an admin running the business end to end
+- remembered filters and views, and the last list becoming home
+- drag-and-drop reordering and moving cards between columns
+- invites by email with roles, Support vs Engineering scopes, assignment with a comment, the "assigned to you" highlight and subscription emails
+- deactivating and reactivating a team member
+- a team member limited to their own book
+- a client using the portal while the message filter holds a leaked card number
+- edit-dialog fragments
+- profile and organizations
+- an AI-generated custom form, including a tampered plan being rejected

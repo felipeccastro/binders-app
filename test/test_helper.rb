@@ -20,6 +20,7 @@ class JourneyTest < Minitest::Test
 
   def setup
     Binders::Database.truncate!
+    Binders::Mailer.deliveries.clear
     Current.reset
     clear_cookies
   end
@@ -59,12 +60,35 @@ class JourneyTest < Minitest::Test
 
   def flash_text = html[%r{<flash-note[^>]*>(.*?)</flash-note>}m, 1].to_s
 
-  # Gives a client or agent a login and returns the temporary password.
-  def invite(path, email)
+  # Emails an invite from a record page and returns the token from the email.
+  def invite(path, email, **extra)
     get path
-    post_form "#{path}/invite", email: email
+    post_form "#{path}/invite", { email: }.merge(extra)
     follow_redirect!
-    flash_text[/temporary password: (\w+)/, 1] || flunk("no password in: #{flash_text}")
+    invite_token(email)
+  end
+
+  def invite_token(email)
+    mail = Binders::Mailer.deliveries.reverse.find { _1.to == email } || flunk("no email to #{email}")
+    mail.body[%r{/invite/([\w-]+)}, 1] || flunk("no invite link in: #{mail.body}")
+  end
+
+  # Follows the emailed link and picks a password (signs in as the invitee).
+  def accept_invite(token, password = "password123")
+    clear_cookies
+    get "/invite/#{token}"
+    assert last_response.ok?, "invite link failed"
+    post_form("/invite/#{token}", password:)
+    follow_redirect!
+    follow_redirect! if last_response.redirect?
+  end
+
+  def mails_to(email) = Binders::Mailer.deliveries.select { _1.to == email }
+
+  # Lists redirect to remembered/default filters; land on the real page.
+  def visit(path)
+    get path
+    follow_redirect! while last_response.redirect?
   end
 
   def membership(email) = User.find_by!(email:).memberships.first

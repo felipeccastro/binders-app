@@ -1,0 +1,9 @@
+<form method="post" action="/invite/<%= params[:token] %>" class="auth-card">
+  <input type="hidden" name="authenticity_token" value="<%= csrf_token %>">
+  <h1>Join <%= @invitee.memberships.first&.org&.name || "Binders" %></h1>
+  <p class="hint">You're signing in as <strong><%= @invitee.email %></strong>.</p>
+  <% if @error %><p class="form-error" role="alert"><%= @error %></p><% end %>
+  <div class="field"><label for="i-name">Your name</label><input id="i-name" name="name" value="<%= @invitee.name %>" required autocomplete="name"></div>
+  <div class="field"><label for="i-pass">Choose a password</label><input id="i-pass" type="password" name="password" minlength="8" required autofocus autocomplete="new-password"><small class="hint">At least 8 characters.</small></div>
+  <button class="btn primary block">Join</button>
+</form>

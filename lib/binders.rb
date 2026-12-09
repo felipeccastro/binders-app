@@ -31,6 +31,7 @@ end
 
 require_relative "binders/database"
 require_relative "binders/markdown"
+require_relative "binders/mailer"
 require_relative "binders/fields"
 require_relative "binders/models"
 require_relative "binders/search"

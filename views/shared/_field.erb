@@ -13,8 +13,21 @@
   <% when :ref %>
     <select id="<%= fid %>" name="<%= name %>" <%== "required" if f.required %>>
       <option value="">—</option>
-      <% ref_options(f).each do |r| %><option value="<%= r.id %>" <%== "selected" if value.to_s == r.id.to_s %>><%= r.to_label %></option><% end %>
+      <% ref_options(f, value).each do |r| %><option value="<%= r.id %>" <%== "selected" if value.to_s == r.id.to_s %>><%= r.to_label %></option><% end %>
     </select>
+  <% when :tags %>
+    <% if f.options %>
+      <% chosen = value.to_s.split(",").map(&:strip) %>
+      <fieldset class="chips" id="<%= fid %>">
+        <legend class="visually-hidden"><%= f.label %></legend>
+        <input type="hidden" name="<%= name %>[]" value="">
+        <% f.options.each do |o| %>
+          <label class="chip" data-tag="<%= o %>"><input type="checkbox" name="<%= name %>[]" value="<%= o %>" <%== "checked" if chosen.include?(o) %>><span><%= o.humanize %></span></label>
+        <% end %>
+      </fieldset>
+    <% else %>
+      <input id="<%= fid %>" name="<%= name %>" value="<%= value %>" placeholder="comma, separated">
+    <% end %>
   <% when :markdown %>
     <md-editor>
       <textarea id="<%= fid %>" name="<%= name %>" rows="7" placeholder="Markdown welcome — drop or paste images to embed them."><%= value %></textarea>
@@ -22,8 +35,8 @@
   <% when :text %>
     <textarea id="<%= fid %>" name="<%= name %>" rows="4" <%== "required" if f.required %>><%= value %></textarea>
   <% else %>
-    <% type = { email: "email", tel: "tel", url: "url", date: "date" }.fetch(f.type, "text") %>
-    <input id="<%= fid %>" name="<%= name %>" type="<%= type %>" value="<%= value %>" <%== "required" if f.required %> <%== %(placeholder="#{f.type == :tags ? "comma, separated" : ""}") if f.type == :tags %>>
+    <% type = { email: "email", tel: "tel", date: "date" }.fetch(f.type, "text") %><%# url stays text so bare domains like example.com are fine %>
+    <input id="<%= fid %>" name="<%= name %>" type="<%= type %>" <%== 'inputmode="url" autocapitalize="off"' if f.type == :url %> value="<%= value %>" <%== "required" if f.required %> <%== %(placeholder="#{f.type == :tags ? "comma, separated" : ""}") if f.type == :tags %>>
   <% end %>
   <% if f.hint %><small class="hint"><%= f.hint %></small><% end %>
 </div>

@@ -1,0 +1,18 @@
+<div class="narrow">
+  <header class="page-head">
+    <div><h1>Outbox <small class="count"><%= @mails.size %></small></h1></div>
+  </header>
+  <p class="hint">Emails Binders would have sent. Set <code>SMTP_URL</code> to deliver them for real.</p>
+  <% if @mails.empty? %>
+    <p class="empty">No emails yet. Invite someone or subscribe to a request.</p>
+  <% else %>
+    <ol class="outbox">
+      <% @mails.each do |mail| %>
+        <li>
+          <header><strong><%= mail.subject %></strong><small><%= mail.to %> · <%== ago(mail.sent_at) %></small></header>
+          <div class="prose"><%== md(mail.body) %></div>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+</div>

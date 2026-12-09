@@ -32,8 +32,9 @@ module Tagged
   def tag_list = tags.to_s.split(",").map(&:strip).reject(&:blank?)
 end
 
-# Writes `events` rows for creation, status changes and reassignment, and
-# notifies the people who care. This *is* the pipeline history for clients.
+# Writes `events` rows for creation, status changes and reassignment. This *is*
+# the pipeline history for clients. Records can hook `on_status_change` and
+# `on_assignment` to tell people (requests email their subscribers).
 module Historied
   extend ActiveSupport::Concern
 
@@ -52,13 +53,22 @@ module Historied
   def log_changes
     if (change = saved_change_to_status)
       log_event("status", from: change[0], to: change[1])
-      Notification.notify(recipients, "#{to_label} moved to #{change[1].humanize.downcase}", link)
+      try(:on_status_change, *change)
     end
     if respond_to?(:saved_change_to_agent_id) && (change = saved_change_to_agent_id)
       names = change.map { |aid| aid && Agent.find_by(id: aid)&.name }
-      log_event("assigned", from: names[0], to: names[1])
-      Notification.notify(Membership.where(org_id:, agent_id: change[1]).map(&:user), "You were assigned #{to_label}", link) if change[1]
+      log_event("assigned", from: names[0], to: names[1], note: try(:assignment_note).presence)
+      try(:on_assignment, change[1])
     end
+  end
+end
+
+# Manual ordering by drag and drop: lower position = higher up.
+module Positioned
+  extend ActiveSupport::Concern
+
+  included do
+    before_create { self.position = (self.class.where(org_id:).maximum(:position) || 0) + 1 if position.to_i.zero? }
   end
 end
 
@@ -86,12 +96,15 @@ class User < ApplicationRecord
   has_secure_password
   has_many :memberships, dependent: :destroy
   has_many :orgs, through: :memberships
-  has_many :notifications, dependent: :delete_all
+  has_many :subscriptions, dependent: :delete_all
 
   normalizes :email, with: -> { _1.strip.downcase }
   validates :name, presence: true
   validates :email, presence: true, uniqueness: true, format: { with: /\A[^@\s]+@[^@\s]+\z/ }
   validates :password, length: { minimum: 8 }, allow_nil: true
+
+  def invited? = invite_token.present?
+  def active_memberships = memberships.where(deactivated_at: nil)
 end
 
 class Membership < ApplicationRecord
@@ -102,8 +115,24 @@ class Membership < ApplicationRecord
   belongs_to :client, optional: true
   validates :role, inclusion: { in: ROLES }
 
+  scope :active, -> { where(deactivated_at: nil) }
+
   ROLES.each { |r| define_method(:"#{r}?") { role == r } }
   def staff? = admin? || agent?
+  def active? = deactivated_at.nil?
+  def team_role = agent&.team_role
+
+  # Small per-person settings (last list opened, filters per list).
+  def prefs = @prefs ||= (JSON.parse(preferences.to_s) rescue {}) || {}
+  def pref(*path) = prefs.dig(*path.map(&:to_s))
+
+  def remember!(*path, value)
+    keys = path.map(&:to_s)
+    target = keys[0..-2].reduce(prefs) { |h, k| h[k] ||= {} }
+    return if target[keys.last] == value
+    target[keys.last] = value
+    update_column(:preferences, prefs.to_json)
+  end
 
   # The agent plus everyone who reports to them (agents see their team's work).
   def team_agent_ids
@@ -115,17 +144,19 @@ end
 # ── Domain ────────────────────────────────────────────────────────────────────
 
 class Agent < ApplicationRecord
-  include Tagged, Historied, Searchable
+  include Historied, Searchable
 
   STATUSES = %w[active away inactive].freeze
+  # A team member's role decides which requests they see beyond their own:
+  # Support works help requests, Engineering works bugs and features.
+  TEAM_ROLES = { "support" => %w[help], "engineering" => %w[bug feature] }.freeze
 
   field :name, required: true
-  field :roles, :tags, hint: "e.g. designer, accountant"
+  field :team_role, :select, options: TEAM_ROLES.keys, label: "Role"
   field :status, :select, options: STATUSES
   field :email, :email
   field :phone, :tel
   field :address
-  field :tags, :tags
   field :report_to_id, :ref, to: "Agent", label: "Reports to"
   field :bio, :markdown
 
@@ -137,9 +168,10 @@ class Agent < ApplicationRecord
   has_many :documents, -> { order(created_at: :desc) }, class_name: "Attachment", as: :owner, dependent: :destroy
   has_many :memberships, dependent: :nullify
 
-  before_save { self.roles = Tagged.normalize(roles) }
   validates :name, presence: true
   validates :status, inclusion: { in: STATUSES }
+  validates :team_role, inclusion: { in: TEAM_ROLES.keys }, allow_nil: true
+  scope :assignable, -> { where.not(status: "inactive") }
   validate { errors.add(:report_to_id, "can't be themselves") if report_to_id && report_to_id == id }
 
   scope :visible_to, lambda { |m|
@@ -150,17 +182,19 @@ class Agent < ApplicationRecord
     end
   }
 
-  def role_list = roles.to_s.split(",").map(&:strip).reject(&:blank?)
+  def role_label = team_role&.humanize || "Team"
   def link = "/team/#{id}"
-  def recipients = Membership.where(org_id:).where("role = 'admin' OR agent_id = ?", id).includes(:user).map(&:user)
-  def search_text = [bio, roles, tags, email, phone, address].join(" ")
+  def users = memberships.active.includes(:user).map(&:user)
+  def deactivated? = status == "inactive"
+  def search_text = [bio, team_role, email, phone, address].join(" ")
   def initials = name.split.map(&:first).first(2).join.upcase
 end
 
 class Client < ApplicationRecord
-  include Historied, Searchable
+  include Historied, Searchable, Positioned
 
   STATUSES = %w[lead qualified proposal onboarding active paused churned].freeze
+  LEAD_STAGES = %w[lead qualified proposal onboarding].freeze
   DEFAULT_ONBOARDING = ["Kickoff call", "Collect documents", "Sign agreement", "Set up billing", "First deliverable"].freeze
 
   field :name, required: true
@@ -196,16 +230,20 @@ class Client < ApplicationRecord
   def pipeline_history = events.where(kind: %w[created status]).reorder(:created_at, :id)
   def onboarding_progress = onboarding_steps.empty? ? 0 : (100 * onboarding_steps.count(&:done) / onboarding_steps.size)
   def link = "/clients/#{id}"
-  def recipients = Membership.where(org_id:).where("role = 'admin' OR (agent_id IS NOT NULL AND agent_id = ?)", agent_id).includes(:user).map(&:user)
+  def team_users = agent ? agent.users : Membership.active.where(org_id:, role: "admin").includes(:user).map(&:user)
+  def portal_users = memberships.active.includes(:user).map(&:user)
   def search_text = [Binders::Markdown.plain(description), contact, email, phone, website, address].join(" ")
 end
 
 class Request < ApplicationRecord
-  include Tagged, Historied, Searchable
+  include Tagged, Historied, Searchable, Positioned
 
-  STATUSES = %w[new triaged in_progress waiting done cancelled].freeze
+  STATUSES = %w[backlog triage in_progress blocked done cancelled archived].freeze
+  BOARD = %w[backlog triage in_progress blocked done].freeze
+  OPEN = %w[backlog triage in_progress blocked].freeze
   PRIORITIES = %w[low normal high urgent].freeze
-  OPEN = %w[new triaged in_progress waiting].freeze
+  TAGS = %w[feature bug help].freeze
+  FRESH_FOR = 7.days
 
   field :title, required: true
   field :status, :select, options: STATUSES
@@ -214,7 +252,7 @@ class Request < ApplicationRecord
   field :agent_id, :ref, to: "Agent", label: "Assignee"
   field :role, hint: "the kind of expertise needed"
   field :project
-  field :tags, :tags
+  field :tags, :tags, options: TAGS
   field :slug, hint: "leave blank to generate from the title"
   field :description, :markdown
 
@@ -223,19 +261,33 @@ class Request < ApplicationRecord
   belongs_to :client, optional: true
   has_many :tasks, -> { order(:done, :position, :id) }, dependent: :delete_all
   has_many :attachments, -> { order(created_at: :desc) }, as: :owner, dependent: :destroy
+  has_many :subscriptions, dependent: :delete_all
+  has_many :subscribers, through: :subscriptions, source: :user
+
+  attribute :status, default: "triage"
 
   validates :title, presence: true
+  validate { errors.add(:tags, "can only be #{TAGS.to_sentence(last_word_connector: " or ")}") if (tag_list - TAGS).any? }
   validates :status, inclusion: { in: STATUSES }
   validates :priority, inclusion: { in: PRIORITIES }
   validates :slug, presence: true, uniqueness: { scope: :org_id }
   before_validation :ensure_slug
-  after_create_commit { Notification.notify(recipients, "New request: #{title}", link) }
+  before_save do
+    next unless agent_id_changed?
+    self.assigned_at = agent_id && Time.current
+    self.assignment_note = nil unless assignment_note_changed? # a comment belongs to one assignment
+  end
+  after_create_commit { subscribe(Current.user) }
 
   scope :unresolved, -> { where(status: OPEN) }
+  # Team members see their own and their reports' work, their clients'
+  # requests, and every request tagged for their role.
   scope :visible_to, lambda { |m|
     base = where(org_id: m.org_id)
     if m.admin? then base
-    elsif m.agent? then base.where(agent_id: m.team_agent_ids).or(base.where(client_id: Client.where(agent_id: m.team_agent_ids).select(:id)))
+    elsif m.agent?
+      scope = base.where(agent_id: m.team_agent_ids).or(base.where(client_id: Client.where(agent_id: m.team_agent_ids).select(:id)))
+      Agent::TEAM_ROLES.fetch(m.team_role.to_s, []).reduce(scope) { |rel, tag| rel.or(base.tagged(tag)) }
     else base.where(client_id: m.client_id)
     end
   }
@@ -246,11 +298,29 @@ class Request < ApplicationRecord
   def history = events
   def search_text = [Binders::Markdown.plain(description), tags, role, project, slug].join(" ")
 
-  def recipients
-    agent_for = agent_id || client&.agent_id
-    users = Membership.where(org_id:).where("role = 'admin' OR (agent_id IS NOT NULL AND agent_id = ?)", agent_for).includes(:user).map(&:user)
-    users += Membership.where(org_id:, client_id:).includes(:user).map(&:user) if client_id
-    users.uniq
+  # Recently assigned to this person and not opened since: shown highlighted
+  # in lists and on the board instead of a notification.
+  def fresh_for?(m)
+    m&.agent_id.present? && agent_id == m.agent_id && assigned_at.present? && assigned_at > FRESH_FOR.ago &&
+      (assignee_seen_at.nil? || assignee_seen_at < assigned_at)
+  end
+
+  def seen_by!(m) = (update_column(:assignee_seen_at, Time.current) if fresh_for?(m))
+  def subscribed?(user) = user && subscriptions.exists?(user_id: user.id)
+  def subscribe(user) = (subscriptions.find_or_create_by!(user_id: user.id) if user)
+  def unsubscribe(user) = subscriptions.where(user_id: user.id).delete_all
+
+  def on_status_change(from, to)
+    Binders::Mailer.notify(subscribers.to_a, subject: "#{title}: #{to.humanize.downcase}",
+                           body: "#{Current.user&.name || "Someone"} moved “#{title}” from #{from.to_s.humanize.downcase} to #{to.humanize.downcase}.", link:)
+  end
+
+  def on_assignment(agent_id)
+    return unless (agent = Agent.find_by(id: agent_id))
+    agent.users.each { subscribe(_1) }
+    note = assignment_note.presence && "\n\n“#{assignment_note}”"
+    Binders::Mailer.notify(agent.users, subject: "Assigned to you: #{title}",
+                           body: "#{Current.user&.name || "Someone"} assigned you “#{title}”.#{note}", link:)
   end
 
   private
@@ -308,26 +378,15 @@ class Event < ApplicationRecord
   def sentence
     case kind
     when "status" then "moved from #{from_value&.humanize&.downcase || "—"} to #{to_value&.humanize&.downcase}"
-    when "assigned" then to_value ? "assigned to #{to_value}" : "unassigned from #{from_value}"
+    when "assigned" then [to_value ? "assigned to #{to_value}" : "unassigned from #{from_value}", note.presence && "— “#{note}”"].compact.join(" ")
     else note.presence || kind.humanize
     end
   end
 end
 
-class Notification < ApplicationRecord
-  belongs_to :org
+class Subscription < ApplicationRecord
   belongs_to :user
-  scope :unread, -> { where(read_at: nil) }
-
-  # Fans a message out to users, skipping whoever caused it.
-  def self.notify(users, body, link = nil)
-    org_id = Current.org&.id
-    Array(users).compact.uniq.each do |u|
-      next if u.id == Current.user&.id
-      oid = org_id || u.memberships.first&.org_id
-      create!(org_id: oid, user: u, body: body.truncate(250), link:) if oid
-    end
-  end
+  belongs_to :request
 end
 
 class Message < ApplicationRecord

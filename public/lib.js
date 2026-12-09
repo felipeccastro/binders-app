@@ -248,30 +248,203 @@ class MdEditor extends HTMLElement {
 }
 customElements.define("md-editor", MdEditor);
 
-// ── Tab nav: one section at a time, hash-addressable ──────────────────────
+// ── Section nav: every section stays on the page; the nav scrolls to them
+//    and highlights whichever one you're reading. ─────────────────────────
 
 class TabNav extends HTMLElement {
   connectedCallback() {
     this.links = [...this.querySelectorAll('a[href^="#"]')];
     this.sections = this.links.map((a) => document.getElementById(a.hash.slice(1))).filter(Boolean);
     if (!this.sections.length) return;
-    this.setAttribute("data-js", "");
-    this.links.forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); this.show(a.hash.slice(1)); history.replaceState(null, "", a.hash); }));
-    window.addEventListener("hashchange", () => this.show(location.hash.slice(1)));
-    const target = location.hash.slice(1);
-    const owner = target && this.sections.find((s) => s.id === target || s.querySelector(`#${CSS.escape(target)}`));
-    this.show(owner ? owner.id : this.sections[0].id, !!owner);
+    this.links.forEach((a) => a.addEventListener("click", (e) => {
+      const target = document.getElementById(a.hash.slice(1));
+      if (!target) return;
+      e.preventDefault();
+      this.mark(target.id);
+      this.locked = true;
+      target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      history.replaceState(null, "", a.hash);
+      clearTimeout(this.unlock);
+      this.unlock = setTimeout(() => { this.locked = false; }, 700);
+    }));
+    const io = new IntersectionObserver((entries) => {
+      if (this.locked) return;
+      const visible = entries.filter((en) => en.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (visible) this.mark(visible.target.id);
+    }, { rootMargin: "-120px 0px -55% 0px" });
+    this.sections.forEach((sec) => io.observe(sec));
+    const start = location.hash.slice(1);
+    const owner = start && this.sections.find((sec) => sec.id === start || sec.querySelector(`#${CSS.escape(start)}`));
+    this.mark((owner || this.sections[0]).id);
   }
 
-  show(id, scroll = false) {
-    if (!this.sections.some((s) => s.id === id)) return;
-    this.sections.forEach((s) => s.toggleAttribute("data-active", s.id === id));
+  mark(id) {
     this.links.forEach((a) => a.setAttribute("aria-current", String(a.hash === `#${id}`)));
     this.links.find((a) => a.hash === `#${id}`)?.scrollIntoView({ inline: "nearest", block: "nearest" });
-    if (scroll) this.scrollIntoView({ block: "start" });
   }
 }
 customElements.define("tab-nav", TabNav);
+
+// ── Dialogs: links marked data-dialog open their form in a <dialog>. ──────
+//    Saving closes it and refreshes (or opens the new record).
+
+const dialog = (() => {
+  let el;
+  const ensure = () => {
+    if (el) return el;
+    el = document.createElement("dialog");
+    el.className = "app-dialog";
+    el.innerHTML = '<button type="button" class="dialog-close" aria-label="Close">×</button><div class="dialog-body"></div>';
+    el.querySelector(".dialog-close").addEventListener("click", () => el.close());
+    el.addEventListener("click", (e) => { if (e.target === el) el.close(); });
+    el.addEventListener("submit", async (e) => {
+      const form = e.target;
+      if (form.method.toLowerCase() === "get") return;
+      e.preventDefault();
+      const btn = form.querySelector('[type="submit"], button:not([type])');
+      btn?.setAttribute("disabled", "");
+      const res = await request(form.action, { method: "POST", body: new FormData(form) });
+      const html = await res.text();
+      const wrap = document.createElement("div");
+      wrap.innerHTML = html;
+      const done = wrap.querySelector("done-note:not([data-tone])");
+      if (res.ok && done) {
+        const link = done.dataset.link;
+        el.close();
+        if (link && link.split("#")[0] !== location.pathname) location.href = link;
+        else location.reload();
+      } else {
+        el.querySelector(".dialog-body").innerHTML = html;
+        btn?.removeAttribute("disabled");
+      }
+    });
+    document.body.append(el);
+    return el;
+  };
+  return {
+    async open(href) {
+      const d = ensure();
+      const body = d.querySelector(".dialog-body");
+      body.innerHTML = '<p class="hint">Loading…</p>';
+      d.showModal();
+      const res = await request(href);
+      body.innerHTML = await res.text();
+      body.querySelector("input:not([type=hidden]), select, textarea")?.focus();
+    },
+  };
+})();
+
+document.addEventListener("click", (e) => {
+  const link = e.target.closest("a[data-dialog]");
+  if (!link || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  dialog.open(link.href);
+});
+
+// ── Drag and drop (mouse and touch) for boards and sortable lists ─────────
+//    The whole card or row is the handle: with a mouse, drag past a few
+//    pixels; on touch, press and hold. A plain click still opens the link.
+//    Dropping posts the container's new order; moving to another column
+//    also changes the status.
+
+function sortable(root, { items, containers, statusOf }) {
+  if (!root.dataset.reorder) return;
+  let drag = null, press = null, justDragged = false;
+
+  const start = () => {
+    const { item, x, y } = press;
+    press = null;
+    const rect = item.getBoundingClientRect();
+    const ghost = item.cloneNode(true);
+    ghost.classList.add("drag-ghost");
+    Object.assign(ghost.style, { width: `${rect.width}px`, left: `${rect.left}px`, top: `${rect.top}px` });
+    document.body.append(ghost);
+    item.classList.add("dragging");
+    root.classList.add("is-dragging");
+    navigator.vibrate?.(10);
+    drag = { item, ghost, dx: x - rect.left, dy: y - rect.top, from: item.parentElement,
+             startIndex: [...item.parentElement.querySelectorAll(items)].indexOf(item) };
+  };
+
+  const cancelPress = () => { if (press) { clearTimeout(press.timer); press = null; } };
+
+  const finish = async () => {
+    const { item, ghost, from, startIndex } = drag;
+    drag = null;
+    justDragged = true;
+    setTimeout(() => { justDragged = false; }, 0);
+    ghost.remove();
+    item.classList.remove("dragging");
+    root.classList.remove("is-dragging");
+    const container = item.parentElement;
+    const ids = [...container.querySelectorAll(items)].map((el) => el.dataset.id);
+    if (container === from && ids.indexOf(item.dataset.id) === startIndex) return;
+    const body = new FormData();
+    body.append("authenticity_token", csrf());
+    body.append("id", item.dataset.id);
+    ids.forEach((id) => body.append("ids[]", id));
+    const status = statusOf?.(container);
+    if (status) body.append("status", status);
+    const res = await request(root.dataset.reorder, { method: "POST", body });
+    if (!res.ok) { location.reload(); return; }
+    root.querySelectorAll("[data-status]").forEach((col) => {
+      const count = col.querySelector(".count");
+      if (count) count.textContent = col.querySelectorAll(items).length;
+    });
+  };
+
+  root.addEventListener("pointerdown", (e) => {
+    const item = e.target.closest(items);
+    if (!item || e.button > 0 || e.target.closest("button, input, select, textarea, form")) return;
+    press = { item, x: e.clientX, y: e.clientY, touch: e.pointerType !== "mouse" };
+    if (press.touch) press.timer = setTimeout(start, 280);
+  });
+
+  root.addEventListener("pointermove", (e) => {
+    if (press) {
+      const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y);
+      if (press.touch) { if (moved > 8) cancelPress(); }   // it's a scroll
+      else if (moved > 4) { start(); root.setPointerCapture?.(e.pointerId); }
+      return;
+    }
+    if (!drag) return;
+    drag.ghost.style.left = `${e.clientX - drag.dx}px`;
+    drag.ghost.style.top = `${e.clientY - drag.dy}px`;
+    drag.ghost.hidden = true;
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    drag.ghost.hidden = false;
+    const container = under?.closest(containers);
+    if (!container || !root.contains(container)) return;
+    const siblings = [...container.querySelectorAll(items)].filter((el) => el !== drag.item);
+    const next = siblings.find((el) => { const r = el.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+    container.insertBefore(drag.item, next || null);
+    // Keep the pointer's column in view on narrow, scrolling boards.
+    const edge = 48, box = root.getBoundingClientRect();
+    if (e.clientX > box.right - edge) root.scrollLeft += 12;
+    else if (e.clientX < box.left + edge) root.scrollLeft -= 12;
+  });
+
+  ["pointerup", "pointercancel"].forEach((t) => root.addEventListener(t, () => { cancelPress(); if (drag) finish(); }));
+  // Once a touch drag has started, stop the page from scrolling under it.
+  root.addEventListener("touchmove", (e) => { if (drag) e.preventDefault(); }, { passive: false });
+  root.addEventListener("contextmenu", (e) => { if (press || drag) e.preventDefault(); });
+  root.addEventListener("dragstart", (e) => e.preventDefault());   // no native link dragging
+  root.addEventListener("click", (e) => { if (justDragged) { e.preventDefault(); e.stopPropagation(); } }, true);
+}
+
+class KanbanBoard extends HTMLElement {
+  connectedCallback() {
+    sortable(this, { items: ".card", containers: ".cards", statusOf: (c) => c.closest("[data-status]")?.dataset.status });
+  }
+}
+customElements.define("kanban-board", KanbanBoard);
+
+class RecordList extends HTMLElement {
+  connectedCallback() {
+    if (this.dataset.reorder) sortable(this, { items: ".record-row", containers: "record-list" });
+  }
+}
+customElements.define("record-list", RecordList);
 
 // ── Drop zones for file inputs ────────────────────────────────────────────
 
@@ -297,7 +470,7 @@ customElements.define("drop-zone", DropZone);
 // ── Small behaviours ──────────────────────────────────────────────────────
 
 document.addEventListener("change", (e) => {
-  if (e.target.matches("select[data-autosubmit]")) e.target.form.requestSubmit();
+  if (e.target.matches("[data-autosubmit]")) e.target.form.requestSubmit();
 });
 
 document.addEventListener("submit", (e) => {

@@ -164,13 +164,11 @@ module Binders
           t.timestamps
         end
 
-        create_table :notifications, if_not_exists: true do |t|
-          t.references :org, null: false, foreign_key: { on_delete: :cascade }
+        create_table :subscriptions, if_not_exists: true do |t|
           t.references :user, null: false, foreign_key: { on_delete: :cascade }
-          t.string :body, null: false
-          t.string :link
-          t.datetime :read_at
+          t.references :request, null: false, foreign_key: { on_delete: :cascade }
           t.timestamps
+          t.index %i[user_id request_id], unique: true
         end
 
         create_table :messages, if_not_exists: true do |t|
@@ -184,7 +182,27 @@ module Binders
           t.text :filter_note
           t.timestamps
         end
+
+        # ── Additions since the first release (safe to re-run) ──────────────
+        drop_table :notifications, if_exists: true # replaced by email + highlights
+        add_column :requests, :position, :integer, null: false, default: 0 unless column_exists?(:requests, :position)
+        add_column :requests, :assigned_at, :datetime unless column_exists?(:requests, :assigned_at)
+        add_column :requests, :assignee_seen_at, :datetime unless column_exists?(:requests, :assignee_seen_at)
+        add_column :requests, :assignment_note, :text unless column_exists?(:requests, :assignment_note)
+        add_column :clients, :position, :integer, null: false, default: 0 unless column_exists?(:clients, :position)
+        add_column :agents, :team_role, :string unless column_exists?(:agents, :team_role)
+        add_column :memberships, :deactivated_at, :datetime unless column_exists?(:memberships, :deactivated_at)
+        add_column :memberships, :preferences, :text unless column_exists?(:memberships, :preferences)
+        add_column :users, :invite_token, :string unless column_exists?(:users, :invite_token)
+        add_index :users, :invite_token, unique: true unless index_exists?(:users, :invite_token)
       end
+
+      # Request statuses were renamed; move old rows to the new names.
+      { "new" => "triage", "triaged" => "triage", "waiting" => "blocked" }.each do |from, to|
+        ActiveRecord::Base.connection.exec_update("UPDATE requests SET status = #{ActiveRecord::Base.connection.quote(to)} WHERE status = #{ActiveRecord::Base.connection.quote(from)}")
+      end
+      # Give pre-existing rows a distinct manual order.
+      %w[requests clients].each { ActiveRecord::Base.connection.exec_update("UPDATE #{_1} SET position = id WHERE position = 0") }
       Search.create_index!
     end
   end

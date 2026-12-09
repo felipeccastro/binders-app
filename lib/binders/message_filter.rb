@@ -61,7 +61,7 @@ module Binders
       status = verdict.level == "hold" && !confirmed ? "held" : "sent"
       msg = client.messages.create!(org_id: client.org_id, user: m.user, direction: "outbound", body:, status:,
                                     filter_verdict: verdict.level, filter_note: verdict.note)
-      Notification.notify(Membership.where(org_id: client.org_id, client_id: client.id).map(&:user), "New message from #{m.user.name}", "/portal/team#messages") if msg.status == "sent"
+      Mailer.notify(client.portal_users, subject: "New message from #{m.user.name}", body: body, link: "/portal/team#messages") if msg.status == "sent"
       msg
     end
 
@@ -71,7 +71,7 @@ module Binders
       msg = client.messages.create!(org_id: client.org_id, user: m.user, direction: "inbound", body:, status: "sent",
                                     filter_verdict: verdict.level, filter_note: verdict.note)
       prefix = verdict.level == "warn" ? "Urgent message" : "Message"
-      Notification.notify(client.recipients, "#{prefix} from #{client.name}: #{body.truncate(60)}", "#{client.link}#messages")
+      Mailer.notify(client.team_users, subject: "#{prefix} from #{client.name}", body: body, link: "#{client.link}#messages")
       msg
     end
   end

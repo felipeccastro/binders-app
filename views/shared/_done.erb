@@ -1,4 +1,4 @@
-<done-note role="status">
+<done-note role="status"<%== %( data-link="#{Rack::Utils.escape_html(@link)}") if @link %>>
   <span class="tick" aria-hidden="true">✓</span>
   <span><%= @message %></span>
   <% if @link %><a href="<%= @link %>">Open →</a><% end %>

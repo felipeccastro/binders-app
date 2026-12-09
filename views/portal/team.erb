@@ -10,7 +10,7 @@
         <span class="avatar large"><%= agent.initials %></span>
         <div>
           <strong><%= agent.name %></strong>
-          <p class="muted"><%= agent.role_list.map(&:titleize).join(" · ") %></p>
+          <p class="muted"><%= agent.role_label %></p>
           <p class="muted"><% if agent.email.present? %><a href="mailto:<%= agent.email %>"><%= agent.email %></a><% end %> <%= agent.phone %></p>
         </div>
       </div>

@@ -9,6 +9,12 @@
 </tab-nav>
 
 <section id="overview" class="sheet">
+  <% if r.assignment_note.present? && r.agent %>
+    <aside class="assignment<%= " fresh" if fresh?(r) %>">
+      <span class="avatar mini"><%= r.agent.initials %></span>
+      <p><strong><%= r.agent_id == m.agent_id ? "Assigned to you" : "Assigned to #{r.agent.name}" %></strong> <span class="muted"><%== ago(r.assigned_at) %></span><br>“<%= r.assignment_note %>”</p>
+    </aside>
+  <% end %>
   <dl class="facts">
     <div><dt>Client</dt><dd><% if r.client %><%== m.staff? ? %(<a href="#{r.client.link}">#{Rack::Utils.escape_html(r.client.name)}</a>) : Rack::Utils.escape_html(r.client.name) %><% else %>—<% end %></dd></div>
     <div><dt>Assignee</dt><dd><% if r.agent %><%== m.staff? ? %(<a href="#{r.agent.link}">#{Rack::Utils.escape_html(r.agent.name)}</a>) : Rack::Utils.escape_html(r.agent.name) %><% else %>Unassigned<% end %></dd></div>
@@ -16,6 +22,7 @@
     <div><dt>Project</dt><dd><%= r.project.presence || "—" %></dd></div>
     <div><dt>Slug</dt><dd><code><%= r.slug %></code></dd></div>
     <div><dt>Opened</dt><dd><%== ago(r.created_at) %></dd></div>
+    <% if m.staff? %><div class="wide"><dt>Subscribers</dt><dd><%= r.subscribers.map(&:name).to_sentence.presence || "Nobody yet" %></dd></div><% end %>
   </dl>
   <div class="prose"><%== md(r.description.presence || "_No description yet._") %></div>
 </section>

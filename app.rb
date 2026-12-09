@@ -40,8 +40,8 @@ class App < Sinatra::Base
 
     def current_membership
       return unless current_user
-      @current_membership ||= current_user.memberships.includes(:org).find_by(org_id: session[:org_id]) ||
-                              current_user.memberships.includes(:org).first&.tap { session[:org_id] = _1.org_id }
+      @current_membership ||= current_user.active_memberships.includes(:org, :agent).find_by(org_id: session[:org_id]) ||
+                              current_user.active_memberships.includes(:org, :agent).first&.tap { session[:org_id] = _1.org_id }
     end
 
     def m = Current.membership
@@ -119,14 +119,18 @@ class App < Sinatra::Base
       %(<time datetime="#{t.iso8601}" title="#{t.strftime("%b %-d %Y, %H:%M")}">#{txt}</time>)
     end
 
-    def ref_options(field) = field.ref_class.visible_to(m).order(field.ref_class == ::Request ? :title : :name).limit(500)
+    def ref_options(field, current = nil)
+      rel = field.ref_class.visible_to(m).order(field.ref_class == ::Request ? :title : :name).limit(500)
+      rel = rel.where.not(status: "inactive").or(rel.where(id: current.to_i)) if field.ref_class == ::Agent # deactivated people drop out of pickers
+      rel
+    end
     def nav_active?(path) = request.path_info == path || request.path_info.start_with?("#{path}/")
     def entity_label(entity) = { "clients" => "Clients", "requests" => "Requests", "agents" => "Team" }[entity]
     def entity_singular(entity) = { "clients" => "client", "requests" => "request", "agents" => "team member" }[entity]
     def entity_path(entity) = "/#{SEGMENTS.key(entity)}"
-    def notifications = @notifications ||= current_user.notifications.where(org_id: m.org_id).order(created_at: :desc).limit(12).to_a
     def query_string(overrides = {}) = Rack::Utils.build_query(params.slice("status", "tag", "q", "priority", "agent_id", "client_id", "open", "order").merge(overrides).compact_blank)
-    def unread_count = @unread_count ||= current_user ? current_user.notifications.unread.where(org_id: m&.org_id).count : 0
+    def dialog_link(href, label, klass = "btn ghost small") = %(<a class="#{klass}" href="#{Rack::Utils.escape_html(href)}" data-dialog>#{Rack::Utils.escape_html(label)}</a>)
+    def fresh?(record) = record.is_a?(::Request) && record.fresh_for?(m)
   end
 
   # ── Errors ──────────────────────────────────────────────────────────────────
@@ -146,7 +150,11 @@ class App < Sinatra::Base
 
   post "/login" do
     user = User.find_by(email: params[:email].to_s.strip.downcase)
-    if user&.authenticate(params[:password].to_s)
+    if user&.authenticate(params[:password].to_s) && user.memberships.any? && user.active_memberships.none?
+      @error = "Your access was turned off. Ask an admin to reactivate you."
+      status 403
+      erb :"auth/login", layout: :layout_bare
+    elsif user&.authenticate(params[:password].to_s)
       session.clear
       session[:user_id] = user.id
       nxt = params[:next].to_s
@@ -178,15 +186,47 @@ class App < Sinatra::Base
 
   post("/logout") { session.clear; redirect "/login" }
 
+  # Accepting an emailed invite: pick a password, then you're in.
+  get "/invite/:token" do
+    @invitee = User.find_by(invite_token: params[:token].to_s) or halt 404, erb(:not_found, layout: :layout_bare)
+    erb :"auth/invite", layout: :layout_bare
+  end
+
+  post "/invite/:token" do
+    @invitee = User.find_by(invite_token: params[:token].to_s) or halt 404, erb(:not_found, layout: :layout_bare)
+    if params[:password].to_s.length < 8
+      @error = "Choose a password of at least 8 characters."
+      status 422
+      return erb :"auth/invite", layout: :layout_bare
+    end
+    @invitee.update!(name: params[:name].presence || @invitee.name, password: params[:password], invite_token: nil)
+    session.clear
+    session[:user_id] = @invitee.id
+    notice! "Welcome to #{@invitee.active_memberships.first&.org&.name || "Binders"}"
+    redirect "/"
+  end
+
   # ── Home ────────────────────────────────────────────────────────────────────
 
+  # Home is the last list you had open (with its filters); the tile
+  # dashboard is always one click away at /dashboard.
   get "/" do
     require_login!
-    @home = true
     if m.client?
+      @home = true
       @client = m.client or halt 403, erb(:denied)
       return erb :"portal/home"
     end
+    last = m.pref("home")
+    redirect last if last.is_a?(String) && last.match?(%r{\A/(clients|requests|team)\b})
+    @home = true
+    erb :home
+  end
+
+  get "/dashboard" do
+    require_login!
+    redirect "/" if m.client?
+    @home = true
     erb :home
   end
 
@@ -251,7 +291,7 @@ class App < Sinatra::Base
     @action = Binders::Actions[params[:verb]] or halt 404
     raise Binders::Actions::Denied, "You can't #{@action.title.downcase}" unless @action.allowed?(m)
     @prefill = params.except("verb", "captures")
-    fragment? ? partial(:action_form, action: @action, prefill: @prefill) : erb(:action_page)
+    fragment? ? partial(:action_form, action: @action, prefill: @prefill, inline: true) : erb(:action_page)
   end
 
   post "/actions/:verb" do
@@ -266,7 +306,7 @@ class App < Sinatra::Base
     @error = e.respond_to?(:record) ? e.record.errors.full_messages.to_sentence : e.message
     @prefill = params.except("verb", "captures", "authenticity_token")
     status 422
-    fragment? ? partial(:action_form, action: @action, prefill: @prefill, error: @error) : erb(:action_page)
+    fragment? ? partial(:action_form, action: @action, prefill: @prefill, error: @error, inline: true) : erb(:action_page)
   end
 
   post "/custom" do
@@ -322,8 +362,21 @@ class App < Sinatra::Base
     halt 403, erb(:denied) unless m.staff? || entity == "requests"
     @entity = entity
     @model = Binders.entity(entity)
-    @filters = params.slice("status", "tag", "q", "priority", "agent_id", "client_id", "open", "order").compact_blank
-    @records = Binders::Actions.query(m, entity, @filters).limit(200).includes(*list_includes(entity))
+    path = entity_path(entity)
+    @filters = params.slice(*Binders::Actions::FILTER_KEYS).compact_blank
+
+    # Coming back to a list restores the filters you left it with.
+    if @filters.empty? && !params.key?("all")
+      saved = m.pref("filters", entity).presence || LIST_DEFAULTS[entity]
+      redirect "#{path}?#{saved}" if saved.present? && saved != "all"
+    end
+    @view = @filters["view"].presence || (entity == "requests" ? "board" : (entity == "clients" ? "all" : "list"))
+    m.remember!("filters", entity, @filters.any? ? Rack::Utils.build_query(@filters) : "all")
+    m.remember!("home", request.fullpath) if m.staff?
+
+    @board = @view == "board" || @view == "leads"
+    @records = Binders::Actions.query(m, entity, @filters.except("view").merge(@view == "leads" || @view == "active" ? { "view" => @view } : {}))
+                               .limit(@board ? 500 : 200).includes(*list_includes(entity)).to_a
     erb :"#{entity}/index"
   end
 
@@ -334,7 +387,7 @@ class App < Sinatra::Base
     @action = Binders::Actions[:"create_#{@model.model_name.singular}"]
     raise Binders::Actions::Denied, "You can't #{@action.title.downcase}" unless @action.allowed?(m)
     @prefill = params.except("captures")
-    erb :action_page
+    fragment? ? partial(:action_form, action: @action, prefill: @prefill, inline: true) : erb(:action_page)
   end
 
   get %r{/#{ENTITY_RE}/([\w-]+)/edit} do |entity, id|
@@ -344,14 +397,33 @@ class App < Sinatra::Base
     @action = Binders::Actions[:"update_#{@record.model_name.singular}"]
     raise Binders::Actions::Denied, "You can't #{@action.title.downcase}" unless @action.allowed?(m)
     @prefill = @record.attributes.slice(*@record.class.field_names.map(&:to_s)).merge("id" => @record.id)
-    erb :action_page
+    fragment? ? partial(:action_form, action: @action, prefill: @prefill, inline: true, title: "Edit #{@record.to_label}") : erb(:action_page)
   end
 
   get %r{/#{ENTITY_RE}/([\w-]+)} do |entity, id|
     entity = SEGMENTS.fetch(entity)
     require_login!
     @record = Binders::Actions.find!(m, entity, id)
+    @record.seen_by!(m) if @record.is_a?(::Request)
     erb :"#{entity}/show"
+  end
+
+  # Drag and drop on boards and lists.
+  post %r{/(clients|requests)/reorder} do |entity|
+    require_staff!
+    record = Binders::Actions.reorder(m, SEGMENTS.fetch(entity), id: params[:id], ids: Array(params[:ids]), status: params[:status])
+    content_type :json
+    { id: record.id, status: record.status, position: record.position }.to_json
+  rescue ActiveRecord::RecordInvalid => e
+    halt 422, e.record.errors.full_messages.to_sentence
+  end
+
+  post "/requests/:slug/subscription" do
+    require_login!
+    r = Binders::Actions.find!(m, "requests", params[:slug])
+    r.subscribed?(current_user) ? r.unsubscribe(current_user) : r.subscribe(current_user)
+    notice!(r.subscribed?(current_user) ? "Subscribed — you'll get an email when the status changes." : "Unsubscribed")
+    redirect r.link
   end
 
   post %r{/#{ENTITY_RE}/(\d+)/delete} do |entity, id|
@@ -457,19 +529,33 @@ class App < Sinatra::Base
     redirect "/portal/profile"
   end
 
-  # Gives an agent or client a login. The temporary password is shown once.
+  # Emails an existing client contact or team member an invite to sign in.
   post %r{/(clients|team)/(\d+)/invite} do |entity, id|
     entity = SEGMENTS.fetch(entity)
     require_admin!
     rec = Binders.entity(entity).visible_to(m).find(id)
     email = params[:email].presence || rec.email
-    halt 422, "Add an email first" if email.blank?
-    password = SecureRandom.alphanumeric(12)
-    user = User.find_by(email: email.downcase) || User.create!(name: rec.try(:contact).presence || rec.name, email:, phone: rec.phone, password:)
-    mem = Membership.find_or_initialize_by(user:, org_id: m.org_id)
-    mem.update!(role: entity.singularize, agent_id: (rec.id if rec.is_a?(::Agent)), client_id: (rec.id if rec.is_a?(::Client)))
-    notice!(user.previously_new_record? ? "Portal access for #{email} — temporary password: #{password}" : "#{email} already had an account; they now have access to this org.")
+    if rec.is_a?(::Agent)
+      role = params[:role].presence_in(Binders::Actions::INVITE_ROLES) || rec.team_role || "support"
+      rec.update!(team_role: role, email: rec.email.presence || email) unless role == "admin"
+      Binders::Actions.invite!(m, email:, name: rec.name, role: role == "admin" ? "admin" : "agent", agent: rec)
+    else
+      Binders::Actions.invite!(m, email:, name: rec.contact.presence || rec.name, role: "client", client: rec)
+    end
+    notice! "Invite emailed to #{email}"
     redirect rec.link
+  rescue ArgumentError => e
+    notice! e.message
+    redirect rec.link
+  end
+
+  # Without SMTP_URL, emails land in data/mail; this lists them (admins, not in production).
+  get "/dev/mail" do
+    require_admin!
+    halt 404 if ENV["RACK_ENV"] == "production"
+    @mails = Binders::Mailer.recent
+    @title = "Outbox"
+    erb :outbox
   end
 
   # Agents were renamed to Team; keep old links working.
@@ -490,11 +576,11 @@ class App < Sinatra::Base
     erb :"portal/team"
   end
 
-  # ── Profile, orgs, notifications ────────────────────────────────────────────
+  # ── Profile and orgs ────────────────────────────────────────────
 
   get "/profile" do
     require_login!
-    @memberships = current_user.memberships.includes(:org)
+    @memberships = current_user.active_memberships.includes(:org)
     erb :profile
   end
 
@@ -533,7 +619,7 @@ class App < Sinatra::Base
 
   post "/orgs/:id/switch" do
     require_login!
-    mem = current_user.memberships.find_by!(org_id: params[:id])
+    mem = current_user.active_memberships.find_by!(org_id: params[:id])
     session[:org_id] = mem.org_id
     redirect "/"
   end
@@ -551,18 +637,7 @@ class App < Sinatra::Base
     redirect "/profile#orgs"
   end
 
-  post "/notifications/:id/read" do
-    require_login!
-    n = current_user.notifications.find(params[:id])
-    n.update!(read_at: Time.current)
-    redirect n.link.presence || "/"
-  end
-
-  post "/notifications/read_all" do
-    require_login!
-    current_user.notifications.unread.update_all(read_at: Time.current)
-    redirect "/"
-  end
+  LIST_DEFAULTS = { "clients" => "view=active", "requests" => "view=board" }.freeze
 
   private
 

@@ -12,13 +12,9 @@
 </tab-nav>
 
 <section id="profile" class="sheet">
-  <div class="agent-card">
-    <span class="avatar large"><%= a.initials %></span>
-    <div>
-      <p class="roles"><% a.role_list.each do |role| %><tag-chip data-kind="role"><%= role %></tag-chip><% end %></p>
-    </div>
-  </div>
   <dl class="facts">
+    <div><dt>Role</dt><dd><%= a.role_label %><% if a.team_role %> <span class="muted">· sees <%= Agent::TEAM_ROLES[a.team_role].map(&:humanize).to_sentence %> requests</span><% end %></dd></div>
+    <div><dt>Status</dt><dd><%== status_pill(a.status) %></dd></div>
     <div><dt>Email</dt><dd><% if a.email.present? %><a href="mailto:<%= a.email %>"><%= a.email %></a><% else %>—<% end %></dd></div>
     <div><dt>Phone</dt><dd><%= a.phone.presence || "—" %></dd></div>
     <div class="wide"><dt>Address</dt><dd><%= a.address.presence || "—" %></dd></div>
@@ -28,13 +24,18 @@
   <% if m.admin? %>
     <% portal = a.memberships.includes(:user).first %>
     <div class="portal-access">
-      <% if portal %>
-        <p>Signs in as <strong><%= portal.user.email %></strong></p>
+      <% if portal && !portal.user.invited? %>
+        <p>Signs in as <strong><%= portal.user.email %></strong><%= " · access turned off" unless portal.active? %></p>
       <% else %>
         <form method="post" action="/team/<%= a.id %>/invite" class="inline-form">
           <%== csrf_field %>
-          <label class="grow">Give a login <input type="email" name="email" value="<%= a.email %>" placeholder="agent email" required></label>
-          <button class="btn ghost">Create login</button>
+          <label class="grow"><%= portal ? "Invite pending — resend to" : "Invite to sign in" %> <input type="email" name="email" value="<%= a.email %>" placeholder="work email" required></label>
+          <label>Role
+            <select name="role">
+              <% Binders::Actions::INVITE_ROLES.each do |r| %><option value="<%= r %>" <%== "selected" if (portal&.admin? ? "admin" : a.team_role) == r %>><%= r.humanize %></option><% end %>
+            </select>
+          </label>
+          <button class="btn ghost"><%= portal ? "Resend invite" : "Send invite" %></button>
         </form>
       <% end %>
     </div>

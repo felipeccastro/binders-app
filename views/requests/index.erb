@@ -1,2 +1,6 @@
 <%== partial :list_tools, entity: "requests" %>
-<%== partial :record_list, entity: "requests", records: @records.to_a %>
+<% if @board %>
+  <%== partial :board, model: ::Request, columns: (@filters["status"] ? [@filters["status"]] : ::Request::BOARD), records: @records %>
+<% else %>
+  <%== partial :record_list, entity: "requests", records: @records, sortable: m.staff? %>
+<% end %>

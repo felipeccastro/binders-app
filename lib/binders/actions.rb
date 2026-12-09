@@ -62,6 +62,9 @@ module Binders
           raise Denied, "#{f.label} ##{v} isn't available to you" unless f.ref_class.visible_to(m).exists?(v)
         end
         raise Denied, "#{f.label} must be one of #{f.options.join(", ")}" if v && f.type == :select && !f.options.include?(v)
+        if v && f.type == :tags && f.options && (bad = Tagged.normalize(v).to_s.split(", ") - f.options).any?
+          raise Denied, "#{f.label} can only be #{f.options.to_sentence(last_word_connector: " or ")} (not #{bad.join(", ")})"
+        end
         out[f.name] = v
       end
       missing = action.fields.select { _1.required && clean[_1.name].nil? }
@@ -71,15 +74,22 @@ module Binders
 
     # ── Queries ───────────────────────────────────────────────────────────────
 
-    ORDERS = { "newest" => { created_at: :desc }, "oldest" => { created_at: :asc },
+    ORDERS = { "manual" => %i[position id], "newest" => { created_at: :desc }, "oldest" => { created_at: :asc },
                "updated" => { updated_at: :desc }, "name" => :name }.freeze
+    FILTER_KEYS = %w[view status tag q priority agent_id client_id open mine order].freeze
 
     # Shared by list pages, exports, the AI and omnibar commands.
     def query(m, entity, filters = {})
       model = Binders.entity(entity)
       f = filters.to_h.stringify_keys.transform_values { _1.is_a?(String) ? _1.strip.presence : _1 }.compact
       rel = model.visible_to(m)
+      if model == ::Client && !f["status"]
+        rel = rel.where(status: "active") if f["view"] == "active"
+        rel = rel.where(status: ::Client::LEAD_STAGES) if f["view"] == "leads"
+      end
       rel = rel.where(status: f["status"]) if f["status"]
+      rel = rel.where.not(status: "archived") if model == ::Request && !f["status"] # archived only when asked for
+      rel = rel.where(agent_id: m.agent_id || 0) if f["mine"].to_s.in?(%w[1 true]) && model.column_names.include?("agent_id")
       rel = rel.unresolved if f["open"].to_s == "true" && model == ::Request
       rel = rel.tagged(f["tag"]) if f["tag"] && model.method_defined?(:tag_list)
       rel = rel.where(priority: f["priority"]) if f["priority"] && model == ::Request
@@ -89,10 +99,51 @@ module Binders
         ids = Search.query(m, f["q"], limit: 500).select { _1.kind == model.entity }.map { _1.record.id }
         rel = rel.where(id: ids)
       end
-      order = ORDERS.fetch(f["order"].to_s) { ORDERS["updated"] }
+      default = model == ::Request || (model == ::Client && f["view"] == "leads") ? "manual" : "updated"
+      order = ORDERS.fetch(f["order"].to_s) { ORDERS[default] }
       order = model == ::Request ? :title : :name if order == :name
       rel = rel.order(order)
       f["limit"] ? rel.limit(f["limit"].to_i.clamp(1, 500)) : rel
+    end
+
+    # Drag and drop: `ids` is the new top-to-bottom order of one column (or the
+    # whole list). Moved records take over the slots those ids already held, so
+    # their order relative to other columns doesn't shift.
+    def reorder(m, entity, id:, ids:, status: nil)
+      raise Denied, "Only the team can reorder" unless m.staff?
+      model = Binders.entity(entity)
+      record = model.visible_to(m).find(id)
+      if status.present? && status != record.status
+        raise Denied, "Unknown status #{status}" unless model::STATUSES.include?(status)
+        run(:"update_#{model.model_name.singular}", m, "id" => record.id, "status" => status)
+      end
+      ordered = ids.map(&:to_i).uniq
+      ordered &= model.visible_to(m).where(id: ordered).pluck(:id)
+      slots = model.where(id: ordered).order(:position).pluck(:position)
+      slots = (slots.min.to_i...slots.min.to_i + slots.size).to_a if slots.uniq.size < slots.size
+      ActiveRecord::Base.transaction { ordered.zip(slots).each { |rid, pos| model.where(id: rid).update_all(position: pos) } }
+      record.reload
+    end
+
+    # Invites someone by email. New people get a link to set their password;
+    # people who already have an account are told they've been added.
+    def invite!(m, email:, name:, role:, agent: nil, client: nil)
+      email = email.to_s.strip.downcase
+      raise ArgumentError, "Email required" if email.blank?
+      user = ::User.find_by(email:)
+      token = nil
+      unless user
+        token = SecureRandom.urlsafe_base64(24)
+        user = ::User.create!(name: name.presence || email.split("@").first.titleize, email:, password: SecureRandom.base58(24), invite_token: token)
+      end
+      token ||= user.invite_token
+      membership = ::Membership.find_or_initialize_by(user:, org_id: m.org_id)
+      membership.update!(role:, agent_id: agent&.id, client_id: client&.id, deactivated_at: nil)
+      link = token ? Mailer.url("/invite/#{token}") : Mailer.url("/login")
+      Mailer.deliver(to: email, subject: "#{m.user.name} invited you to #{m.org.name}",
+                     body: "#{m.user.name} invited you to #{m.org.name} on Binders#{" as #{role == "client" ? "a client" : (agent&.role_label || role).downcase}" }.\n\n" \
+                           "#{token ? "Set your password to join: #{link}" : "Sign in with your existing account: #{link}"}")
+      membership
     end
 
     def find!(m, entity, id)
@@ -123,6 +174,37 @@ module Binders
       Result.ok("Added #{a.name} to the team", record: a)
     end
 
+    INVITE_ROLES = %w[support engineering admin].freeze
+
+    define :invite_member, title: "Invite team member", description: "Email someone an invite to join the team with a role", roles: %w[admin],
+                           params: -> {
+                             [field(:name, required: true), field(:email, :email, required: true),
+                              field(:role, :select, options: INVITE_ROLES, required: true, hint: "admins see everything; support and engineering see their requests")]
+                           } do |m, p|
+      raise Denied, "#{p[:email]} is already on the team" if ::Membership.joins(:user).where(org_id: m.org_id, users: { email: p[:email].downcase }).where.not(role: "client").exists?
+      agent = ::Agent.find_by(org_id: m.org_id, email: p[:email].downcase) ||
+              ::Agent.create!(org_id: m.org_id, name: p[:name], email: p[:email].downcase, team_role: (p[:role] unless p[:role] == "admin"))
+      invite!(m, email: p[:email], name: p[:name], role: p[:role] == "admin" ? "admin" : "agent", agent:)
+      Result.ok("Invited #{p[:name]} — we emailed #{p[:email]}", record: agent)
+    end
+
+    define :deactivate_member, title: "Deactivate team member", description: "Turn off someone's access and take them out of assignment", roles: %w[admin],
+                               params: -> { [field(:id, :ref, to: "Agent", label: "Team member", required: true)] } do |m, p|
+      a = ::Agent.visible_to(m).find(p[:id])
+      raise Denied, "You can't deactivate yourself" if a.id == m.agent_id
+      a.update!(status: "inactive")
+      ::Membership.where(org_id: m.org_id, agent_id: a.id).update_all(deactivated_at: Time.current)
+      Result.ok("Deactivated #{a.name}. They can no longer sign in to #{m.org.name}.", record: a)
+    end
+
+    define :reactivate_member, title: "Reactivate team member", description: "Restore someone's access", roles: %w[admin],
+                               params: -> { [field(:id, :ref, to: "Agent", label: "Team member", required: true)] } do |m, p|
+      a = ::Agent.visible_to(m).find(p[:id])
+      a.update!(status: "active")
+      ::Membership.where(org_id: m.org_id, agent_id: a.id).update_all(deactivated_at: nil)
+      Result.ok("Reactivated #{a.name}", record: a)
+    end
+
     define :update_agent, title: "Update team member", description: "Change a team member's profile or status", roles: %w[admin],
                           params: -> { [field(:id, :ref, to: "Agent", label: "Team member", required: true)] + optional(::Agent.fields) } do |m, p|
       a = ::Agent.visible_to(m).find(p.delete(:id))
@@ -147,6 +229,24 @@ module Binders
       r = ::Request.visible_to(m).find(p.delete(:id))
       r.update!(p)
       Result.ok("Updated #{r.title}", record: r)
+    end
+
+    define :assign_request, title: "Assign request", description: "Assign a request to a team member, with a comment for them",
+                            params: -> {
+                              [field(:request_id, :ref, to: "Request", label: "Request", required: true),
+                               field(:agent_id, :ref, to: "Agent", label: "Assign to"),
+                               field(:comment, :text, hint: "sent to them with the assignment")]
+                            } do |m, p|
+      r = ::Request.visible_to(m).find(p[:request_id])
+      agent = p[:agent_id] && ::Agent.find(p[:agent_id])
+      raise Denied, "#{agent.name} is deactivated" if agent&.deactivated?
+      if agent&.id == r.agent_id
+        r.log_event("note", note: p[:comment]) if p[:comment]
+      else
+        r.assignment_note = p[:comment]
+        r.update!(agent_id: agent&.id)
+      end
+      Result.ok(agent ? "Assigned to #{agent.name}" : "Unassigned", record: r)
     end
 
     define :add_task, title: "Add task", description: "Add a task to a request",
@@ -177,6 +277,7 @@ module Binders
                              field(:status), field(:tag), field(:priority, :select, options: ::Request::PRIORITIES),
                              field(:agent_id, :ref, to: "Agent", label: "Team member"), field(:client_id, :ref, to: "Client"),
                              field(:q, label: "Text"), field(:open, :select, options: %w[true false], hint: "requests only: unresolved"),
+                             field(:mine, :select, options: %w[true false], hint: "only records assigned to the person asking"),
                              field(:order, :select, options: ORDERS.keys), field(:limit, hint: "1-500")]
                           } do |m, p|
       recs = query(m, p[:entity], p.except(:entity))
