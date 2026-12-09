@@ -127,6 +127,7 @@ status-pill, tag-chip, brand-mark { display: inline-flex; }
 [hidden] { display: none !important; }
 
 main { max-width: var(--max); margin: 0 auto; padding: 20px var(--gutter) var(--bar-space); }
+main[data-entity="clients"], main[data-entity="requests"], main[data-entity="agents"] { zoom: 1.08; }
 .narrow { max-width: 720px; margin: 0 auto; }
 
 /* ── Top bar ─────────────────────────────────────────────────────────── */

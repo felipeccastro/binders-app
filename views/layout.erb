@@ -35,7 +35,7 @@
     <% end %>
   </header>
 
-  <main id="main">
+  <main id="main" data-entity="<%= @entity %>">
     <% if flash %><flash-note role="status"><%= flash %></flash-note><% end %>
     <%== yield %>
   </main>
