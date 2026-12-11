@@ -1,0 +1,240 @@
+<%# The logged-out front door. Built out of the object the product is named
+    after: stacked sheets, hairlines, and manila index tabs. %>
+<% asks = [
+     "What needs my attention today?",
+     "Show me everything related to this customer.",
+     "What problems have we encountered before?",
+     "Summarize the history of this issue.",
+     "Create a follow-up and assign it to Maria."
+   ] %>
+
+<header class="lp-head">
+  <div class="lp-wrap">
+    <a class="lp-brand" href="/">
+      <span class="lp-mark" aria-hidden="true"></span>
+      <span>Binders</span>
+    </a>
+    <a class="lp-signin" href="/login">Sign in</a>
+    <a class="lp-btn lp-btn-go" href="/signup">Get started</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="lp-hero" id="top">
+    <div class="lp-wrap">
+      <p class="lp-eyebrow">A workspace for running a company</p>
+      <h1>Run your business, <em>simply.</em></h1>
+      <p class="lp-lede">
+        A flexible workspace to organize your company, manage everyday operations and keep
+        everyone on the same page. Start simple, build your own workflows, and adapt as your
+        business grows.
+      </p>
+      <p class="lp-cta">
+        <a class="lp-btn lp-btn-go" href="/signup">Get started</a>
+        <a class="lp-btn lp-btn-quiet" href="#blocks">See how it works <span class="lp-arrow" aria-hidden="true">→</span></a>
+      </p>
+
+      <div class="lp-demo">
+        <a class="lp-bar" href="/signup" aria-label="Get started — ask Binders anything">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span class="lp-q" data-questions="<%= asks.to_json %>" aria-hidden="true">
+            <span class="lp-q-text"><%= asks.first %></span>
+            <span class="lp-caret"></span>
+          </span>
+          <span class="lp-run" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </a>
+        <p class="lp-demo-note">Ask in plain language. Binders answers, or does the work.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section lp-section-alt" id="operations">
+    <div class="lp-wrap">
+      <div class="lp-reveal">
+        <p class="lp-eyebrow">The problem</p>
+        <h2>Your business doesn't need another complicated system.</h2>
+        <div class="lp-section-intro">
+          <p>
+            Startups don't have everything figured out. Processes change, responsibilities evolve,
+            and new challenges appear every week.
+          </p>
+          <p>
+            Binders gives you the tools to organize your business without forcing you into rigid
+            processes or complicated software.
+          </p>
+        </div>
+      </div>
+
+      <div class="lp-areas lp-reveal">
+        <article class="lp-area">
+          <p class="lp-eyebrow">Customers</p>
+          <h3>Manage customers and relationships</h3>
+          <p>
+            Keep track of clients, conversations, important details and ongoing requests. Know the
+            history of every relationship without digging through emails and scattered documents.
+          </p>
+        </article>
+        <article class="lp-area">
+          <p class="lp-eyebrow">Support</p>
+          <h3>Handle support and requests</h3>
+          <p>
+            Give customer questions, internal requests and problems a place to live. Assign
+            responsibilities, track progress and make sure nothing gets lost.
+          </p>
+        </article>
+        <article class="lp-area">
+          <p class="lp-eyebrow">Operations</p>
+          <h3>Organize how your team works</h3>
+          <p>
+            Coordinate everyday operations, maintain checklists, share information and establish
+            lightweight workflows. No need to introduce a full project management methodology.
+          </p>
+        </article>
+        <article class="lp-area">
+          <p class="lp-eyebrow">Knowledge</p>
+          <h3>Build your company's knowledge</h3>
+          <p>
+            Keep documentation, decisions and useful information accessible. Let AI help turn
+            conversations, completed work and existing documents into knowledge your team can reuse.
+          </p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section" id="blocks">
+    <div class="lp-wrap">
+      <div class="lp-reveal">
+        <p class="lp-eyebrow">What you get</p>
+        <h2>Simple building blocks. Many possibilities.</h2>
+        <div class="lp-section-intro">
+          <p>Binders gives you a small set of powerful tools that work together.</p>
+        </div>
+      </div>
+
+      <div class="lp-blocks lp-reveal">
+        <article class="lp-block">
+          <h3 class="lp-tab">Binders and Records</h3>
+          <p>Organize anything your business needs to keep track of.</p>
+        </article>
+        <article class="lp-block">
+          <h3 class="lp-tab">Workflows</h3>
+          <p>Define simple processes that fit the way your team works.</p>
+        </article>
+        <article class="lp-block">
+          <h3 class="lp-tab">Relationships</h3>
+          <p>Connect customers, requests, activities and information.</p>
+        </article>
+        <article class="lp-block">
+          <h3 class="lp-tab">Communication</h3>
+          <p>Send emails, discuss work and keep conversations in context.</p>
+        </article>
+        <article class="lp-block">
+          <h3 class="lp-tab">Automation</h3>
+          <p>Automate repetitive actions and scheduled tasks.</p>
+        </article>
+        <article class="lp-block">
+          <h3 class="lp-tab">Templates</h3>
+          <p>Reuse proven setups instead of starting from scratch.</p>
+        </article>
+      </div>
+      <p class="lp-blocks-note lp-reveal">Use what you need. Ignore what you don't.</p>
+    </div>
+  </section>
+
+  <section class="lp-section lp-section-alt" id="import">
+    <div class="lp-wrap lp-reveal">
+      <p class="lp-eyebrow">Day one</p>
+      <h2>Bring your existing information.</h2>
+      <div class="lp-section-intro">
+        <p>Don't start from an empty workspace.</p>
+        <p>
+          Import spreadsheets, PDFs, Markdown documents and other files. Binders uses AI to
+          understand their contents, identify useful information and suggest how to organize it.
+        </p>
+        <p>Turn scattered documents and spreadsheets into something your team can actually work with.</p>
+      </div>
+      <div class="lp-flow">
+        <div class="lp-files">
+          <span class="lp-chip">customers.xlsx</span>
+          <span class="lp-chip">contract.pdf</span>
+          <span class="lp-chip">playbook.md</span>
+        </div>
+        <span class="lp-flow-arrow">Binders reads</span>
+        <div class="lp-recs">
+          <span class="lp-chip">42 customers</span>
+          <span class="lp-chip">1 agreement</span>
+          <span class="lp-chip">6 workflows</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section" id="ai">
+    <div class="lp-wrap lp-reveal">
+      <p class="lp-eyebrow">Binders AI</p>
+      <h2>AI that understands your business.</h2>
+      <div class="lp-section-intro">
+        <p>Ask questions, find information and get things done using natural language.</p>
+      </div>
+      <ul class="lp-asks">
+        <% asks.each do |ask| %>
+          <li><%= ask %></li>
+        <% end %>
+      </ul>
+      <p class="lp-after-asks">
+        Binders AI works across your business information, helping you find context and take action
+        without navigating through dozens of screens.
+      </p>
+    </div>
+  </section>
+
+  <section class="lp-section lp-section-alt" id="growth">
+    <div class="lp-wrap lp-reveal">
+      <p class="lp-eyebrow">How you begin</p>
+      <h2>Start small. Grow naturally.</h2>
+      <div class="lp-section-intro">
+        <p>You don't need to design your entire business system before getting started.</p>
+      </div>
+      <ol class="lp-steps">
+        <li class="lp-step">
+          <h3>Create your first Binder</h3>
+          <p>Pick the part of the business that hurts most today and give it a place to live.</p>
+        </li>
+        <li class="lp-step">
+          <h3>Invite your team</h3>
+          <p>Begin organizing your work together, with everyone looking at the same thing.</p>
+        </li>
+        <li class="lp-step">
+          <h3>Add as you go</h3>
+          <p>Add capabilities, refine workflows and reuse templates as your needs evolve.</p>
+        </li>
+      </ol>
+      <p class="lp-coda">When your business grows, Binders grows with it.</p>
+    </div>
+  </section>
+
+  <section class="lp-close">
+    <div class="lp-wrap">
+      <p class="lp-eyebrow">Get started</p>
+      <h2>A better way to run your business.</h2>
+      <p>Spend less time organizing software and more time building your company.</p>
+      <p class="lp-cta">
+        <a class="lp-btn lp-btn-go" href="/signup">Get started with Binders</a>
+        <a class="lp-btn lp-btn-quiet" href="/login">Sign in <span class="lp-arrow" aria-hidden="true">→</span></a>
+      </p>
+    </div>
+  </section>
+</main>
+
+<footer class="lp-foot">
+  <div class="lp-wrap">
+    <span>Binders</span>
+    <nav aria-label="Elsewhere">
+      <a href="/signup">Get started</a>
+      <a href="/login">Sign in</a>
+    </nav>
+  </div>
+</footer>
