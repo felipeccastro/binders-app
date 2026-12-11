@@ -21,9 +21,9 @@ gem "webrick", "~> 1.9"
 gem "pg", "~> 1.6"        # when DATABASE_URL=postgres://...
 gem "sqlite3", "~> 1.7"   # default
 
-# Optional: the omnibar's free-form AI and the message filter's tone check.
-# Without it (or without ANTHROPIC_API_KEY) the built-in commands still work.
-gem "anthropic", "~> 2.14", require: false
+# The omnibar's free-form AI and the message filter's tone check talk to the
+# OpenAI API over net/http, so there is no SDK gem here. Without
+# OPENAI_API_KEY the built-in commands still work.
 
 group :test do
   gem "minitest", "~> 5.26"

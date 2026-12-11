@@ -3,11 +3,11 @@
 ENV["RACK_ENV"] = "test"
 ENV["DATABASE_URL"] ||= "sqlite://data/test.db"
 ENV["UPLOADS_DIR"] ||= File.expand_path("../data/test-uploads", __dir__)
-ENV.delete("ANTHROPIC_API_KEY") # tests never call the real API
-
 require "minitest/autorun"
 require "rack/test"
 require_relative "../app"
+
+ENV.delete("OPENAI_API_KEY") # tests never call the real API (app.rb may load .env)
 
 Binders::Database.reset!
 

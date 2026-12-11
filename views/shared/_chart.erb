@@ -1,0 +1,41 @@
+<% c = chart %>
+<% if c.total.zero? %>
+  <p class="empty">Nothing to chart yet.</p>
+<% else %>
+<chart-figure role="group" aria-label="<%= c.title %>">
+  <svg class="donut" viewBox="0 0 <%= Binders::Charts::SIZE.to_i %> <%= Binders::Charts::SIZE.to_i %>" role="img"
+       aria-label="<%= c.slices.map(&:title).join("; ") %>">
+    <g transform="rotate(-90 <%= Binders::Charts::SIZE / 2 %> <%= Binders::Charts::SIZE / 2 %>)">
+      <circle class="donut-track" cx="<%= Binders::Charts::SIZE / 2 %>" cy="<%= Binders::Charts::SIZE / 2 %>" r="<%= Binders::Charts::R %>"
+              fill="none" stroke-width="<%= Binders::Charts::STROKE %>"></circle>
+      <% c.slices.each do |s| %>
+        <circle class="donut-seg" data-slot="<%= s.slot || "other" %>"
+                cx="<%= Binders::Charts::SIZE / 2 %>" cy="<%= Binders::Charts::SIZE / 2 %>" r="<%= Binders::Charts::R %>"
+                fill="none" stroke-width="<%= Binders::Charts::STROKE %>" stroke-linecap="butt"
+                stroke-dasharray="<%= s.dash %> <%= (Binders::Charts.circumference - s.dash).round(2) %>"
+                stroke-dashoffset="<%= -s.offset %>"><title><%= s.title %></title></circle>
+      <% end %>
+    </g>
+    <text class="donut-total" x="<%= Binders::Charts::SIZE / 2 %>" y="<%= Binders::Charts::SIZE / 2 %>" text-anchor="middle"><%= c.total %></text>
+    <text class="donut-unit" x="<%= Binders::Charts::SIZE / 2 %>" y="<%= Binders::Charts::SIZE / 2 + 16 %>" text-anchor="middle"><%= c.unit %></text>
+    <% c.slices.each do |s| %>
+      <% next unless Binders::Charts.direct_label?(c.slices, s) %>
+      <text class="donut-label" x="<%= s.x %>" y="<%= s.y %>" text-anchor="<%= s.anchor %>"><%= s.percent %>%</text>
+    <% end %>
+  </svg>
+  <table class="chart-legend">
+    <caption class="sr-only"><%= c.title %></caption>
+    <thead><tr><th scope="col">Group</th><th scope="col">Count</th><th scope="col">Share</th></tr></thead>
+    <tbody>
+      <% c.slices.each do |s| %>
+        <tr>
+          <th scope="row"><span class="swatch" data-slot="<%= s.slot || "other" %>" aria-hidden="true"></span><%= s.display %></th>
+          <td class="num"><%= s.value %></td>
+          <td class="num muted"><%= s.percent %>%</td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</chart-figure>
+<% if c.note %><p class="chart-note"><%= c.note %></p><% end %>
+<% end %>

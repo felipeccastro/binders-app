@@ -158,10 +158,23 @@ class OmniBar extends HTMLElement {
     this.output.innerHTML = '<omni-answer aria-busy="true"><p class="hint">Working on it…</p></omni-answer>';
     try {
       const res = await request("/omni", { method: "POST", body });
-      this.output.innerHTML = await res.text();
+      const html = await res.text();
       this.uploads = [];
       this.files.innerHTML = "";
-      this.output.querySelector("input, select, textarea")?.focus({ preventScroll: true });
+      // Results print into the page and stay there; only quick answers (a form,
+      // a sentence) live in the bar. Either way the query stays selected, so a
+      // follow-up such as "only the urgent ones" is one keystroke away.
+      if (res.headers.get("X-Omni-Target") === "document") {
+        const main = document.getElementById("main");
+        main.innerHTML = html;
+        this.output.innerHTML = "";
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        main.querySelector("results-view")?.focus({ preventScroll: true });
+        this.input.select();
+      } else {
+        this.output.innerHTML = html;
+        this.output.querySelector("input, select, textarea")?.focus({ preventScroll: true });
+      }
     } catch (e) {
       this.output.innerHTML = `<omni-answer><p class="form-error">Couldn't reach the server — try again.</p></omni-answer>`;
     }

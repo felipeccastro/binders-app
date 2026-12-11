@@ -1,66 +1,72 @@
-<omni-answer>
-  <header class="answer-head">
-    <span class="answer-q">“<%= @q %>”</span>
-    <button type="button" class="answer-close" aria-label="Dismiss this answer">×</button>
-  </header>
-  <% @blocks.each do |b| %>
-    <% case b[:type].to_s %>
-    <% when "text" %>
-      <div class="prose answer-text"><%== md(b[:markdown]) %></div>
-    <% when "records" %>
-      <section class="answer-block">
-        <h2 class="block-title"><%= b[:title] %> <small><%= b[:records].size %></small></h2>
-        <%== partial :record_list, entity: b[:entity], records: b[:records] %>
-        <a class="more" href="<%= entity_path(b[:entity]) %>">Open <%= entity_label(b[:entity]).downcase %> →</a>
-      </section>
-    <% when "hits" %>
-      <section class="answer-block">
-        <h2 class="block-title"><%= b[:title] %></h2>
-        <%== partial :record_list, entity: nil, records: b[:hits].map(&:record) %>
-      </section>
-    <% when "form" %>
-      <section class="answer-block">
-        <%== partial :action_form, action: Binders::Actions[b[:action]], prefill: b[:prefill] || {}, title: b[:title], note: b[:note], inline: true %>
-      </section>
-    <% when "custom_form" %>
-      <section class="answer-block">
-        <%== partial :custom_form, block: b %>
-      </section>
-    <% when "import" %>
-      <section class="answer-block">
-        <h2 class="block-title"><%= b[:title] %></h2>
-        <form method="post" action="<%= entity_path(b[:entity]) %>/import" data-inline class="stack" id="import-form-<%= b[:upload].id %>">
-          <%== csrf_field %>
-          <input type="hidden" name="upload_id" value="<%= b[:upload].id %>">
-          <label>Import as
-            <select name="entity_switch" data-retarget="import-form-<%= b[:upload].id %>">
-              <% Binders::ENTITIES.each_key do |e| %><option value="<%= entity_path(e).delete("/") %>" <%== "selected" if e == b[:entity] %>><%= entity_label(e) %></option><% end %>
-            </select>
-          </label>
-          <p class="hint">Rows are matched by id, then email or slug; the rest are created. Columns: <code><%= Binders::CsvIO.columns(Binders.entity(b[:entity])).join(", ") %></code></p>
-          <button class="btn primary">Import</button>
-        </form>
-      </section>
-    <% when "attach" %>
-      <section class="answer-block">
-        <h2 class="block-title"><%= b[:title] %></h2>
-        <form method="post" action="/attach" data-inline class="stack">
-          <%== csrf_field %>
-          <% b[:uploads].each do |u| %><input type="hidden" name="upload_ids[]" value="<%= u.id %>"><% end %>
-          <p><%= b[:uploads].map(&:filename).to_sentence %></p>
-          <label>Attach to
-            <select name="target" required>
-              <% { "clients" => ::Client, "requests" => ::Request, "agents" => ::Agent }.each do |e, model| %>
-                <% next if e == "agents" && !m.admin? %>
-                <optgroup label="<%= entity_label(e) %>">
-                  <% model.visible_to(m).order(updated_at: :desc).limit(50).each do |r| %><option value="<%= e %>:<%= r.id %>"><%= r.to_label %></option><% end %>
-                </optgroup>
-              <% end %>
-            </select>
-          </label>
-          <button class="btn primary">Attach</button>
-        </form>
-      </section>
-    <% end %>
+<%# One block per answer: the shapes Commands/AI return. %>
+<% @blocks.each do |b| %>
+  <% case b[:type].to_s %>
+  <% when "text" %>
+    <div class="prose answer-text"><%== md(b[:markdown]) %></div>
+  <% when "records" %>
+    <section class="answer-block">
+      <h2 class="block-title"><%= b[:title] %> <small><%= b[:records].size %></small></h2>
+      <%== partial :record_list, entity: b[:entity], records: b[:records] %>
+      <a class="more" href="<%= entity_path(b[:entity]) %>">Open <%= entity_label(b[:entity]).downcase %> →</a>
+    </section>
+  <% when "list" %>
+    <section class="answer-block">
+      <h2 class="block-title"><%= b[:title] %> <small><%= b[:records].size %></small></h2>
+      <%== partial :record_list, entity: nil, records: b[:records] %>
+    </section>
+  <% when "chart" %>
+    <section class="answer-block">
+      <h2 class="block-title"><%= b[:chart].title %> <small><%= b[:chart].records %> <%= Binders::Charts.entity_unit(b[:chart].entity, b[:chart].records) %></small></h2>
+      <%== partial :chart, chart: b[:chart] %>
+      <a class="more" href="<%= entity_path(b[:chart].entity) %>">Open <%= entity_label(b[:chart].entity).downcase %> →</a>
+    </section>
+  <% when "hits" %>
+    <section class="answer-block">
+      <h2 class="block-title"><%= b[:title] %></h2>
+      <%== partial :record_list, entity: nil, records: b[:hits].map(&:record) %>
+    </section>
+  <% when "form" %>
+    <section class="answer-block">
+      <%== partial :action_form, action: Binders::Actions[b[:action]], prefill: b[:prefill] || {}, title: b[:title], note: b[:note], inline: true %>
+    </section>
+  <% when "custom_form" %>
+    <section class="answer-block">
+      <%== partial :custom_form, block: b %>
+    </section>
+  <% when "import" %>
+    <section class="answer-block">
+      <h2 class="block-title"><%= b[:title] %></h2>
+      <form method="post" action="<%= entity_path(b[:entity]) %>/import" data-inline class="stack" id="import-form-<%= b[:upload].id %>">
+        <%== csrf_field %>
+        <input type="hidden" name="upload_id" value="<%= b[:upload].id %>">
+        <label>Import as
+          <select name="entity_switch" data-retarget="import-form-<%= b[:upload].id %>">
+            <% Binders::ENTITIES.each_key do |e| %><option value="<%= entity_path(e).delete("/") %>" <%== "selected" if e == b[:entity] %>><%= entity_label(e) %></option><% end %>
+          </select>
+        </label>
+        <p class="hint">Rows are matched by id, then email or slug; the rest are created. Columns: <code><%= Binders::CsvIO.columns(Binders.entity(b[:entity])).join(", ") %></code></p>
+        <button class="btn primary">Import</button>
+      </form>
+    </section>
+  <% when "attach" %>
+    <section class="answer-block">
+      <h2 class="block-title"><%= b[:title] %></h2>
+      <form method="post" action="/attach" data-inline class="stack">
+        <%== csrf_field %>
+        <% b[:uploads].each do |u| %><input type="hidden" name="upload_ids[]" value="<%= u.id %>"><% end %>
+        <p><%= b[:uploads].map(&:filename).to_sentence %></p>
+        <label>Attach to
+          <select name="target" required>
+            <% { "clients" => ::Client, "requests" => ::Request, "agents" => ::Agent }.each do |e, model| %>
+              <% next if e == "agents" && !m.admin? %>
+              <optgroup label="<%= entity_label(e) %>">
+                <% model.visible_to(m).order(updated_at: :desc).limit(50).each do |r| %><option value="<%= e %>:<%= r.id %>"><%= r.to_label %></option><% end %>
+              </optgroup>
+            <% end %>
+          </select>
+        </label>
+        <button class="btn primary">Attach</button>
+      </form>
+    </section>
   <% end %>
-</omni-answer>
+<% end %>

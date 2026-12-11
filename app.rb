@@ -49,6 +49,39 @@ class App < Sinatra::Base
     # Versioned asset URLs so browsers never pair new HTML with a stale stylesheet.
     def asset(name) = "/#{name}?v=#{File.mtime(File.join(settings.public_folder, name)).to_i}"
     def fragment? = request.xhr? || request.env["HTTP_X_FRAGMENT"] == "1"
+
+    # ── The open list ──────────────────────────────────────────────────────
+    # Whichever list the page is showing — a real list page, or a set the
+    # omnibar printed into it — so that a follow-up ("only the urgent ones",
+    # "chart these by status") has something to refer to.
+    DOCUMENT_BLOCKS = %w[records list hits chart].freeze
+
+    def open_list = session[:open]
+
+    def remember_list!(**attrs) = session[:open] = attrs.transform_keys(&:to_s).compact
+
+    # The set behind the first results-shaped block, if the answer has one.
+    def result_list(blocks)
+      b = blocks.find { DOCUMENT_BLOCKS.include?(_1[:type].to_s) } or return nil
+      case b[:type].to_s
+      when "records" then { title: b[:title], entity: b[:entity], filters: b[:filters] || {}, count: b[:records].size }
+      when "chart" then { title: b[:chart].title, entity: b[:chart].entity, filters: b[:chart].filters, count: b[:chart].records }
+      else
+        records = b[:records] || b[:hits].map(&:record)
+        { title: b[:title], ids: records.map { "#{_1.class.entity}:#{_1.id}" }, count: records.size }
+      end
+    end
+
+    def list_summary(list)
+      what = list[:entity] ? entity_unit(list[:entity], list[:count]) : "record".pluralize(list[:count])
+      [[list[:count], what].join(" "), *list[:filters]&.map { |k, v| "#{k.tr("_", " ")}: #{v}" }].join(" · ")
+    end
+
+    def entity_unit(entity, n) = (entity == "agents" ? "team member" : entity.singularize).pluralize(n)
+
+    def list_title(entity, filters)
+      [entity_label(entity), *filters.values_at("status", "priority", "tag", "q").compact_blank].join(" · ")
+    end
     def csrf_token = Rack::Protection::AuthenticityToken.token(session)
     def csrf_field = %(<input type="hidden" name="authenticity_token" value="#{csrf_token}">)
     def md(text) = Binders::Markdown.render(text)
@@ -244,8 +277,14 @@ class App < Sinatra::Base
     require_login!
     uploads = Attachment.where(org_id: m.org_id, user_id: m.user_id, owner_id: nil, id: Array(params[:upload_ids])).to_a
     @q = params[:q].to_s
-    @blocks = Binders::Commands.answer(m, @q, uploads:)
-    fragment? ? erb(:"shared/_blocks", layout: false) : erb(:omni_page)
+    @blocks = Binders::Commands.answer(m, @q, uploads:, open: open_list)
+    if (list = result_list(@blocks))
+      remember_list!(**list)
+      @open_label, @open_back = list_summary(list), m.pref("home").presence || "/"
+      headers["X-Omni-Target"] = "document"
+      return fragment? ? erb(:"shared/_results", layout: false) : erb(:omni_page)
+    end
+    fragment? ? erb(:"shared/_answer", layout: false) : erb(:omni_page)
   end
 
   post "/uploads" do
@@ -377,6 +416,8 @@ class App < Sinatra::Base
     @board = @view == "board" || @view == "leads"
     @records = Binders::Actions.query(m, entity, @filters.except("view").merge(@view == "leads" || @view == "active" ? { "view" => @view } : {}))
                                .limit(@board ? 500 : 200).includes(*list_includes(entity)).to_a
+    remember_list!(title: list_title(entity, @filters), entity:, filters: @filters.except("view"),
+                   count: @records.size, link: request.fullpath)
     erb :"#{entity}/index"
   end
 

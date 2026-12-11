@@ -1,0 +1,11 @@
+<%# Results printed into the page, so they stay put and can be refined. %>
+<results-view class="narrow" tabindex="-1" aria-label="Results">
+  <header class="results-head">
+    <div>
+      <h1><%= @q %></h1>
+      <p class="results-meta"><%= @open_label %></p>
+    </div>
+    <a class="btn ghost small" href="<%= @open_back || "/" %>">Close</a>
+  </header>
+  <%== partial :blocks %>
+</results-view>

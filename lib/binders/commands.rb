@@ -17,22 +17,33 @@ module Binders
 
     module_function
 
-    def answer(m, q, uploads: [])
+    def answer(m, q, uploads: [], open: nil)
       q = q.to_s.strip
       return import_blocks(m, uploads) if uploads.any?(&:csv?) && (q.empty? || q.match?(/import/i))
       return attach_blocks(m, uploads, q) if uploads.any? && (q.empty? || q.match?(/\battach\b/i))
-      interpret(m, q) || AI.interpret(m, q, uploads:) || fallback(m, q)
+      interpret(m, q, open:) || AI.interpret(m, q, uploads:, open:) || fallback(m, q)
     end
 
-    def interpret(m, q)
+    # Narrowing what is already on screen: "only the urgent ones", "just mine".
+    REFINE = /\A(?:only|just|keep|narrow(?: it)? to|filter to)\s+(?:the\s+)?(open|urgent|high|low|unassigned|blocked|mine|my)(?:\s+ones?)?\z/
+
+    def interpret(m, q, open: nil)
       s = q.downcase.squish
       if (md = s.match(/\A(?:create|new|add|make|invite)\s+(?:an?\s+)?(agent|client|request|team member|teammate|member)\b(?:\s+(?:named|called|for|titled))?\s*(.*)\z/))
         kind = md[1].match?(/client|request/) ? md[1] : "agent"
         return create_form(m, kind, q[(q.length - md[2].length)..].to_s.strip)
       end
+      if (md = s.match(REFINE)) && (blocks = refine(m, open, md[1]))
+        return blocks
+      end
       s = "my requests" if s.match?(/\A(assigned to me|my work|mine)\z/)
       if (md = s.match(/\A(?:show\s+|list\s+)?(?:(last|latest|recent|newest|oldest|first)\s+)?(\d+)?\s*(open|urgent|high|low|unassigned|my|blocked)?\s*#{ENTITY}(?:\s+(?:in|with status|status|tagged|with tag)\s+([\w-]+))?\z/))
         return list_blocks(m, md)
+      end
+      if (md = s.match(/\A(?:(?:make|show|draw|give me)\s+)?(?:a\s+)?(?:chart|graph|pie|donut|distribution|breakdown|split)\s+(?:of\s+|for\s+)?#{ENTITY}\s+by\s+([\w ]+)\z/)) ||
+         (md = s.match(/\A#{ENTITY}\s+by\s+([\w ]+)\z/))
+        chart = chart_blocks(m, entity_key(md[1]), md[2])
+        return chart if chart
       end
       if (action = Actions.available_to(m).find { s == _1.title.downcase || s == _1.name.to_s.tr("_", " ") })
         return [{ type: "form", action: action.name, title: action.title, prefill: {} }] if action.mutating
@@ -58,7 +69,43 @@ module Binders
       records = records.select { _1.agent_id.nil? } if adjective == "unassigned"
       noun = entity == "agents" ? "team" : entity
       title = [order_word&.capitalize || "Latest", adjective, noun, qualifier && "· #{qualifier}"].compact.join(" ")
-      [{ type: "records", entity:, title:, records: }]
+      [{ type: "records", entity:, title:, filters:, records: }]
+    end
+
+    # Words people use for the five groupings a chart can slice by.
+    GROUPINGS = {
+      "tag" => "tag", "tags" => "tag", "label" => "tag", "labels" => "tag", "type" => "tag", "types" => "tag",
+      "status" => "status", "statuses" => "status", "stage" => "status", "stages" => "status", "state" => "status",
+      "priority" => "priority", "priorities" => "priority",
+      "agent" => "agent", "agents" => "agent", "owner" => "agent", "owners" => "agent", "assignee" => "agent",
+      "team" => "agent", "team member" => "agent", "team members" => "agent",
+      "client" => "client", "clients" => "client", "customer" => "client", "customers" => "client"
+    }.freeze
+
+    def chart_blocks(m, entity, word)
+      group_by = GROUPINGS[word.to_s.strip]
+      return nil unless group_by && Charts.groupings(entity).include?(group_by)
+      [{ type: "chart", chart: Charts.build(m, entity, group_by) }]
+    end
+
+    # A refinement only makes sense on a filterable list of the right entity;
+    # anything else falls through to the AI, which can narrow a picked set too.
+    def refine(m, open, word)
+      entity = open && open["ids"].blank? && open["entity"]
+      return nil unless entity
+      filters = (open["filters"] || {}).dup
+      case word
+      when "open", "urgent", "high", "low", "blocked", "unassigned"
+        return nil unless entity == "requests"
+        filters["open"] = "true" if word == "open"
+        filters["priority"] = word if %w[urgent high low].include?(word)
+        filters["status"] = word if word == "blocked"
+      when "mine", "my" then filters["mine"] = "true"
+      end
+      records = Actions.query(m, entity, filters.merge("limit" => 50)).to_a
+      records = records.select { _1.agent_id.nil? } if word == "unassigned"
+      title = [open["title"], word == "my" ? "mine" : word].join(" · ")
+      [{ type: "records", entity:, title:, filters:, records: }]
     end
 
     def create_form(m, kind, rest)
@@ -98,7 +145,7 @@ module Binders
     end
 
     def tips(q)
-      ai = AI.enabled? ? "" : " Set `ANTHROPIC_API_KEY` to let the omnibar handle free-form requests."
+      ai = AI.enabled? ? "" : " Set `OPENAI_API_KEY` to let the omnibar handle free-form requests."
       "Nothing matched “#{q}”. Try *last 10 clients*, *open requests*, *add team member Ana Lima*, or *requests tagged web*.#{ai}"
     end
   end

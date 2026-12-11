@@ -82,6 +82,7 @@ module Binders
     def query(m, entity, filters = {})
       model = Binders.entity(entity)
       f = filters.to_h.stringify_keys.transform_values { _1.is_a?(String) ? _1.strip.presence : _1 }.compact
+      f = f.reject { |k, v| k.end_with?("_id") && v.to_i.zero? } # id 0 is "unset", not a filter that matches nothing
       rel = model.visible_to(m)
       if model == ::Client && !f["status"]
         rel = rel.where(status: "active") if f["view"] == "active"

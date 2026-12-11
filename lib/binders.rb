@@ -3,6 +3,13 @@
 # Boot file: loads gems, connects the database, loads the domain.
 # Everything (app, console, tests, seeds) starts with `require_relative "lib/binders"`.
 
+# Local secrets and settings live in .env (gitignored). Loaded here without a
+# gem; anything already in the real environment wins.
+File.foreach(File.expand_path("../.env", __dir__)) do |line|
+  key, value = line.match(/\A\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*\z/)&.captures
+  ENV[key] ||= value.sub(/\A(["'])(.*)\1\z/m, '\2') if key
+end if File.exist?(File.expand_path("../.env", __dir__))
+
 # ActiveRecord parses DATABASE_URL on load and only understands `sqlite3:path`,
 # so accept the friendlier `sqlite://path` and translate it first.
 ENV["DATABASE_URL"] = ENV["DATABASE_URL"].sub(%r{\Asqlite3?://}, "sqlite3:") if ENV["DATABASE_URL"]&.start_with?("sqlite")
@@ -36,6 +43,7 @@ require_relative "binders/fields"
 require_relative "binders/models"
 require_relative "binders/search"
 require_relative "binders/actions"
+require_relative "binders/charts"
 require_relative "binders/commands"
 require_relative "binders/ai"
 require_relative "binders/message_filter"

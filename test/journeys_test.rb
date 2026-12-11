@@ -387,20 +387,141 @@ end
 # The AI never writes directly: it renders forms. Custom forms carry a signed
 # plan that runs as the submitting person, with permissions re-checked.
 class AiCustomFormTest < JourneyTest
-  Block = Struct.new(:type, :id, :name, :input, keyword_init: true) do
-    def to_h = { type: type.to_s, id:, name:, input: }
-  end
-  Response = Struct.new(:stop_reason, :content)
+  # Responses API shapes: one function call, and the response that carries them.
+  def tool_call(id, name, args) = { "type" => "function_call", "id" => "fc_#{id}", "call_id" => id, "name" => name, "arguments" => JSON.generate(args) }
+  def model_output(*items) = { "output" => [{ "type" => "reasoning", "id" => "rs_1", "summary" => [] }, *items] }
 
   class FakeClient
     attr_reader :calls
     def initialize(responses) = (@responses = responses; @calls = [])
-    def beta = self
-    def messages = self
-    def create(**params) = (@calls << params; @responses.shift)
+    def respond(body) = (@calls << body; @responses.shift)
   end
 
   def teardown = Binders::AI.client = nil
+
+  # Legend rows of one chart on the page (there may be several).
+  def chart_rows(title = nil)
+    scope = title ? html.split(%r{<section class="answer-block">}).find { _1.include?(title) }.to_s : html
+    scope.scan(%r{data-slot="([^"]+)"[^>]*></span>([^<]+)</th>\s*<td class="num">(\d+)</td>\s*<td class="num muted">(\d+)%}m)
+        .map { |slot, label, n, pct| "#{label} #{n} #{pct}% slot#{slot}" }
+  end
+
+  def seed_tagged_requests
+    post_form "/actions/create_client", name: "Harbor"
+    cid = Client.last.id
+    [["Checkout bug", "bug"], ["Beans page", "feature"], ["How do I?", "help"],
+     ["Another bug", "bug"], ["Untagged one", ""]].each { |title, tags| post_form "/actions/create_request", title:, client_id: cid, tags: }
+  end
+
+  # A distribution the omnibar can answer with no AI at all.
+  def test_omnibar_charts_a_distribution_without_ai
+    sign_up
+    seed_tagged_requests
+    xhr_post "/omni", q: "requests by tag"
+    assert_includes_text "Requests by tag"
+    assert_includes_text "<circle class=\"donut-seg\""
+    assert_equal ["Feature 1 20% slot1", "Bug 2 40% slot2", "Help 1 20% slot3", "Untagged 1 20% slotother"], chart_rows("Requests by tag")
+    assert_includes_text ">5</text>", "the donut centre carries the total"
+  end
+
+
+  # Responses-API function tools are strict by default, which makes the model
+  # fill in every property it can see — a placeholder `agent_id: 0` then hid
+  # every record and the omnibar answered "0 open requests".
+  def test_filters_the_model_did_not_mean_do_not_hide_records
+    sign_up
+    m = User.find_by!(email: "morgan@example.com").memberships.first!
+    post_form "/actions/create_client", name: "Harbor"
+    2.times { |i| post_form "/actions/create_request", title: "Task #{i}", client_id: Client.last.id, status: "triage" }
+    open_count = Request.visible_to(m).unresolved.count
+    assert_operator open_count, :>, 0
+
+    assert Binders::AI.tools(m).all? { _1[:strict] == false }, "strict defaults on, and strict tools send every filter"
+
+    records = list_records(m, entity: "requests", agent_id: 0, client_id: 0, open: "true")
+    assert_equal open_count, records.size, "a placeholder id must not filter anything"
+
+    # A status it invented is reported back instead of quietly matching nothing.
+    error = list_records(m, entity: "requests", status: "open", raw: true)
+    assert_match(/"open" is not a requests status/, error)
+    assert_match(/backlog, triage/, error)
+  end
+
+  def list_records(m, raw: false, **args)
+    out = Binders::AI.run_tool(m, { "call_id" => "c1", "name" => "list_records", "arguments" => JSON.generate(args) })[:output]
+    raw ? out : JSON.parse(out)
+  end
+
+  # Synonym piles are what a model throws at search; all-words finds nothing and
+  # "nothing" reads as "you have none".
+  def test_search_matches_all_words_first_then_any
+    sign_up
+    m = User.find_by!(email: "morgan@example.com").memberships.first!
+    post_form "/actions/create_client", name: "Harbor"
+    cid = Client.last.id
+    post_form "/actions/create_request", title: "Checkout fails on Safari", client_id: cid
+    post_form "/actions/create_request", title: "Beans page", client_id: cid
+    labels = ->(q) { Binders::Search.query(m, q).map { _1.record.to_label }.sort }
+
+    assert_equal ["Checkout fails on Safari"], labels.call("checkout safari"), "every word still narrows"
+    assert_equal ["Beans page", "Checkout fails on Safari"], labels.call("checkout beans"),
+                 "no record has both words, so fall back to either"
+    assert_equal ["Checkout fails on Safari"], labels.call("payment billing invoice checkout")
+    assert_empty labels.call("nothing matches this at all")
+  end
+
+  # A set the filters can't express: the model picks records, the server still
+  # decides whether this person may see each one.
+  def test_ai_list_block_mixes_entities_and_drops_what_is_out_of_scope
+    sign_up
+    post_form "/actions/create_agent", name: "Ana Lima"
+    post_form "/actions/create_client", name: "Harbor"
+    ana, harbor = Agent.find_by!(name: "Ana Lima"), Client.find_by!(name: "Harbor")
+    post_form "/actions/create_request", title: "Checkout fails", client_id: harbor.id
+    bug = Request.last
+
+    picked = [{ entity: "requests", id: bug.slug }, { entity: "clients", id: harbor.id.to_s },
+              { entity: "agents", id: ana.id.to_s }]
+    Binders::AI.client = FakeClient.new([model_output(tool_call("t1", "render", {
+      blocks: [{ type: "list", title: "Everything Harbor", items: picked }] }))])
+    xhr_post "/omni", q: "pull together everything about harbor"
+    assert_includes_text "Everything Harbor"
+    %w[Checkout\ fails Harbor Ana\ Lima].each { |name| assert_includes_text name }
+
+    # Same ids, asked from another organization: nothing survives the scopes.
+    post_form "/orgs", name: "Side Project LLC"
+    post_form "/actions/create_client", name: "Side Client"
+    picked << { entity: "clients", id: Client.find_by!(name: "Side Client").id.to_s }
+    picked << { entity: "clients", id: "99999" }
+    Binders::AI.client = FakeClient.new([model_output(tool_call("t2", "render", {
+      blocks: [{ type: "list", title: "Everything Harbor", items: picked }] }))])
+    xhr_post "/omni", q: "pull together everything about harbor"
+    assert_includes_text "Side Client"
+    refute_includes_text "Checkout fails", "a record from another org is dropped, not rendered"
+    refute_includes_text "Ana Lima"
+  end
+
+  # The model says what to chart; the numbers are always the database's.
+  def test_ai_chart_block_is_tallied_by_the_server
+    sign_up
+    seed_tagged_requests
+    render = tool_call("t1", "render", { blocks: [
+      { type: "chart", entity: "requests", group_by: "tag", title: "Tag split", filters: { open: "true" },
+        markdown: "feature 99, bug 1" },
+      { type: "chart", entity: "requests", group_by: "moon_phase", title: "Invented grouping" },
+      # entity tucked inside the filters, the shape the list_records schema invites
+      { type: "chart", filters: { entity: "requests" }, group_by: "priority", title: "By priority" }
+    ] })
+    Binders::AI.client = FakeClient.new([model_output(render)])
+
+    xhr_post "/omni", q: "make a chart of the tag distribution"
+    assert_includes_text "Tag split"
+    refute_includes_text "Invented grouping", "a grouping that does not exist is dropped, not rendered"
+    assert_equal ["Feature 1 20% slot1", "Bug 2 40% slot2", "Help 1 20% slot3", "Untagged 1 20% slotother"], chart_rows("Tag split")
+    refute_includes_text "99", "counts the model made up never reach the page"
+    assert_equal ["Normal 5 100% slot2"], chart_rows("By priority"),
+                 "an entity sent inside the filters is still understood"
+  end
 
   def test_generated_custom_form_runs_signed_steps
     sign_up
@@ -409,8 +530,8 @@ class AiCustomFormTest < JourneyTest
     ana, bo = Agent.find_by!(name: "Ana Lima"), Agent.find_by!(name: "Bo Chen")
     post_form "/actions/create_client", name: "Harbor", agent_id: ana.id
 
-    search = Block.new(type: :tool_use, id: "t1", name: "search_records", input: { query: "harbor" })
-    render = Block.new(type: :tool_use, id: "t2", name: "render", input: { blocks: [
+    search = tool_call("t1", "search_records", { query: "harbor" })
+    render = tool_call("t2", "render", { blocks: [
       { type: "text", markdown: "Hand **Harbor** to Bo and open a kickoff request." },
       { type: "custom_form", title: "Hand over Harbor",
         fields: [{ name: "agent", label: "New owner", type: "ref", to: "Agent", value: bo.id.to_s, required: true },
@@ -419,7 +540,7 @@ class AiCustomFormTest < JourneyTest
                 { action: "create_request", params: { title: "{{title}}", client_id: Client.last.id.to_s } },
                 { action: "delete_everything", params: {} }] }
     ] })
-    fake = FakeClient.new([Response.new(:tool_use, [search]), Response.new(:tool_use, [render])])
+    fake = FakeClient.new([model_output(search), model_output(render)])
     Binders::AI.client = fake
 
     xhr_post "/omni", q: "hand harbor over to bo and kick it off"
@@ -436,5 +557,57 @@ class AiCustomFormTest < JourneyTest
     assert last_response.ok?, html
     assert_equal bo.id, Client.last.agent_id
     assert Request.exists?(title: "Kickoff with Bo", client_id: Client.last.id)
+  end
+end
+
+# Results print into the page and become "the open list", so the next thing
+# typed can narrow what is already on screen.
+class OpenListTest < JourneyTest
+  def setup
+    super
+    sign_up
+    post_form "/actions/create_client", name: "Harbor"
+    cid = Client.find_by!(name: "Harbor").id
+    post_form "/actions/create_request", title: "Urgent open bug", client_id: cid, priority: "urgent", status: "triage"
+    post_form "/actions/create_request", title: "Urgent finished thing", client_id: cid, priority: "urgent", status: "done"
+    post_form "/actions/create_request", title: "Normal open thing", client_id: cid, priority: "normal", status: "triage"
+  end
+
+  def test_results_go_to_the_document_and_quick_answers_stay_in_the_bar
+    xhr_post "/omni", q: "urgent requests"
+    assert_equal "document", last_response.headers["X-Omni-Target"]
+    assert_includes_text "<results-view"
+    refute_includes_text "<omni-answer"
+    assert_includes_text "2 requests"
+
+    xhr_post "/omni", q: "add team member Ana Lima"
+    assert_nil last_response.headers["X-Omni-Target"]
+    assert_includes_text "<omni-answer"
+    refute_includes_text "<results-view"
+  end
+
+  def test_the_next_query_narrows_the_list_already_on_screen
+    xhr_post "/omni", q: "urgent requests"
+    assert_includes_text "Urgent finished thing"
+
+    xhr_post "/omni", q: "only the open ones"
+    assert_includes_text "Urgent open bug"
+    refute_includes_text "Urgent finished thing", "the refinement keeps the urgent filter and adds open"
+    refute_includes_text "Normal open thing"
+    assert_includes_text "urgent · open"
+  end
+
+  def test_a_list_page_is_an_open_list_too
+    get "/requests?status=triage"
+    assert last_response.ok?
+    xhr_post "/omni", q: "only urgent"
+    assert_includes_text "Urgent open bug"
+    refute_includes_text "Normal open thing", "status=triage from the page is kept"
+    refute_includes_text "Urgent finished thing"
+  end
+
+  # Without the open list there is nothing to narrow, so it is not a command.
+  def test_a_refinement_with_nothing_on_screen_falls_through
+    assert_nil Binders::Commands.interpret(Membership.first!, "only urgent")
   end
 end
