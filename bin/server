@@ -4,7 +4,64 @@
 # Starts the app with WEBrick (stdlib-adjacent, no native extensions).
 #   bin/server            -> http://localhost:4567
 #   PORT=8080 bin/server
-require "rackup"
-Rackup::Server.start(config: File.expand_path("../config.ru", __dir__),
-                     Port: Integer(ENV.fetch("PORT", 4567)), Host: ENV.fetch("HOST", "127.0.0.1"),
-                     server: ENV.fetch("RACK_SERVER", "webrick"))
+#
+# Outside production it runs the server in a child process and watches the Ruby
+# it loaded, restarting on every save so editing app.rb or lib/ needs no manual
+# restart. Templates and assets already reload on their own, so they are not
+# watched. A file that fails to load leaves the watcher waiting for the fix.
+#   RELOAD=0 bin/server   -> one process, no watching
+ROOT = File.expand_path("..", __dir__)
+WATCH = ["app.rb", "config.ru", ".env", "lib/**/*.rb"].freeze
+INTERVAL = Float(ENV.fetch("RELOAD_INTERVAL", 0.4))
+
+def boot
+  require "rackup"
+  Rackup::Server.start(config: File.join(ROOT, "config.ru"),
+                       Port: Integer(ENV.fetch("PORT", 4567)), Host: ENV.fetch("HOST", "127.0.0.1"),
+                       server: ENV.fetch("RACK_SERVER", "webrick"))
+end
+
+# Every watched file with its last-modified time. Files that vanish mid-scan
+# are dropped, which counts as a change like any other.
+def snapshot
+  Dir[*WATCH.map { File.join(ROOT, _1) }].sort.filter_map { |f| [f, File.mtime(f)] rescue nil }
+end
+
+if ENV["RACK_ENV"] == "production" || ENV["RELOAD"] == "0" || !Process.respond_to?(:fork)
+  boot
+else
+  # The watcher keeps the terminal's signals for itself; the child gets the
+  # default handlers back so a plain TERM stops it.
+  start = -> { fork { %w[INT TERM].each { Signal.trap(_1, "DEFAULT") }; boot } }
+  stop = lambda do |pid|
+    Process.kill("TERM", pid)
+    50.times { return if Process.wait(pid, Process::WNOHANG) ; sleep 0.1 }
+    Process.kill("KILL", pid)
+    Process.wait(pid)
+  rescue Errno::ESRCH, Errno::ECHILD
+    nil
+  end
+
+  running = true
+  %w[INT TERM].each { |sig| Signal.trap(sig) { running = false } }
+
+  child = start.call
+  alive = true
+  seen = snapshot
+
+  while running
+    sleep INTERVAL
+    alive = false if alive && Process.wait(child, Process::WNOHANG)
+    next if (current = snapshot) == seen
+
+    sleep 0.1 # let a multi-file save finish before reading mtimes again
+    changed = ((current - seen) | (seen - current)).map(&:first).uniq
+    seen = snapshot
+    warn "[reload] #{changed.map { _1.delete_prefix("#{ROOT}/") }.join(", ")}"
+    stop.call(child) if alive
+    child = start.call
+    alive = true
+  end
+
+  stop.call(child) if alive
+end

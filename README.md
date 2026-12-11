@@ -12,6 +12,8 @@ bin/seed --reset    # demo data
 bin/server          # http://localhost:4567
 ```
 
+`bin/server` watches `app.rb`, `lib/` and `.env` and restarts itself when you save, so code changes need no manual restart (templates and assets already reload on their own). A file that fails to load leaves it waiting for the fix. `RELOAD=0 bin/server` runs a single process without watching; `RACK_ENV=production` does too.
+
 Every seeded account uses the password `password123`:
 
 | Account | Role | Sees |
