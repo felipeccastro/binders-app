@@ -7,6 +7,12 @@
      "Summarize the history of this issue.",
      "Create a follow-up and assign it to Maria."
    ] %>
+<% stage_icon = {
+     "todo" => '<circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+     "progress" => '<circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 3.5a3.5 3.5 0 0 1 0 7z" fill="currentColor"/>',
+     "done" => '<circle cx="7" cy="7" r="6.25" fill="currentColor"/><path d="m4.4 7.2 1.8 1.8 3.4-3.6" fill="none" stroke="var(--card)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+   } %>
+<% pill = ->(stage, label) { %(<span class="lp-pill" data-stage="#{stage}"><svg viewBox="0 0 14 14" width="14" height="14">#{stage_icon[stage]}</svg>#{label}</span>) } %>
 
 <header class="lp-head">
   <div class="lp-wrap">
@@ -22,6 +28,66 @@
 <main id="main">
   <section class="lp-hero" id="top">
     <div class="lp-wrap">
+      <%# The page opens on the product. A shot, not an interface:
+          decorative throughout, so every real affordance lives in the copy
+          below it. %>
+      <div class="lp-shot" aria-hidden="true">
+        <div class="lp-shot-chrome">
+          <span class="lp-mark"></span>
+          <nav class="lp-shot-nav">
+            <span class="is-open">Support</span>
+            <span>Clients</span>
+            <span>Documentation</span>
+          </nav>
+          <span class="lp-face">MR</span>
+        </div>
+
+        <div class="lp-board">
+          <% board = [
+               ["Triage", "todo", [
+                 ["Harbor Coffee — card reader offline", "billing", "PS"],
+                 ["Refund for invoice #2041", "due Fri", "MR"]]],
+               ["In progress", "progress", [
+                 ["Onboard Lumen Studio", "onboarding", "AL"],
+                 ["Migrate Q3 invoices", "due Mar 12", "MR"]]],
+               ["Done", "done", [
+                 ["Bell & Co — payments dropping", "billing", "PS"]]]
+             ] %>
+          <% board.each do |name, stage, cards| %>
+            <section class="lp-col">
+              <header class="lp-col-head">
+                <%== pill.(stage, name) %>
+                <span class="lp-count"><%= cards.size %></span>
+              </header>
+              <ol class="lp-cards">
+                <% cards.each do |title, tag, who| %>
+                  <li class="lp-card">
+                    <strong><%= title %></strong>
+                    <span class="lp-card-meta">
+                      <% if tag %><span class="<%= tag.start_with?("due") ? "lp-chip-due" : "lp-chip-tag" %>"><%= tag %></span><% end %>
+                      <span class="lp-face mini"><%= who %></span>
+                    </span>
+                  </li>
+                <% end %>
+              </ol>
+            </section>
+          <% end %>
+        </div>
+
+        <%# Docked at the bottom, where the command bar lives on every page. %>
+        <div class="lp-bar">
+          <svg viewBox="0 0 16 16" width="16" height="16"><circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span class="lp-q" data-questions="<%= asks.to_json %>">
+            <span class="lp-q-text"><%= asks.first %></span>
+            <span class="lp-caret"></span>
+          </span>
+          <span class="lp-run">
+            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </div>
+      </div>
+      <p class="lp-demo-note">Ask in plain language. Binders answers, or does the work.</p>
+
       <p class="lp-eyebrow">A workspace for running a company</p>
       <h1>Run your business, <em>simply.</em></h1>
       <p class="lp-lede">
@@ -33,20 +99,6 @@
         <a class="lp-btn lp-btn-go" href="/signup">Get started</a>
         <a class="lp-btn lp-btn-quiet" href="#blocks">See how it works <span class="lp-arrow" aria-hidden="true">→</span></a>
       </p>
-
-      <div class="lp-demo">
-        <a class="lp-bar" href="/signup" aria-label="Get started — ask Binders anything">
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-          <span class="lp-q" data-questions="<%= asks.to_json %>" aria-hidden="true">
-            <span class="lp-q-text"><%= asks.first %></span>
-            <span class="lp-caret"></span>
-          </span>
-          <span class="lp-run" aria-hidden="true">
-            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </span>
-        </a>
-        <p class="lp-demo-note">Ask in plain language. Binders answers, or does the work.</p>
-      </div>
     </div>
   </section>
 
@@ -179,8 +231,43 @@
       <div class="lp-section-intro">
         <p>Ask questions, find information and get things done using natural language.</p>
       </div>
+      <%# One question asked and answered: the reply, then the records it
+          drew the answer from. %>
+      <div class="lp-ask">
+        <p class="lp-ask-q">
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <%= asks[2] %>
+        </p>
+        <div class="lp-ask-a">
+          <p class="lp-ask-text">
+            Three times since March, and the same cause each time: the card reader drops its
+            pairing after a terminal firmware update. Re-pairing from terminal settings fixed
+            all three. Bell &amp; Co took longest because the reader had to be returned first.
+          </p>
+          <h3 class="lp-ask-head">From Support <small>3</small></h3>
+          <div class="lp-rows">
+            <% [["Bell &amp; Co — payments dropping", "Priya Shah", "done", "Sep 2"],
+                ["Lumen Studio — terminal won't pair", "Ana Lima", "done", "Jun 18"],
+                ["Harbor Coffee — card reader offline", "Priya Shah", "done", "Mar 4"]].each do |title, meta, stage, when_| %>
+              <div class="lp-row">
+                <span class="lp-row-main">
+                  <strong><%== title %></strong>
+                  <span class="lp-row-meta"><%= meta %></span>
+                </span>
+                <span class="lp-row-side">
+                  <%== pill.(stage, "Done") %>
+                  <small><%= when_ %></small>
+                </span>
+              </div>
+            <% end %>
+          </div>
+          <p class="lp-more">Open support →</p>
+        </div>
+      </div>
+
+      <p class="lp-also">Also ask</p>
       <ul class="lp-asks">
-        <% asks.each do |ask| %>
+        <% asks.reject.with_index { |_, i| i == 2 }.each do |ask| %>
           <li><%= ask %></li>
         <% end %>
       </ul>
