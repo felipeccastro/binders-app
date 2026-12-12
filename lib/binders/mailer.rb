@@ -73,7 +73,8 @@ module Binders
     def recent(limit = 30)
       Dir[File.join(outbox, "*.json")].max_by(limit) { File.mtime(_1) }.map do |f|
         data = JSON.parse(File.read(f))
-        Mail.new(data["to"], data["subject"], data["body"], Time.zone.parse(data["sent_at"].to_s) || File.mtime(f))
+        sent = (Time.parse(data["sent_at"].to_s) rescue nil) || File.mtime(f)
+        Mail.new(data["to"], data["subject"], data["body"], sent)
       end
     end
   end

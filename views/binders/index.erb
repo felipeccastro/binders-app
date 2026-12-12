@@ -1,0 +1,45 @@
+<header class="page-head">
+  <div class="page-title">
+    <h1>Binders <small class="count"><%= binders.size %></small></h1>
+  </div>
+  <% if m.admin? %><a class="btn primary" href="/binders/new" data-dialog><span aria-hidden="true">+</span> New binder</a><% end %>
+</header>
+
+<% if binders.empty? %>
+  <p class="empty">No binders yet.</p>
+<% else %>
+<record-list>
+  <% binders.each do |b| %>
+    <div class="record-row" data-kind="<%= b.kind %>" data-id="<%= b.id %>">
+      <a class="row-main" href="<%= b.link %>">
+        <strong><%= b.name %></strong>
+        <span class="row-meta">
+          <%= [b.kind.humanize, "#{b.records.size} #{b.units(b.records.size)}",
+               b.workflow? ? "#{b.status_list.size}-step workflow" : "no workflow",
+               b.visibility == "shared" ? "shared with guests" : nil].compact.join(" · ") %>
+        </span>
+      </a>
+      <span class="row-side">
+        <% b.capability_list.each do |c| %><tag-chip data-tag="<%= c %>"><%= c.humanize %></tag-chip><% end %>
+        <small><%== ago(b.updated_at) %></small>
+      </span>
+    </div>
+  <% end %>
+</record-list>
+<% end %>
+
+<% if m.admin? %>
+<section class="sheet" id="templates">
+  <h2 class="sheet-h">Start from a template</h2>
+  <p class="hint">A template brings a vocabulary, a workflow and the capabilities that go with them. Nothing is locked in — change any of it afterwards.</p>
+  <div class="template-grid">
+    <% Binders::Templates.all.each do |t| %>
+      <a class="template" href="/binders/new?template=<%= t.key %>" data-dialog data-kind="<%= t.kind %>">
+        <strong><%= t.name %></strong>
+        <small><%= t.description %></small>
+        <span class="template-meta"><%= t.statuses.present? ? t.statuses.split(",").map(&:strip).map(&:humanize).join(" → ") : "No workflow" %></span>
+      </a>
+    <% end %>
+  </div>
+</section>
+<% end %>

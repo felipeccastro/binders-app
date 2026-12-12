@@ -1,6 +1,13 @@
 # Binders
 
-A small operating system for a service business: **clients**, the **requests** you do for them, and the **team** that does the work. It's Sinatra with server-rendered ERB, ActiveRecord on SQLite or Postgres, one `lib.css` and one `lib.js`. It's meant to stay small enough that you can read the whole thing and build your own business on top of it.
+**Run your business, simply.** A flexible workspace built out of two things: a
+**binder** (a named collection) and a **record** (one thing the business keeps
+track of). Clients, support tickets, bugs, documentation, suppliers, invoices
+— all the same two nouns, with capabilities you switch on where they help.
+
+It's Sinatra with server-rendered ERB, ActiveRecord on SQLite or Postgres, one
+`lib.css` and one `lib.js`. It's meant to stay small enough that you can read
+the whole thing and build your own business on top of it.
 
 ## Run it
 
@@ -18,10 +25,10 @@ Every seeded account uses the password `password123`:
 
 | Account | Role | Sees |
 |---|---|---|
-| `demo@example.com` | Admin | everything |
-| `support@example.com` | Support | `help` requests, plus their own clients and work |
-| `engineer@example.com` | Engineering | `bug` and `feature` requests, plus their own work; one request is freshly assigned to them |
-| `client@example.com` | Client | the client portal for Harbor Coffee Co. |
+| `demo@example.com` | Admin | everything, and can change the shape of the workspace |
+| `ana@example.com` | Team | every binder and record, but not the team or the binder settings |
+| `kai@example.com` | Team | the same, with one record freshly assigned to them |
+| `client@example.com` | Guest | Harbor Coffee Co. and the support records linked to it |
 
 | Variable | Default | |
 |---|---|---|
@@ -35,35 +42,56 @@ Every seeded account uses the password `password123`:
 | `SESSION_SECRET` | generated into `data/` | Set this in production. |
 | `UPLOADS_DIR` | `data/uploads` | |
 
+## The model
+
+- **A binder** is a name and the records in it. It also carries a *type*
+  (general, people, work, docs) that its records inherit, its own **tags**, an
+  optional **workflow** (statuses, in order), a default presentation, the
+  **capabilities** it has switched on, and whether guests can see it.
+- **A record** has a title, a description, tags, an optional status from its
+  binder's workflow, a priority, and whatever the enabled capabilities add
+  (an assignee, a checklist, a due date, an email address, files, comments).
+  There is no custom-field designer and no schema to draw.
+- **Relationships** are symmetrical: link a support record to the client who
+  raised it and both sides show the link. A support record can point at the
+  client, the engineering record it caused and the guide that explains it.
+- **Capabilities** are `assignment`, `checklist`, `comments`, `email`,
+  `attachments` and `scheduling`. A binder shows the sections it has switched
+  on and nothing else, so an action a binder doesn't use is refused rather
+  than quietly ignored.
+
 ## What's in it
 
-- **Requests board.** Requests open as a kanban board with Backlog, Triage, In progress, Blocked and Done columns; Cancelled and Archived requests appear only in the list view when you filter for them. Drag a card by its grip to another column to change its status, or within a column to reprioritize. The list view can be reordered the same way. Tags are picked from Feature, Bug and Help.
-- **Assignment with a comment.** *Assign* opens a dialog where you pick a team member and add a note. They get an email with the note and are subscribed to the request. Until they open it, the request glows on their board and list with "Assigned to you" and the comment. That highlight replaces in-app notifications.
-- **Subscriptions.** Anyone can subscribe to a request and gets an email when its status changes, unless they made the change themselves. Creators and assignees are subscribed automatically.
-- **Lists remember you.** Each list keeps the filters and view you last used, and `/` opens the last list you were on. The tile dashboard is always at `/dashboard`, linked from the logo. Clients default to the *Active* list; *Leads* switches to a pipeline board (Lead → Qualified → Proposal → Onboarding); *All* shows everything. Requests have an *Assigned to me* filter.
-- **Team.** Admins invite people by email with a role: Admin, Support or Engineering. The role decides which requests a person sees beyond their own and their reports' work. Deactivating someone turns off their sign-in and removes them from assignment pickers; reactivating restores both. Client portal access is an emailed invite too.
+- **Binders you create in seconds.** Type a name. A type suggests the rest — a *work* binder opens as a board with Backlog → In progress → Done, everything else starts as a plain list you can add statuses to later. `/binders` also offers templates (Clients, Support, Engineering, Documentation, Internal Requests, Suppliers, Invoices) that bring a vocabulary, a workflow and the matching capabilities. Templates carry configuration, never anyone's data.
+- **Three presentations, one list.** List, board and table are the same records seen differently; a binder with no workflow has no board to draw, so it offers list and table. Drag a card by its grip to another column to change its status, or within a column to reprioritize. The list view reorders the same way.
+- **Assignment with a comment.** *Assign* opens a dialog where you pick a team member and add a note. They get an email with the note and are subscribed to the record. Until they open it, the record glows on their board and list with "Assigned to you" and the comment. That highlight replaces in-app notifications.
+- **Subscriptions.** Anyone can subscribe to a record and gets an email when its status changes, unless they made the change themselves. Creators and assignees are subscribed automatically.
+- **Binders remember you.** Each binder keeps the filters and view you last used, and `/` opens the last binder you were in. The tile dashboard is always at `/dashboard`, linked from the logo.
+- **Team is a platform concept, not a binder.** Admins invite people by email as Admin or Team under `/settings`. Deactivating someone turns off their sign-in, takes their records off their plate and removes them from assignment pickers; reactivating restores access.
+- **Guests, not a second product.** Invite someone from a record in a binder marked *shared* and they sign in to the same application. They see that record, the records linked to it, and nothing else — ordinary visibility rules rather than a separate client portal.
 - **Detail pages** are a single scrolling page. A section nav sits on the left on desktop (along the top on phones) and highlights the section you're reading.
-- **Edit in dialogs.** Edit, New, Assign and Invite open in a dialog. Without JavaScript they fall back to full pages.
-- **Command bar.** It's docked at the bottom of every page; ⌘K / Ctrl+K or `/` focuses it. Typing searches clients, requests, team members and actions. Enter runs commands such as *my requests*, *urgent requests*, *clients in onboarding* or *add team member Ana Lima*, and answers appear on the same page. Typing *requests by tag* or *clients by status* draws a chart. Results print into the page itself, not into a pop-up over it; only a form or a one-line reply stays docked in the bar. Anything else goes to the model when it's enabled. Drop a CSV on it to import, or other files to attach them.
-- **Charts the model can't fake.** A distribution (*make a chart of the tag split*, *how is work split across the team?*) comes back as a donut with a legend: the model picks the entity, the grouping and the filters, and the server does the tallying through the same visibility scopes as any list, so the numbers are never the model's guess. Five colour-blind-safe series colours in both themes, then an *other* bucket.
-- **The list on screen is the subject.** Whatever list you are looking at — a real list page or a set the omnibar just printed — is what the next thing you type refers to. *only the urgent ones*, *just mine*, *now chart those by priority*, *which of those is the oldest?* all narrow what is already there instead of starting over. Built-in refinements run offline; anything else goes to the model, which is told what is on screen.
-- **Answers that are lists, not prose.** A question filters can express (*urgent requests*, *clients in onboarding*) comes back as a records list the server queried. One they can't — *anything about coffee, beans or opening hours?* — comes back as a **list block**: the model names the records it found with the read tools, mixed across clients, requests and team members, and the server re-fetches every id through that person's own scopes before rendering them in the same rows search uses.
-- **AI that can't write on its own.** The model reads through the same permission scopes as the person asking. To change anything it renders a form: either a registered action prefilled, or a signed *custom form* made of registered actions. Every step re-checks permissions when it runs.
+- **Edit in dialogs.** New, Edit, Configure, Assign and Invite open in a dialog. Without JavaScript they fall back to full pages.
+- **Command bar.** It's docked at the bottom of every page; ⌘K / Ctrl+K or `/` focuses it. Typing searches records, binders and actions. Enter runs commands such as *open records*, *urgent support*, *last 10 clients*, *my records* or *new binder Suppliers*, and answers appear on the same page. Because binders are named by the people using them, the vocabulary isn't fixed: the subject of a command is resolved against your own binders. Results print into the page itself, not into a pop-up over it; only a form or a one-line reply stays docked in the bar. Anything else goes to the model when it's enabled. Drop a CSV on it to import, or other files to attach them.
+- **Charts the model can't fake.** A distribution (*support by tag*, *records by assignee*) comes back as a donut with a legend: the model picks the grouping and the filters, and the server does the tallying through the same visibility scopes as any list, so the numbers are never the model's guess. A binder's own vocabulary fixes the colour of each label, so filtering never repaints the slices that survive.
+- **The list on screen is the subject.** Whatever list you are looking at — a real binder page or a set the omnibar just printed — is what the next thing you type refers to. *only the urgent ones*, *just mine*, *now chart those by priority* all narrow what is already there instead of starting over. Built-in refinements run offline; anything else goes to the model, which is told what is on screen.
+- **Answers that are lists, not prose.** A question filters can express (*urgent support*, *clients in onboarding*) comes back as a records list the server queried. One they can't — *anything about coffee, beans or opening hours?* — comes back as a **list block**: the model names the records it found with the read tools, mixed across binders, and the server re-fetches every id through that person's own scopes before rendering them in the same rows search uses.
+- **AI that can't write on its own.** The model reads through the same permission scopes as the person asking, and is told each binder's statuses, tags and capabilities so it can't invent a vocabulary. To change anything it renders a form: either a registered action prefilled, or a signed *custom form* made of registered actions. Every step re-checks permissions when it runs.
 - **Search narrows, then widens.** Every word has to match, so two words search narrower. When no record matches them all — a pile of near-synonyms, the shape a model reaches for — it falls back to matching any of them rather than reporting nothing.
-- **Messaging with a filter.** Outgoing messages that contain card numbers, SSNs or credentials are held for a second look. Incoming client messages are triaged, and urgent ones email the client's owner.
-- **Also:** Markdown descriptions with image drop and paste; CSV/JSON export of any filtered list, and CSV import; a profile page for contact details, password and organizations; and `bin/console`, a REPL with every model loaded (`as "email"`, `visible(Request)`, `run :assign_request, …`).
+- **Discussion with a filter.** Comments are internal; email goes out through a communications filter that holds card numbers, SSNs and credentials for a second look. Replies from a guest are triaged, and urgent ones email the team loudly.
+- **Also:** Markdown descriptions with image drop and paste; CSV/JSON export of any filtered binder, and CSV import matched by id, slug or title; imported records keep their provenance; and `bin/console`, a REPL with the whole domain loaded (`as "email"`, `visible(Record)`, `run :create_record, …`).
 
 ## How it's built
 
 ```
-app.rb                     routes: thin, fragment-aware
-lib/binders/models.rb      entities, `field` declarations, `visible_to` scopes
+app.rb                     routes: thin, fragment-aware. /b/:binder, /r/:record, /settings
+lib/binders/models.rb      Binder and Record, `field` declarations, `visible_to` scopes
 lib/binders/actions.rb     the verbs: one registry for forms, omnibar, AI and console
+lib/binders/templates.rb   binder templates: configuration, never data
 lib/binders/commands.rb    plain-language omnibar commands (no AI needed)
 lib/binders/ai.rb          OpenAI tool loop: read tools + render blocks
 lib/binders/charts.rb      distributions behind `chart` blocks (donut geometry + palette slots)
 lib/binders/search.rb      FTS5 / tsvector behind one interface
-lib/binders/csv_io.rb      import/export
+lib/binders/csv_io.rb      import/export, per binder
 lib/binders/message_filter.rb
 lib/binders/mailer.rb      SMTP or local outbox
 views/                     ERB with escape-by-default (<%= %> escapes, <%== %> is raw)
@@ -71,11 +99,13 @@ public/lib.css, lib.js     custom elements: <omni-bar> <kanban-board> <tab-nav> 
 test/journeys_test.rb      end-to-end user journeys (Rack::Test)
 ```
 
-**Adding a field:** add the column in `lib/binders/database.rb` and a `field` line on the model. The form, CSV columns, AI schema and validation-safe params all come from that one declaration.
+**Adding a field:** add the column in `lib/binders/database.rb` and a `field` line on the model. The form, CSV columns, AI schema and validation-safe params all come from that one declaration. Fields whose options depend on the binder (status, tags) are declared without options and filled in by `Record.fields_for(binder)`.
 
-**Adding a verb:** call `Binders::Actions.define :name, title:, description:, roles:, params:` in `actions.rb`. It shows up in omnibar search, gets an auto-generated form at `/actions/name`, and becomes available to the AI and the console.
+**Adding a verb:** call `Binders::Actions.define :name, title:, description:, roles:, params:` in `actions.rb`. It shows up in omnibar search, gets an auto-generated form at `/actions/name`, and becomes available to the AI and the console. A `params:` lambda that takes an argument receives the binder in context.
 
-**Who sees what** is defined only in each model's `visible_to(membership)` scope. Lists, search, exports, the AI tools and file downloads all go through it.
+**Adding a capability:** add it to `Binder::CAPABILITIES`, give the binder types that should have it a default, guard the action with `binder.has?("…")`, and render its section on the record page.
+
+**Who sees what** is defined only in each model's `visible_to(membership)` scope. Lists, search, exports, the AI tools and file downloads all go through it. A guest's access is two lines of it.
 
 ## Tests
 
@@ -84,15 +114,21 @@ ruby -Itest test/journeys_test.rb
 DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ```
 
-The 13 journeys cover:
+The 22 journeys cover:
 
-- an admin running the business end to end
-- remembered filters and views, and the last list becoming home
+- an admin setting up a workspace and working a record end to end: a binder from the omnibar, a record with an embedded upload, tags checked against the binder's vocabulary, status history, a checklist, a link read from both ends, filtered export and a round-trip import
+- a binder with no workflow behaving as a plain collection, and becoming a board when statuses are added
+- capabilities gating the sections a binder shows, and refusing the actions it doesn't use
+- remembered filters and views, the last binder becoming home, and all three presentations
 - drag-and-drop reordering and moving cards between columns
-- invites by email with roles, Support vs Engineering scopes, assignment with a comment, the "assigned to you" highlight and subscription emails
-- deactivating and reactivating a team member
-- a team member limited to their own book
-- a client using the portal while the message filter holds a leaked card number
-- edit-dialog fragments
-- profile and organizations
+- invites by email with roles, assignment with a comment, the "assigned to you" highlight, subscription emails, and deactivating and reactivating a team member
+- a guest seeing their record and what's linked to it and nothing else, raising something new, and writing back
+- outgoing email held by the communications filter and released
+- edit-dialog fragments, markdown sanitizing, account, password and organizations
+- the omnibar charting a distribution with no AI at all
+- placeholder filters from a strict tool schema not hiding records, and invented statuses reported back
+- search matching all words first, then any
+- an AI list block spanning binders and dropping what's out of scope
+- an AI chart block tallied by the server, with invented groupings dropped
 - an AI-generated custom form, including a tampered plan being rejected
+- refinements narrowing whatever list is on screen

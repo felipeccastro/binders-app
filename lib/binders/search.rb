@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 module Binders
-  # Full-text search over agents, clients and requests: SQLite FTS5 or a
-  # Postgres tsvector column, behind one interface. Records keep their own row
-  # fresh through the Searchable concern; results are filtered through each
-  # model's `visible_to` scope so search never leaks across roles.
+  # Full-text search over records and binders: SQLite FTS5 or a Postgres
+  # tsvector column, behind one interface. Rows keep themselves fresh through
+  # the Searchable concern; results are filtered through each model's
+  # `visible_to` scope so search never leaks across roles.
   module Search
     Hit = Data.define(:record, :snippet) do
       def kind = record.class.entity

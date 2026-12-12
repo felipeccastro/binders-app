@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="csrf-token" content="<%= csrf_token %>">
   <meta name="color-scheme" content="dark light">
-  <title><%= [@title || @record&.to_label || (@entity && entity_label(@entity)), m&.org&.name || "Binders"].compact.join(" · ") %></title>
+  <title><%= [@title || @record&.to_label || @binder&.name, m&.org&.name || "Binders"].compact.join(" · ") %></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
@@ -15,21 +15,20 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
-    <a class="brand" href="<%= m&.staff? ? "/dashboard" : "/" %>" aria-label="Dashboard">
+    <a class="brand" href="/dashboard" aria-label="Dashboard">
       <brand-mark aria-hidden="true"></brand-mark>
       <span><%= m&.org&.name || "Binders" %></span>
     </a>
-    <% if m&.staff? %>
-      <nav class="primary" aria-label="Sections">
-        <a href="/clients" data-entity="clients" <%== 'aria-current="page"' if nav_active?("/clients") %>>Clients</a>
-        <a href="/requests" data-entity="requests" <%== 'aria-current="page"' if nav_active?("/requests") %>>Requests</a>
-        <a href="/team" data-entity="agents" <%== 'aria-current="page"' if nav_active?("/team") %>>Team</a>
-      </nav>
-    <% end %>
     <% if m %>
+      <nav class="primary" aria-label="Binders">
+        <% binders.first(5).each do |b| %>
+          <a href="<%= b.link %>" data-kind="<%= b.kind %>" <%== 'aria-current="page"' if @binder&.id == b.id %>><%= b.name %></a>
+        <% end %>
+        <a href="/binders" class="more-link" <%== 'aria-current="page"' if nav_active?("/binders") %>><%= binders.size > 5 ? "All #{binders.size}" : "Binders" %></a>
+      </nav>
       <div class="topbar-end">
-        <a class="profile-link" href="/profile" title="Profile, password and organizations">
-          <span class="avatar"><%= current_user.name.split.map(&:first).first(2).join.upcase %></span>
+        <a class="profile-link" href="/settings" title="Team, account and organizations">
+          <span class="avatar"><%= current_user.initials %></span>
         </a>
       </div>
     <% end %>

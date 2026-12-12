@@ -2,11 +2,11 @@
   <p class="suggest-empty">Press Enter to run “<%= @q %>” as a command.</p>
 <% else %>
   <% @hits.group_by(&:kind).each do |kind, hits| %>
-    <h3 class="suggest-group" data-entity="<%= kind %>"><%= entity_label(kind) %></h3>
+    <h3 class="suggest-group" data-kind="<%= kind == "binders" ? "docs" : "general" %>"><%= kind.humanize %></h3>
     <% hits.each do |hit| %>
-      <a role="option" class="suggest-item" href="<%= hit.record.link %>" data-entity="<%= kind %>">
+      <a role="option" class="suggest-item" href="<%= hit.record.link %>" data-kind="<%= hit.record.try(:kind) || "general" %>">
         <strong><%= hit.record.to_label %></strong>
-        <%== status_pill(hit.record.try(:status)) %>
+        <%== status_pill(hit.record.try(:status), binder: hit.record.try(:binder)) %>
         <% if hit.snippet.present? %><small><%== hit.snippet %></small><% end %>
       </a>
     <% end %>

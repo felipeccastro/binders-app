@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
-# The domain. Each entity declares its fields once (see fields.rb); visibility
-# rules live in `visible_to(membership)` scopes so every list, search, export,
-# AI tool and console query sees the same slice of data.
+# The domain. There are only two business entities: a Binder (a named
+# collection) and a Record (one thing the business keeps track of). Each
+# declares its fields once (see fields.rb); visibility rules live in
+# `visible_to(membership)` scopes so every list, search, export, AI tool and
+# console query sees the same slice of data.
 
 # Who is acting right now (set per request by the app, or by `as` in the console).
 class Current < ActiveSupport::CurrentAttributes
@@ -14,27 +16,42 @@ class ApplicationRecord < ActiveRecord::Base
   self.abstract_class = true
   include Binders::Fields
 
-  def self.entity = model_name.plural # "clients"
+  def self.entity = model_name.plural # "records"
   def to_label = try(:name) || try(:title) || "#{self.class.name} ##{id}"
 end
 
 # ── Concerns ──────────────────────────────────────────────────────────────────
 
+# A comma-separated list in one column, normalized on save. Used for record
+# tags and, on a binder, for its vocabularies (statuses, tags, capabilities).
+module Listed
+  extend ActiveSupport::Concern
+
+  def self.normalize(value) = Array(value.is_a?(String) ? value.split(",") : value).map { _1.to_s.strip.downcase.squish.tr(" ", "_") }.reject(&:blank?).uniq.join(", ").presence
+  def self.split(value) = value.to_s.split(",").map(&:strip).reject(&:blank?)
+
+  class_methods do
+    # `list :statuses` gives `status_list` plus normalization on save.
+    def list(column, reader: nil)
+      before_save { self[column] = Listed.normalize(self[column]) }
+      define_method(reader || :"#{column}_list") { Listed.split(self[column]) }
+    end
+  end
+end
+
 module Tagged
   extend ActiveSupport::Concern
 
   included do
-    before_save { self.tags = Tagged.normalize(tags) if has_attribute?(:tags) }
+    include Listed
+    list :tags, reader: :tag_list
     scope :tagged, ->(tag) { where("(', ' || coalesce(tags, '') || ',') LIKE ?", "%, #{sanitize_sql_like(tag.to_s.downcase.strip)},%") }
   end
-
-  def self.normalize(value) = Array(value.is_a?(String) ? value.split(",") : value).map { _1.to_s.strip.downcase }.reject(&:blank?).uniq.join(", ").presence
-  def tag_list = tags.to_s.split(",").map(&:strip).reject(&:blank?)
 end
 
 # Writes `events` rows for creation, status changes and reassignment. This *is*
-# the pipeline history for clients. Records can hook `on_status_change` and
-# `on_assignment` to tell people (requests email their subscribers).
+# the history shown on a record. Records hook `on_status_change` and
+# `on_assignment` to email their subscribers.
 module Historied
   extend ActiveSupport::Concern
 
@@ -55,8 +72,8 @@ module Historied
       log_event("status", from: change[0], to: change[1])
       try(:on_status_change, *change)
     end
-    if respond_to?(:saved_change_to_agent_id) && (change = saved_change_to_agent_id)
-      names = change.map { |aid| aid && Agent.find_by(id: aid)&.name }
+    if respond_to?(:saved_change_to_assignee_id) && (change = saved_change_to_assignee_id)
+      names = change.map { |uid| uid && User.find_by(id: uid)&.name }
       log_event("assigned", from: names[0], to: names[1], note: try(:assignment_note).presence)
       try(:on_assignment, change[1])
     end
@@ -81,14 +98,34 @@ module Searchable
   end
 end
 
+# A unique per-org slug derived from the title or name.
+module Slugged
+  extend ActiveSupport::Concern
+
+  included do
+    before_validation :ensure_slug
+    validates :slug, presence: true, uniqueness: { scope: :org_id }
+  end
+
+  def to_param = slug
+
+  private
+
+  def ensure_slug
+    base = (slug.presence || to_label.to_s).parameterize.first(60).presence || self.class.name.downcase
+    candidate, n = base, 1
+    candidate = "#{base}-#{n += 1}" while self.class.where(org_id:, slug: candidate).where.not(id:).exists?
+    self.slug = candidate
+  end
+end
+
 # ── Accounts ──────────────────────────────────────────────────────────────────
 
 class Org < ApplicationRecord
   has_many :memberships, dependent: :destroy
   has_many :users, through: :memberships
-  has_many :agents, dependent: :destroy
-  has_many :clients, dependent: :destroy
-  has_many :requests, dependent: :destroy
+  has_many :binders, -> { order(:position, :id) }, dependent: :destroy
+  has_many :records, dependent: :destroy
   validates :name, presence: true
 end
 
@@ -103,26 +140,34 @@ class User < ApplicationRecord
   validates :email, presence: true, uniqueness: true, format: { with: /\A[^@\s]+@[^@\s]+\z/ }
   validates :password, length: { minimum: 8 }, allow_nil: true
 
+  # Team members are platform users, not business records: the people a record
+  # can be assigned to are the staff of this org.
+  scope :visible_to, lambda { |m|
+    joins(:memberships).where(memberships: { org_id: m.org_id, role: %w[admin member], deactivated_at: nil }).distinct
+  }
+  scope :assignable_in, ->(org_id) { joins(:memberships).where(memberships: { org_id:, role: %w[admin member], deactivated_at: nil }).distinct }
+
   def invited? = invite_token.present?
   def active_memberships = memberships.where(deactivated_at: nil)
+  def initials = name.to_s.split.map(&:first).first(2).join.upcase
+  def to_label = name
 end
 
 class Membership < ApplicationRecord
-  ROLES = %w[admin agent client].freeze
+  ROLES = %w[admin member guest].freeze
   belongs_to :user
   belongs_to :org
-  belongs_to :agent, optional: true
-  belongs_to :client, optional: true
+  belongs_to :record, optional: true # a guest acts on behalf of this record
   validates :role, inclusion: { in: ROLES }
 
   scope :active, -> { where(deactivated_at: nil) }
+  scope :staff, -> { where(role: %w[admin member]) }
 
   ROLES.each { |r| define_method(:"#{r}?") { role == r } }
-  def staff? = admin? || agent?
+  def staff? = admin? || member?
   def active? = deactivated_at.nil?
-  def team_role = agent&.team_role
 
-  # Small per-person settings (last list opened, filters per list).
+  # Small per-person settings (last binder opened, filters per binder).
   def prefs = @prefs ||= (JSON.parse(preferences.to_s) rescue {}) || {}
   def pref(*path) = prefs.dig(*path.map(&:to_s))
 
@@ -134,174 +179,188 @@ class Membership < ApplicationRecord
     update_column(:preferences, prefs.to_json)
   end
 
-  # The agent plus everyone who reports to them (agents see their team's work).
-  def team_agent_ids
-    return [] unless agent_id
-    @team_agent_ids ||= [agent_id] + Agent.where(org_id:, report_to_id: agent_id).pluck(:id)
+  # A guest sees their own record and everything linked to it — the client
+  # portal falls out of ordinary visibility rules instead of being its own app.
+  def guest_record_ids
+    return [] unless record_id
+    @guest_record_ids ||= [record_id] + RecordLink.linked_ids(record_id)
   end
 end
 
-# ── Domain ────────────────────────────────────────────────────────────────────
+# ── Binders ───────────────────────────────────────────────────────────────────
 
-class Agent < ApplicationRecord
-  include Historied, Searchable
+class Binder < ApplicationRecord
+  include Listed, Searchable, Positioned, Slugged
 
-  STATUSES = %w[active away inactive].freeze
-  # A team member's role decides which requests they see beyond their own:
-  # Support works help requests, Engineering works bugs and features.
-  TEAM_ROLES = { "support" => %w[help], "engineering" => %w[bug feature] }.freeze
-
-  field :name, required: true
-  field :team_role, :select, options: TEAM_ROLES.keys, label: "Role"
-  field :status, :select, options: STATUSES
-  field :email, :email
-  field :phone, :tel
-  field :address
-  field :report_to_id, :ref, to: "Agent", label: "Reports to"
-  field :bio, :markdown
-
-  belongs_to :org
-  belongs_to :report_to, class_name: "Agent", optional: true
-  has_many :reports, class_name: "Agent", foreign_key: :report_to_id, dependent: :nullify
-  has_many :clients, dependent: :nullify
-  has_many :requests, dependent: :nullify
-  has_many :documents, -> { order(created_at: :desc) }, class_name: "Attachment", as: :owner, dependent: :destroy
-  has_many :memberships, dependent: :nullify
-
-  validates :name, presence: true
-  validates :status, inclusion: { in: STATUSES }
-  validates :team_role, inclusion: { in: TEAM_ROLES.keys }, allow_nil: true
-  scope :assignable, -> { where.not(status: "inactive") }
-  validate { errors.add(:report_to_id, "can't be themselves") if report_to_id && report_to_id == id }
-
-  scope :visible_to, lambda { |m|
-    base = where(org_id: m.org_id)
-    if m.admin? then base
-    elsif m.agent? then base.where(id: m.team_agent_ids + [Agent.where(id: m.agent_id).pick(:report_to_id)].compact)
-    else base.where(id: Client.where(id: m.client_id).select(:agent_id))
-    end
-  }
-
-  def role_label = team_role&.humanize || "Team"
-  def link = "/team/#{id}"
-  def users = memberships.active.includes(:user).map(&:user)
-  def deactivated? = status == "inactive"
-  def search_text = [bio, team_role, email, phone, address].join(" ")
-  def initials = name.split.map(&:first).first(2).join.upcase
-end
-
-class Client < ApplicationRecord
-  include Historied, Searchable, Positioned
-
-  STATUSES = %w[lead qualified proposal onboarding active paused churned].freeze
-  LEAD_STAGES = %w[lead qualified proposal onboarding].freeze
-  DEFAULT_ONBOARDING = ["Kickoff call", "Collect documents", "Sign agreement", "Set up billing", "First deliverable"].freeze
+  # The binder's general purpose, inherited by its records.
+  KINDS = %w[general people work docs].freeze
+  VIEWS = %w[list board table].freeze
+  # Reusable features, switched on per binder (see spec §4).
+  CAPABILITIES = %w[assignment checklist comments email attachments scheduling].freeze
+  DEFAULT_CAPABILITIES = {
+    "general" => %w[comments attachments],
+    "people" => %w[comments attachments email],
+    "work" => %w[assignment checklist comments attachments],
+    "docs" => %w[comments attachments]
+  }.freeze
+  # Work is the one type that implies a workflow, so a new work binder opens as
+  # a board. Everything else starts as a plain collection; add statuses when
+  # they turn out to matter. Richer starting points live in Templates.
+  SUGGESTED = { "work" => { statuses: "backlog, in_progress, done", view: "board" } }.freeze
 
   field :name, required: true
-  field :status, :select, options: STATUSES
-  field :contact, hint: "primary contact person", client_editable: true
-  field :email, :email, client_editable: true
-  field :phone, :tel, client_editable: true
-  field :website, :url, client_editable: true
-  field :address, client_editable: true
-  field :agent_id, :ref, to: "Agent", label: "Owner", hint: "the team member who looks after this client"
+  field :kind, :select, options: KINDS, label: "Type", hint: "what this binder is for; its records inherit it"
+  field :tag_options, :tags, label: "Tags", hint: "this binder's own vocabulary, comma separated"
+  field :statuses, :tags, label: "Workflow", hint: "leave blank for a plain collection; statuses in order give you a board"
+  field :capabilities, :tags, options: CAPABILITIES, label: "Capabilities"
+  field :view, :select, options: VIEWS, label: "Default view"
+  field :visibility, :select, options: %w[team shared], hint: "shared binders are visible to external people too"
   field :description, :markdown
 
+  list :statuses, reader: :status_list
+  list :tag_options, reader: :tag_vocabulary
+  list :capabilities, reader: :capability_list
+
   belongs_to :org
-  belongs_to :agent, optional: true
-  has_many :requests, dependent: :nullify
-  has_many :onboarding_steps, -> { order(:position, :id) }, dependent: :delete_all
+  has_many :records, -> { order(:position, :id) }, dependent: :destroy
   has_many :documents, -> { order(created_at: :desc) }, class_name: "Attachment", as: :owner, dependent: :destroy
-  has_many :messages, -> { order(:created_at, :id) }, dependent: :delete_all
-  has_many :memberships, dependent: :nullify
 
   validates :name, presence: true
-  validates :status, inclusion: { in: STATUSES }
-  after_create { DEFAULT_ONBOARDING.each_with_index { |t, i| onboarding_steps.create!(title: t, position: i) } }
+  validates :kind, inclusion: { in: KINDS }
+  validates :view, inclusion: { in: VIEWS }
+  validates :visibility, inclusion: { in: %w[team shared] }
+  before_validation :apply_defaults
 
+  # A guest sees the shared binders, plus the binder holding the record they
+  # act for — otherwise their own record would have nowhere to sit.
   scope :visible_to, lambda { |m|
-    base = where(org_id: m.org_id)
-    if m.admin? then base
-    elsif m.agent? then base.where(agent_id: m.team_agent_ids)
-    else base.where(id: m.client_id)
-    end
+    base = where(org_id: m.org_id).order(:position, :id)
+    next base if m.staff?
+    base.where("binders.visibility = 'shared' OR binders.id IN (SELECT binder_id FROM records WHERE id = :own)", own: m.record_id || 0)
   }
+  scope :shared, -> { where(visibility: "shared") }
 
-  def pipeline_history = events.where(kind: %w[created status]).reorder(:created_at, :id)
-  def onboarding_progress = onboarding_steps.empty? ? 0 : (100 * onboarding_steps.count(&:done) / onboarding_steps.size)
-  def link = "/clients/#{id}"
-  def team_users = agent ? agent.users : Membership.active.where(org_id:, role: "admin").includes(:user).map(&:user)
-  def portal_users = memberships.active.includes(:user).map(&:user)
-  def search_text = [Binders::Markdown.plain(description), contact, email, phone, website, address].join(" ")
+  def workflow? = status_list.any?
+  def has?(capability) = capability_list.include?(capability.to_s)
+  # Without a workflow a board has no columns to draw, so it falls back to a list.
+  def presentation = workflow? ? view : (view == "board" ? "list" : view)
+  def views = workflow? ? VIEWS : VIEWS - ["board"]
+  def link = "/b/#{slug}"
+  # What one of these is called. A plural name ("Clients") gives a good
+  # singular; a name that is already singular ("Support", "Documentation")
+  # doesn't, so those fall back to "record".
+  def plural_name? = name.to_s.singularize.downcase != name.to_s.downcase
+  def unit = plural_name? ? name.to_s.singularize.downcase : "record"
+  def units(count = 2) = unit.pluralize(count)
+  def search_text = [Binders::Markdown.plain(description), kind, tag_options, statuses].join(" ")
+
+  private
+
+  # Defaults are a starting point, not a rule: they fill in only what a new
+  # binder didn't say. Clearing a workflow or a capability later has to stick.
+  def apply_defaults
+    self.kind = "general" if kind.blank?
+    if new_record?
+      suggested = SUGGESTED.fetch(kind, {})
+      self.capabilities = DEFAULT_CAPABILITIES.fetch(kind, []).join(", ") if capabilities.nil?
+      self.statuses = suggested[:statuses] if statuses.nil?
+      self.view = suggested[:view] if suggested[:view] && !will_save_change_to_view?
+    end
+    self.view = "list" if view.blank?
+  end
 end
 
-class Request < ApplicationRecord
-  include Tagged, Historied, Searchable, Positioned
+# ── Records ───────────────────────────────────────────────────────────────────
 
-  STATUSES = %w[backlog triage in_progress blocked done cancelled archived].freeze
-  BOARD = %w[backlog triage in_progress blocked done].freeze
-  OPEN = %w[backlog triage in_progress blocked].freeze
+class Record < ApplicationRecord
+  include Tagged, Historied, Searchable, Positioned, Slugged
+
   PRIORITIES = %w[low normal high urgent].freeze
-  TAGS = %w[feature bug help].freeze
+  # Statuses are a binder's own vocabulary, so "is this still open?" can't be a
+  # fixed list. These words mean finished wherever a workflow uses them.
+  CLOSED = %w[done closed resolved complete completed shipped delivered won lost cancelled archived churned].freeze
   FRESH_FOR = 7.days
 
   field :title, required: true
-  field :status, :select, options: STATUSES
+  field :status, :select
   field :priority, :select, options: PRIORITIES
-  field :client_id, :ref, to: "Client", label: "Client"
-  field :agent_id, :ref, to: "Agent", label: "Assignee"
-  field :role, hint: "the kind of expertise needed"
-  field :project
-  field :tags, :tags, options: TAGS
+  field :assignee_id, :ref, to: "User", label: "Assignee"
+  field :tags, :tags
+  field :email, :email, hint: "used by the email capability", client_editable: true
+  field :due_on, :date, label: "Due"
   field :slug, hint: "leave blank to generate from the title"
-  field :description, :markdown
+  field :body, :markdown, label: "Description"
 
   belongs_to :org
-  belongs_to :agent, optional: true
-  belongs_to :client, optional: true
-  has_many :tasks, -> { order(:done, :position, :id) }, dependent: :delete_all
+  belongs_to :binder
+  belongs_to :assignee, class_name: "User", optional: true
+  has_many :checklist_items, -> { order(:done, :position, :id) }, dependent: :delete_all
+  has_many :comments, -> { order(:created_at, :id) }, dependent: :delete_all
   has_many :attachments, -> { order(created_at: :desc) }, as: :owner, dependent: :destroy
   has_many :subscriptions, dependent: :delete_all
   has_many :subscribers, through: :subscriptions, source: :user
-
-  attribute :status, default: "triage"
+  has_many :memberships, dependent: :nullify
+  before_destroy { RecordLink.where(record_id: id).or(RecordLink.where(linked_record_id: id)).delete_all }
 
   validates :title, presence: true
-  validate { errors.add(:tags, "can only be #{TAGS.to_sentence(last_word_connector: " or ")}") if (tag_list - TAGS).any? }
-  validates :status, inclusion: { in: STATUSES }
   validates :priority, inclusion: { in: PRIORITIES }
-  validates :slug, presence: true, uniqueness: { scope: :org_id }
-  before_validation :ensure_slug
+  validate :status_within_workflow
+  validate :tags_within_vocabulary
+  before_validation :inherit_binder_defaults
   before_save do
-    next unless agent_id_changed?
-    self.assigned_at = agent_id && Time.current
+    next unless assignee_id_changed?
+    self.assigned_at = assignee_id && Time.current
     self.assignment_note = nil unless assignment_note_changed? # a comment belongs to one assignment
   end
   after_create_commit { subscribe(Current.user) }
 
-  scope :unresolved, -> { where(status: OPEN) }
-  # Team members see their own and their reports' work, their clients'
-  # requests, and every request tagged for their role.
+  scope :unresolved, -> { where(status: nil).or(where.not(status: CLOSED)) }
+  scope :in_binder, ->(binder) { where(binder_id: binder.is_a?(::Binder) ? binder.id : binder) }
+
+  # Staff see their whole organization. A guest sees the record they act for,
+  # plus the records linked to it that live in a binder marked shared — the
+  # client portal is these two rules and nothing more.
   scope :visible_to, lambda { |m|
     base = where(org_id: m.org_id)
-    if m.admin? then base
-    elsif m.agent?
-      scope = base.where(agent_id: m.team_agent_ids).or(base.where(client_id: Client.where(agent_id: m.team_agent_ids).select(:id)))
-      Agent::TEAM_ROLES.fetch(m.team_role.to_s, []).reduce(scope) { |rel, tag| rel.or(base.tagged(tag)) }
-    else base.where(client_id: m.client_id)
-    end
+    next base if m.staff?
+    base.where(id: m.guest_record_ids)
+        .where("records.binder_id IN (SELECT id FROM binders WHERE org_id = :org AND visibility = 'shared') OR records.id = :own",
+               org: m.org_id, own: m.record_id || 0)
   }
 
-  def to_param = slug
-  def link = "/requests/#{slug}"
-  def open? = OPEN.include?(status)
-  def history = events
-  def search_text = [Binders::Markdown.plain(description), tags, role, project, slug].join(" ")
+  # The status/tag options a record can take come from its binder, so the form,
+  # the CSV columns and the AI schema are all built per binder.
+  def self.fields_for(binder)
+    fields.filter_map do |f|
+      case f.name
+      when :status then binder&.workflow? ? f.with(options: binder.status_list) : nil
+      when :tags then f.with(options: binder&.tag_vocabulary.presence)
+      when :assignee_id then binder.nil? || binder.has?("assignment") ? f : nil
+      when :due_on then binder.nil? || binder.has?("scheduling") ? f : nil
+      when :email then binder.nil? || binder.has?("email") ? f : nil
+      else f
+      end
+    end
+  end
 
-  # Recently assigned to this person and not opened since: shown highlighted
-  # in lists and on the board instead of a notification.
+  def link = "/r/#{slug}"
+  def open? = status.blank? || CLOSED.exclude?(status)
+  def history = events
+  def search_text = [Binders::Markdown.plain(body), tags, status, email, source, binder&.name].join(" ")
+  def kind = binder&.kind || "general"
+
+  def linked_records = ::Record.where(id: RecordLink.linked_ids(id))
+  def link_to!(other) = RecordLink.connect!(self, other)
+  def unlink!(other) = RecordLink.disconnect!(self, other)
+
+  def checklist_progress = checklist_items.empty? ? 0 : (100 * checklist_items.count(&:done) / checklist_items.size)
+  def guest_users = memberships.active.includes(:user).map(&:user)
+  def team_users = [assignee].compact.presence || Membership.active.where(org_id:, role: "admin").includes(:user).map(&:user)
+
+  # Recently assigned to this person and not opened since: shown highlighted in
+  # lists and on the board instead of a notification.
   def fresh_for?(m)
-    m&.agent_id.present? && agent_id == m.agent_id && assigned_at.present? && assigned_at > FRESH_FOR.ago &&
+    m&.user_id.present? && assignee_id == m.user_id && assigned_at.present? && assigned_at > FRESH_FOR.ago &&
       (assignee_seen_at.nil? || assignee_seen_at < assigned_at)
   end
 
@@ -311,36 +370,82 @@ class Request < ApplicationRecord
   def unsubscribe(user) = subscriptions.where(user_id: user.id).delete_all
 
   def on_status_change(from, to)
-    Binders::Mailer.notify(subscribers.to_a, subject: "#{title}: #{to.humanize.downcase}",
-                           body: "#{Current.user&.name || "Someone"} moved “#{title}” from #{from.to_s.humanize.downcase} to #{to.humanize.downcase}.", link:)
+    Binders::Mailer.notify(subscribers.to_a, subject: "#{title}: #{to.to_s.humanize.downcase}",
+                           body: "#{Current.user&.name || "Someone"} moved “#{title}” from #{from.to_s.humanize.downcase} to #{to.to_s.humanize.downcase}.", link:)
   end
 
-  def on_assignment(agent_id)
-    return unless (agent = Agent.find_by(id: agent_id))
-    agent.users.each { subscribe(_1) }
+  def on_assignment(user_id)
+    return unless (user = User.find_by(id: user_id))
+    subscribe(user)
     note = assignment_note.presence && "\n\n“#{assignment_note}”"
-    Binders::Mailer.notify(agent.users, subject: "Assigned to you: #{title}",
+    Binders::Mailer.notify([user], subject: "Assigned to you: #{title}",
                            body: "#{Current.user&.name || "Someone"} assigned you “#{title}”.#{note}", link:)
   end
 
   private
 
-  def ensure_slug
-    base = (slug.presence || title.to_s).parameterize.first(60).presence || "request"
-    candidate, n = base, 1
-    candidate = "#{base}-#{n += 1}" while Request.where(org_id:, slug: candidate).where.not(id:).exists?
-    self.slug = candidate
+  def inherit_binder_defaults
+    self.priority = "normal" if priority.blank?
+    self.status = binder.status_list.first if status.blank? && binder&.workflow?
+    self.status = nil if status.present? && binder && !binder.workflow?
+  end
+
+  def status_within_workflow
+    return if status.blank? || binder.nil? || !binder.workflow?
+    return if binder.status_list.include?(status)
+    errors.add(:status, "must be one of #{binder.status_list.to_sentence(last_word_connector: " or ")}")
+  end
+
+  def tags_within_vocabulary
+    vocab = binder&.tag_vocabulary
+    return if vocab.blank?
+    bad = tag_list - vocab
+    errors.add(:tags, "can only be #{vocab.to_sentence(last_word_connector: " or ")} in #{binder.name}") if bad.any?
   end
 end
 
-class Task < ApplicationRecord
-  belongs_to :request, touch: true
+# Relationships are symmetrical. One row holds the pair with the smaller id
+# first, so linking A to B is the same fact as linking B to A.
+class RecordLink < ApplicationRecord
+  belongs_to :org
+  belongs_to :record
+  belongs_to :linked_record, class_name: "Record"
+
+  def self.pair(a, b) = [a.to_i, b.to_i].minmax
+
+  def self.connect!(a, b)
+    raise ArgumentError, "A record can't be linked to itself" if a.id == b.id
+    raise ArgumentError, "Records must be in the same organization" if a.org_id != b.org_id
+    low, high = pair(a.id, b.id)
+    find_or_create_by!(org_id: a.org_id, record_id: low, linked_record_id: high)
+  end
+
+  def self.disconnect!(a, b)
+    low, high = pair(a.id, b.id)
+    where(record_id: low, linked_record_id: high).delete_all
+  end
+
+  def self.linked_ids(record_id)
+    where(record_id:).pluck(:linked_record_id) + where(linked_record_id: record_id).pluck(:record_id)
+  end
+end
+
+class ChecklistItem < ApplicationRecord
+  belongs_to :record, touch: true
   validates :title, presence: true
 end
 
-class OnboardingStep < ApplicationRecord
-  belongs_to :client, touch: true
-  validates :title, presence: true
+class Comment < ApplicationRecord
+  KINDS = %w[comment email_out email_in].freeze
+  belongs_to :org
+  belongs_to :record, touch: true
+  belongs_to :user, optional: true
+  validates :body, presence: true
+  validates :kind, inclusion: { in: KINDS }
+  scope :delivered, -> { where(status: "sent") }
+  def held? = status == "held"
+  def email? = kind != "comment"
+  def inbound? = kind == "email_in"
 end
 
 class Attachment < ApplicationRecord
@@ -361,12 +466,12 @@ class Attachment < ApplicationRecord
   def image? = content_type.to_s.start_with?("image/")
   def csv? = filename.to_s.downcase.end_with?(".csv") || content_type.to_s.include?("csv")
 
-  # Private documents (agents') are visible to admins and the agent alone;
-  # unattached uploads only to the person who dropped them.
+  # Unattached uploads belong to whoever dropped them; private files are for
+  # staff only; everything else follows its owner's visibility.
   def accessible_by?(m)
     return false unless m && m.org_id == org_id
     return user_id == m.user_id if owner.nil?
-    return m.admin? || m.agent_id == owner_id if private? || owner_type == "Agent"
+    return m.staff? if private?
     owner.class.visible_to(m).exists?(owner.id)
   end
 end
@@ -379,6 +484,8 @@ class Event < ApplicationRecord
     case kind
     when "status" then "moved from #{from_value&.humanize&.downcase || "—"} to #{to_value&.humanize&.downcase}"
     when "assigned" then [to_value ? "assigned to #{to_value}" : "unassigned from #{from_value}", note.presence && "— “#{note}”"].compact.join(" ")
+    when "linked" then "linked to #{to_value}"
+    when "unlinked" then "unlinked from #{from_value}"
     else note.presence || kind.humanize
     end
   end
@@ -386,20 +493,10 @@ end
 
 class Subscription < ApplicationRecord
   belongs_to :user
-  belongs_to :request
-end
-
-class Message < ApplicationRecord
-  belongs_to :org
-  belongs_to :client
-  belongs_to :user, optional: true
-  validates :body, presence: true
-  validates :direction, inclusion: { in: %w[outbound inbound] }
-  scope :delivered, -> { where(status: "sent") }
-  def held? = status == "held"
+  belongs_to :record
 end
 
 module Binders
-  ENTITIES = { "clients" => Client, "requests" => Request, "agents" => Agent }.freeze
+  ENTITIES = { "records" => ::Record, "binders" => ::Binder }.freeze
   def self.entity(name) = ENTITIES.fetch(name.to_s.pluralize.downcase) { raise ArgumentError, "unknown entity #{name}" }
 end

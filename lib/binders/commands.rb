@@ -4,46 +4,62 @@ module Binders
   # The omnibar's answer is a list of blocks rendered inline on the current page
   # (never a chat thread). Blocks:
   #
-  #   { type: "records", entity:, title:, records: [...] }
+  #   { type: "records", binder:, title:, filters: {}, records: [...] }
   #   { type: "form", action:, title:, prefill: {}, note: }
   #   { type: "custom_form", title:, fields: [...], steps: [...], token: }
   #   { type: "text", markdown: }
   #
   # `Commands.interpret` handles everyday phrasings without any AI, so the app
   # works fully offline; anything it doesn't recognise goes to `AI.interpret`.
+  #
+  # Binders are named by the people using them, so the vocabulary isn't fixed:
+  # "open support", "urgent bugs", "last 10 clients" all work by resolving the
+  # subject word against this person's own binders.
   module Commands
-    ENTITY = /(clients?|requests?|agents?|team(?: members?)?|members?|teammates?)/
-    def self.entity_key(word) = word.match?(/\A(agent|team|member|teammate)/) ? "agents" : word.pluralize
+    ADJECTIVES = /(open|urgent|high|low|normal|unassigned|my|mine|done|blocked)/
+    ORDER_WORDS = /(last|latest|recent|newest|oldest|first)/
 
     module_function
 
     def answer(m, q, uploads: [], open: nil)
       q = q.to_s.strip
-      return import_blocks(m, uploads) if uploads.any?(&:csv?) && (q.empty? || q.match?(/import/i))
+      return import_blocks(m, uploads, open) if uploads.any?(&:csv?) && (q.empty? || q.match?(/import/i))
       return attach_blocks(m, uploads, q) if uploads.any? && (q.empty? || q.match?(/\battach\b/i))
       interpret(m, q, open:) || AI.interpret(m, q, uploads:, open:) || fallback(m, q)
     end
 
+    # ── The subject of a command ─────────────────────────────────────────────
+    # "records" and "binders" are the two universals; any other word is tried
+    # against the names, slugs and units of the binders this person can see.
+    def subject(m, word)
+      w = word.to_s.strip.downcase.squish
+      return [:binders, nil] if w.match?(/\Abinders?\z/)
+      return [:records, nil] if w.match?(/\A(records?|everything|all)\z/)
+      candidates = [w, w.pluralize, w.singularize].uniq
+      binder = candidates.filter_map { Actions.binder_from(m, _1) }.first
+      binder ||= ::Binder.visible_to(m).find { |b| candidates.include?(b.unit) || candidates.include?(b.name.downcase) }
+      binder ? [:records, binder] : nil
+    end
+
     # Narrowing what is already on screen: "only the urgent ones", "just mine".
-    REFINE = /\A(?:only|just|keep|narrow(?: it)? to|filter to)\s+(?:the\s+)?(open|urgent|high|low|unassigned|blocked|mine|my)(?:\s+ones?)?\z/
+    REFINE = /\A(?:only|just|keep|narrow(?: it)? to|filter to)\s+(?:the\s+)?#{ADJECTIVES}(?:\s+ones?)?\z/
 
     def interpret(m, q, open: nil)
       s = q.downcase.squish
-      if (md = s.match(/\A(?:create|new|add|make|invite)\s+(?:an?\s+)?(agent|client|request|team member|teammate|member)\b(?:\s+(?:named|called|for|titled))?\s*(.*)\z/))
-        kind = md[1].match?(/client|request/) ? md[1] : "agent"
-        return create_form(m, kind, q[(q.length - md[2].length)..].to_s.strip)
+      return nil if s.empty?
+
+      if (blocks = create_command(m, q, s))
+        return blocks
       end
       if (md = s.match(REFINE)) && (blocks = refine(m, open, md[1]))
         return blocks
       end
-      s = "my requests" if s.match?(/\A(assigned to me|my work|mine)\z/)
-      if (md = s.match(/\A(?:show\s+|list\s+)?(?:(last|latest|recent|newest|oldest|first)\s+)?(\d+)?\s*(open|urgent|high|low|unassigned|my|blocked)?\s*#{ENTITY}(?:\s+(?:in|with status|status|tagged|with tag)\s+([\w-]+))?\z/))
-        return list_blocks(m, md)
+      s = "my records" if s.match?(/\A(assigned to me|my work|mine)\z/)
+      if (blocks = chart_command(m, s))
+        return blocks
       end
-      if (md = s.match(/\A(?:(?:make|show|draw|give me)\s+)?(?:a\s+)?(?:chart|graph|pie|donut|distribution|breakdown|split)\s+(?:of\s+|for\s+)?#{ENTITY}\s+by\s+([\w ]+)\z/)) ||
-         (md = s.match(/\A#{ENTITY}\s+by\s+([\w ]+)\z/))
-        chart = chart_blocks(m, entity_key(md[1]), md[2])
-        return chart if chart
+      if (blocks = list_command(m, s))
+        return blocks
       end
       if (action = Actions.available_to(m).find { s == _1.title.downcase || s == _1.name.to_s.tr("_", " ") })
         return [{ type: "form", action: action.name, title: action.title, prefill: {} }] if action.mutating
@@ -51,82 +67,133 @@ module Binders
       nil
     end
 
-    def list_blocks(m, md)
-      order_word, count, adjective, entity, qualifier = md.captures
-      entity = entity_key(entity)
-      filters = { "limit" => (count || 10).to_i, "order" => order_word == "oldest" || order_word == "first" ? "oldest" : "newest" }
+    # ── Lists ────────────────────────────────────────────────────────────────
+
+    LIST_RE = /\A(?:show\s+|list\s+|find\s+)?(?:#{ORDER_WORDS}\s+)?(\d+)?\s*#{ADJECTIVES}?\s*([\w][\w -]*?)(?:\s+(?:in|with status|status|tagged|with tag)\s+([\w-]+))?\z/
+
+    def list_command(m, s)
+      md = s.match(LIST_RE) or return nil
+      order_word, count, adjective, word, qualifier = md.captures
+      found = subject(m, word) or return nil
+      kind, binder = found
+      return binder_list(m, count) if kind == :binders
+
+      filters = { "limit" => (count || 25).to_i }
+      filters["order"] = order_word.in?(%w[oldest first]) ? "oldest" : "newest" if order_word
+      filters["binder"] = binder.slug if binder
       case adjective
       when "open" then filters["open"] = "true"
-      when "urgent", "high", "low" then filters["priority"] = adjective
-      when "my" then filters["mine"] = "true"
-      when "blocked" then filters["status"] = "blocked"
+      when "urgent", "high", "low", "normal" then filters["priority"] = adjective
+      when "my", "mine" then filters["mine"] = "true"
+      when "unassigned" then filters["unassigned"] = "true"
+      when "done", "blocked" then filters["status"] = adjective
       end
       if qualifier
-        statuses = Binders.entity(entity)::STATUSES
+        statuses = binder ? binder.status_list : []
         statuses.include?(qualifier) ? filters["status"] = qualifier : filters["tag"] = qualifier
       end
-      records = Actions.query(m, entity, filters).to_a
-      records = records.select { _1.agent_id.nil? } if adjective == "unassigned"
-      noun = entity == "agents" ? "team" : entity
-      title = [order_word&.capitalize || "Latest", adjective, noun, qualifier && "· #{qualifier}"].compact.join(" ")
-      [{ type: "records", entity:, title:, filters:, records: }]
+      records = Actions.query(m, "records", filters).to_a
+      order_label = { "oldest" => "Oldest", "first" => "Oldest" }.fetch(order_word, "Latest") if order_word
+      adjective = "my" if adjective == "mine"
+      title = [order_label, adjective, binder&.name || "records", qualifier && "· #{qualifier}"].compact_blank.join(" ")
+      [{ type: "records", binder:, title: title.upcase_first, filters: filters.except("limit"), records: }]
     end
 
-    # Words people use for the five groupings a chart can slice by.
+    def binder_list(m, count)
+      binders = ::Binder.visible_to(m).limit((count || 25).to_i).to_a
+      [{ type: "binders", title: "Binders", binders: }]
+    end
+
+    # ── Charts ───────────────────────────────────────────────────────────────
+
+    # Words people use for the groupings a chart can slice by.
     GROUPINGS = {
       "tag" => "tag", "tags" => "tag", "label" => "tag", "labels" => "tag", "type" => "tag", "types" => "tag",
       "status" => "status", "statuses" => "status", "stage" => "status", "stages" => "status", "state" => "status",
       "priority" => "priority", "priorities" => "priority",
-      "agent" => "agent", "agents" => "agent", "owner" => "agent", "owners" => "agent", "assignee" => "agent",
-      "team" => "agent", "team member" => "agent", "team members" => "agent",
-      "client" => "client", "clients" => "client", "customer" => "client", "customers" => "client"
+      "assignee" => "assignee", "assignees" => "assignee", "owner" => "assignee", "owners" => "assignee",
+      "team" => "assignee", "team member" => "assignee", "team members" => "assignee", "person" => "assignee",
+      "binder" => "binder", "binders" => "binder", "collection" => "binder"
     }.freeze
 
-    def chart_blocks(m, entity, word)
-      group_by = GROUPINGS[word.to_s.strip]
-      return nil unless group_by && Charts.groupings(entity).include?(group_by)
-      [{ type: "chart", chart: Charts.build(m, entity, group_by) }]
+    CHART_RE = /\A(?:(?:make|show|draw|give me)\s+)?(?:a\s+)?(?:chart|graph|pie|donut|distribution|breakdown|split)\s+(?:of\s+|for\s+)?([\w][\w -]*?)\s+by\s+([\w ]+)\z/
+    BY_RE = /\A([\w][\w -]*?)\s+by\s+([\w ]+)\z/
+
+    def chart_command(m, s)
+      md = s.match(CHART_RE) || s.match(BY_RE) or return nil
+      group_by = GROUPINGS[md[2].strip] or return nil
+      found = subject(m, md[1]) or return nil
+      _kind, binder = found
+      filters = binder ? { "binder" => binder.slug } : {}
+      return nil unless Charts.groupings(binder).include?(group_by)
+      [{ type: "chart", chart: Charts.build(m, group_by, filters) }]
+    rescue ArgumentError
+      nil
     end
 
-    # A refinement only makes sense on a filterable list of the right entity;
-    # anything else falls through to the AI, which can narrow a picked set too.
+    # A refinement only makes sense on a list of records; anything else falls
+    # through to the AI, which can narrow a picked set too.
     def refine(m, open, word)
-      entity = open && open["ids"].blank? && open["entity"]
-      return nil unless entity
+      return nil unless open && open["ids"].blank? && open["entity"] == "records"
       filters = (open["filters"] || {}).dup
       case word
-      when "open", "urgent", "high", "low", "blocked", "unassigned"
-        return nil unless entity == "requests"
-        filters["open"] = "true" if word == "open"
-        filters["priority"] = word if %w[urgent high low].include?(word)
-        filters["status"] = word if word == "blocked"
-      when "mine", "my" then filters["mine"] = "true"
+      when "open" then filters["open"] = "true"
+      when "urgent", "high", "low", "normal" then filters["priority"] = word
+      when "my", "mine" then filters["mine"] = "true"
+      when "unassigned" then filters["unassigned"] = "true"
+      when "done", "blocked" then filters["status"] = word
       end
-      records = Actions.query(m, entity, filters.merge("limit" => 50)).to_a
-      records = records.select { _1.agent_id.nil? } if word == "unassigned"
+      records = Actions.query(m, "records", filters.merge("limit" => 50)).to_a
       title = [open["title"], word == "my" ? "mine" : word].join(" · ")
-      [{ type: "records", entity:, title:, filters:, records: }]
+      [{ type: "records", binder: Actions.binder_from(m, filters["binder"]), title:, filters:, records: }]
     end
 
-    def create_form(m, kind, rest)
-      action = Actions[:"create_#{kind}"]
-      return [{ type: "text", markdown: "You can't #{action.title.downcase}." }] unless action.allowed?(m)
-      key = kind == "request" ? "title" : "name"
-      prefill = {}
-      if kind == "request" && (md = rest.match(/\A(.+?)\s+for\s+(.+)\z/i)) && (c = Client.visible_to(m).find_by("lower(name) = ?", md[2].downcase))
-        prefill = { "title" => md[1], "client_id" => c.id }
-      elsif rest.present?
-        prefill[key] = rest
+    # ── Creating things ──────────────────────────────────────────────────────
+
+    NEW_BINDER = /\A(?:create|new|add|make|start)\s+(?:a\s+)?binder(?:\s+(?:named|called))?\s*(.*)\z/
+    NEW_MEMBER = /\A(?:invite|add)\s+(?:a\s+)?(?:team member|teammate|member)\s*(.*)\z/
+    NEW_IN = /\A(?:create|new|add|make)\s+(?:an?\s+)?record\s+(.+?)\s+in\s+([\w -]+)\z/
+    NEW_RECORD = /\A(?:create|new|add|make)\s+(?:an?\s+)?([\w-]+)(?:\s+(?:named|called|titled|for))?\s*(.*)\z/
+
+    def create_command(m, q, s)
+      rest = ->(md, i) { q[(q.length - md[i].length)..].to_s.strip }
+      if (md = s.match(NEW_BINDER))
+        return form(m, :create_binder, md[1].present? ? { "name" => rest.call(md, 1) } : {})
       end
+      if (md = s.match(NEW_MEMBER))
+        return form(m, :invite_member, md[1].present? ? { "name" => rest.call(md, 1) } : {})
+      end
+      if (md = s.match(NEW_IN)) && (found = subject(m, md[2])) && found[1]
+        return form(m, :create_record, { "binder_id" => found[1].id, "title" => q[/\A\S+\s+(?:an?\s+)?record\s+(.+?)\s+in\s/i, 1].to_s.strip })
+      end
+      if (md = s.match(NEW_RECORD))
+        found = subject(m, md[1])
+        return nil unless found
+        prefill = {}
+        prefill["binder_id"] = found[1].id if found[1]
+        prefill["title"] = rest.call(md, 2) if md[2].present?
+        return form(m, :create_record, prefill)
+      end
+      nil
+    end
+
+    def form(m, name, prefill)
+      action = Actions[name] or return nil
+      return [{ type: "text", markdown: "You can't #{action.title.downcase}." }] unless action.allowed?(m)
       [{ type: "form", action: action.name, title: action.title, prefill: }]
     end
 
-    def import_blocks(m, uploads)
-      return [{ type: "text", markdown: "Only staff can import records." }] unless m.staff?
+    # ── Dropped files ────────────────────────────────────────────────────────
+
+    def import_blocks(m, uploads, open = nil)
+      return [{ type: "text", markdown: "Only the team can import records." }] unless m.staff?
+      binders = ::Binder.visible_to(m).to_a
+      return [{ type: "text", markdown: "Create a binder first, then drop the file on it." }] if binders.empty?
+      guess = Actions.binder_from(m, open && open["binder"]) || binders.first
       uploads.select(&:csv?).map do |u|
         header = File.open(u.path, &:gets).to_s.downcase
-        guess = { "agents" => /bio|roles|report/, "requests" => /title|priority|slug/ }.find { |_, re| header.match?(re) }&.first || "clients"
-        { type: "import", upload: u, entity: guess, title: "Import #{u.filename}" }
+        named = binders.find { |b| header.include?(b.unit) || b.tag_vocabulary.any? { header.include?(_1) } }
+        { type: "import", upload: u, binder: named || guess, binders:, title: "Import #{u.filename}" }
       end
     end
 
@@ -134,19 +201,24 @@ module Binders
       [{ type: "attach", uploads:, title: "Attach #{uploads.size} #{"file".pluralize(uploads.size)}" }]
     end
 
+    # ── Nothing matched ──────────────────────────────────────────────────────
+
     def fallback(m, q)
       hits = Search.query(m, q)
       actions = Actions.search(m, q)
       blocks = []
       blocks << { type: "hits", title: "Matches for “#{q}”", hits: } if hits.any?
       actions.each { |a| blocks << { type: "form", action: a.name, title: a.title, prefill: {} } if a.mutating }
-      blocks << { type: "text", markdown: tips(q) } if blocks.empty?
+      blocks << { type: "text", markdown: tips(m, q) } if blocks.empty?
       blocks
     end
 
-    def tips(q)
+    def tips(m, q)
+      example = ::Binder.visible_to(m).first
       ai = AI.enabled? ? "" : " Set `OPENAI_API_KEY` to let the omnibar handle free-form requests."
-      "Nothing matched “#{q}”. Try *last 10 clients*, *open requests*, *add team member Ana Lima*, or *requests tagged web*.#{ai}"
+      examples = ["*open records*", example && "*last 10 #{example.name.downcase}*", "*new binder Suppliers*",
+                  example && "*#{example.name.downcase} by status*"].compact
+      "Nothing matched “#{q}”. Try #{examples.to_sentence(last_word_connector: " or ")}.#{ai}"
     end
   end
 end

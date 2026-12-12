@@ -1,6 +1,0 @@
-<%== partial :list_tools, entity: "clients" %>
-<% if @board %>
-  <%== partial :board, model: ::Client, columns: ::Client::LEAD_STAGES, records: @records %>
-<% else %>
-  <%== partial :record_list, entity: "clients", records: @records %>
-<% end %>

@@ -23,9 +23,9 @@
   --warn: #f5c451;
   --ok: #4ee0a6;
 
-  --clients: #3cf0ff;
-  --requests: #8b7bff;
-  --agents: #ff6bd6;
+  --kind-people: #3cf0ff;
+  --kind-work: #8b7bff;
+  --kind-docs: #ff6bd6;
 
   --stage-backlog: #6e7180;
   --stage-todo: #c9cbd3;
@@ -81,9 +81,9 @@
     --danger: #d92d3f;
     --warn: #b7860b;
     --ok: #0f9e6a;
-    --clients: #0097b2;
-    --requests: #5b47f5;
-    --agents: #d1338f;
+    --kind-people: #0097b2;
+    --kind-work: #5b47f5;
+    --kind-docs: #d1338f;
     --stage-backlog: #a3a5ae;
     --stage-todo: #62646f;
     --stage-progress: #d89a00;
@@ -99,9 +99,11 @@
   }
 }
 
-[data-entity="clients"] { --entity: var(--clients); }
-[data-entity="requests"] { --entity: var(--requests); }
-[data-entity="agents"] { --entity: var(--agents); }
+/* A binder's type colours its nav link, rows, cards and detail page. */
+[data-kind="people"] { --entity: var(--kind-people); }
+[data-kind="work"] { --entity: var(--kind-work); }
+[data-kind="docs"] { --entity: var(--kind-docs); }
+[data-kind="general"] { --entity: var(--accent); }
 
 /* ── Base ─────────────────────────────────────────────────────────────── */
 
@@ -251,7 +253,7 @@ omni-suggest, omni-answer {
 }
 omni-suggest { padding: 6px; }
 .suggest-group { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 500; color: var(--faint); padding: 8px 8px 4px; }
-.suggest-group[data-entity]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--entity); }
+.suggest-group[data-kind]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--entity); }
 .suggest-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 7px 8px; border-radius: 6px; font-size: var(--fs-sm); }
 .suggest-item strong { font-weight: 500; }
 .suggest-item small { grid-column: 1 / -1; color: var(--muted); }
@@ -340,7 +342,7 @@ tag-chip[data-kind="role"] { color: var(--text); }
 .tile:hover { border-color: color-mix(in oklab, var(--entity) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--entity) 20%, transparent), 0 20px 40px -24px color-mix(in oklab, var(--entity) 60%, transparent); }
 .tile:hover .tile-go { color: var(--entity); border-color: color-mix(in oklab, var(--entity) 50%, transparent); transform: translateX(2px); }
 
-/* Requests is the main surface: larger, with the neon edge and a faint grid. */
+/* A binder with a workflow is the main surface: the neon edge and a faint grid. */
 .tile-main { border: 1px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, color-mix(in oklab, var(--neon-a) 55%, transparent), color-mix(in oklab, var(--neon-b) 70%, transparent) 45%, color-mix(in oklab, var(--neon-c) 55%, transparent)) border-box; }
 .tile-main::before {
   opacity: 1;
@@ -361,7 +363,7 @@ tag-chip[data-kind="role"] { color: var(--text); }
 .page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 4px 0 14px; }
 .page-head h1 { font-size: var(--fs-lg); display: flex; align-items: center; gap: 10px; }
 .page-head h1::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--entity); box-shadow: 0 0 10px var(--entity); }
-.page-head:not([data-entity]) h1::before { display: none; }
+.page-head:not([data-kind]) h1::before { display: none; }
 .count { font: 400 var(--fs-sm) var(--mono); color: var(--faint); }
 .eyebrow { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); margin: 0 0 6px; letter-spacing: .01em; }
 
@@ -426,7 +428,7 @@ tab-nav a[aria-current="true"]::after {
   content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px;
   background: var(--entity); box-shadow: 0 0 10px var(--entity);
 }
-tab-nav:not([data-entity]) { --entity: var(--accent); }
+tab-nav:not([data-kind]) { --entity: var(--accent); }
 
 .sheet { padding: 20px 0 6px; scroll-margin-top: 110px; }
 .sheet + .sheet { border-top: 1px solid var(--line); }
@@ -472,9 +474,9 @@ pipeline-track span {
 }
 pipeline-track span::before { content: ""; height: 3px; border-radius: 2px; background: var(--surface-2); }
 pipeline-track span.reached { color: var(--muted); }
-pipeline-track span.reached::before { background: color-mix(in oklab, var(--clients) 55%, var(--surface-2)); }
+pipeline-track span.reached::before { background: color-mix(in oklab, var(--entity, var(--accent)) 55%, var(--surface-2)); }
 pipeline-track span.current { color: var(--text); }
-pipeline-track span.current::before { background: var(--clients); box-shadow: 0 0 10px var(--clients); }
+pipeline-track span.current::before { background: var(--entity, var(--accent)); box-shadow: 0 0 10px var(--entity, var(--accent)); }
 
 .timeline { list-style: none; margin: 0 0 14px; padding: 0 0 0 18px; border-left: 1px solid var(--line-strong); display: grid; gap: 14px; }
 .timeline li { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: var(--fs-sm); }
@@ -625,7 +627,7 @@ main.auth { display: grid; justify-items: center; align-content: center; gap: 22
   .facts .wide { grid-column: 1 / -1; border-left: 0 !important; }
   .record-head { grid-template-columns: 1fr auto; align-items: end; }
   .record-head .crumb { grid-column: 1 / -1; }
-  .tiles { grid-template-columns: repeat(3, 1fr); align-items: stretch; }
+  .tiles { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: stretch; }
   .tile { min-height: 260px; padding: 22px; }
   .tile-label { font-size: 2rem; }
 }
@@ -826,3 +828,43 @@ results-view:focus-visible { outline: 2px solid var(--accent); outline-offset: 4
 .results-head h1::after { content: "”"; color: var(--faint); }
 .results-meta { margin: 4px 0 0; font: 400 var(--fs-xs) var(--mono); color: var(--faint); }
 results-view .answer-block:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* ── The pivot's own furniture ────────────────────────────────────────── */
+
+/* A head can carry more than one control (configure + new). */
+.head-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.page-head .page-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.binder-note { margin: -6px 0 12px; color: var(--muted); font-size: var(--fs-sm); max-width: 70ch; }
+.primary .more-link { color: var(--muted); }
+.primary .more-link::before { opacity: .3; }
+
+/* An empty workspace, and the tile that starts one. */
+.empty-state { text-align: left; max-width: 48ch; }
+.empty-state p { color: var(--muted); margin: 0 0 14px; }
+.tile-new { border-style: dashed; }
+.tile-new .tile-label { font-size: 1.25rem; color: var(--muted); }
+.home-mine { margin-top: 4px; }
+
+/* Binder templates: configuration you can start from. */
+.template-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.template {
+  display: grid; gap: 4px; align-content: start; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface);
+  transition: border-color .18s, box-shadow .18s;
+}
+.template:hover { border-color: color-mix(in oklab, var(--entity) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--entity) 18%, transparent); }
+.template strong { font-size: var(--fs-md); }
+.template small { color: var(--muted); font-size: var(--fs-sm); }
+.template-meta { font: 400 var(--fs-xs) var(--mono); color: var(--faint); }
+
+/* The table presentation. Wide tables scroll inside their own box. */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.records-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.records-table :is(th, td) { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.records-table thead th { font-weight: 500; color: var(--muted); font-size: var(--fs-xs); background: var(--surface-2); position: sticky; top: 0; }
+.records-table thead a { color: inherit; text-decoration: none; }
+.records-table thead a[aria-current] { color: var(--text); text-decoration: underline; }
+.records-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.records-table tbody tr:hover { background: var(--surface-2); }
+.records-table th[scope="row"] { font-weight: 500; white-space: normal; min-width: 22ch; }
+.records-table tr.fresh th[scope="row"]::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--entity, var(--accent)); }

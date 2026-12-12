@@ -4,7 +4,7 @@
   </header>
   <p class="hint">Emails Binders would have sent. Set <code>SMTP_URL</code> to deliver them for real.</p>
   <% if @mails.empty? %>
-    <p class="empty">No emails yet. Invite someone or subscribe to a request.</p>
+    <p class="empty">No emails yet. Invite someone, or subscribe to a record.</p>
   <% else %>
     <ol class="outbox">
       <% @mails.each do |mail| %>

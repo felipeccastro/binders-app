@@ -1,57 +1,44 @@
-<% kind = record.class.entity %>
-<header class="record-head" data-entity="<%= kind %>">
-  <a class="crumb" href="<%= entity_path(kind) %>"><%= entity_label(kind) %></a>
+<% b = record.binder %>
+<header class="record-head" data-kind="<%= b.kind %>">
+  <a class="crumb" href="<%= b.link %>"><%= b.name %></a>
   <div class="record-title">
     <h1><%= record.to_label %></h1>
     <div class="tapes">
-      <%== status_pill(record.status) %>
-      <% if record.is_a?(::Request) %>
-        <%== status_pill(record.priority, "priority") %>
-        <% record.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
-      <% elsif record.is_a?(::Agent) %>
-        <status-pill data-kind="badge" data-value="<%= record.team_role || "admin" %>"><%= record.role_label %></status-pill>
-      <% end %>
+      <%== status_pill(record.status, binder: b) %>
+      <%== status_pill(record.priority, "priority") %>
+      <% record.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+      <% if record.source.present? %><status-pill data-kind="badge" data-value="imported">Imported</status-pill><% end %>
     </div>
   </div>
   <div class="record-actions">
-    <% if record.is_a?(::Request) %>
-      <form method="post" action="<%= record.link %>/subscription">
-        <%== csrf_field %>
-        <% on = record.subscribed?(current_user) %>
-        <button class="btn ghost small<%= " is-on" if on %>" aria-pressed="<%= on %>" title="Email me when the status changes">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.75a4 4 0 0 0-4 4v2.1L2.75 10.5v.75h10.5v-.75L12 7.85v-2.1a4 4 0 0 0-4-4ZM6.25 12.75a1.75 1.75 0 0 0 3.5 0" fill="<%= on ? "currentColor" : "none" %>" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
-          <%= on ? "Subscribed" : "Subscribe" %>
-        </button>
-      </form>
-    <% end %>
+    <form method="post" action="<%= record.link %>/subscription">
+      <%== csrf_field %>
+      <% on = record.subscribed?(current_user) %>
+      <button class="btn ghost small<%= " is-on" if on %>" aria-pressed="<%= on %>" title="Email me when this changes">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.75a4 4 0 0 0-4 4v2.1L2.75 10.5v.75h10.5v-.75L12 7.85v-2.1a4 4 0 0 0-4-4ZM6.25 12.75a1.75 1.75 0 0 0 3.5 0" fill="<%= on ? "currentColor" : "none" %>" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+        <%= on ? "Subscribed" : "Subscribe" %>
+      </button>
+    </form>
     <% if m.staff? %>
-      <% update = Binders::Actions[:"update_#{record.model_name.singular}"] %>
-      <% if record.is_a?(::Request) %>
-        <%== dialog_link "/actions/assign_request?request_id=#{record.id}&agent_id=#{record.agent_id}", "Assign" %>
+      <% if b.has?("assignment") %>
+        <%== dialog_link "/actions/assign_record?record_id=#{record.id}&assignee_id=#{record.assignee_id}", "Assign" %>
       <% end %>
-      <% if update.allowed?(m) %>
-        <form method="post" action="<%= update.path %>" class="status-form">
+      <% if b.workflow? %>
+        <form method="post" action="/actions/update_record" class="status-form">
           <%== csrf_field %>
           <input type="hidden" name="id" value="<%= record.id %>">
           <label><span class="visually-hidden">Status</span>
             <select name="status" data-autosubmit>
-              <% record.class.field_named(:status).options.each do |s| %><option value="<%= s %>" <%== "selected" if record.status == s %>><%= s.humanize %></option><% end %>
+              <% b.status_list.each do |s| %><option value="<%= s %>" <%== "selected" if record.status == s %>><%= s.humanize %></option><% end %>
             </select>
           </label>
           <noscript><button class="btn ghost small">Move</button></noscript>
         </form>
-        <%== dialog_link "#{entity_path(kind)}/#{record.to_param}/edit", "Edit" %>
       <% end %>
-      <% if m.admin? && record.is_a?(::Agent) && record.id != m.agent_id %>
-        <% verb = record.deactivated? ? :reactivate_member : :deactivate_member %>
-        <form method="post" action="/actions/<%= verb %>" <%== %(data-confirm="Deactivate #{Rack::Utils.escape_html(record.name)}? They won't be able to sign in.") if verb == :deactivate_member %>>
-          <%== csrf_field %><input type="hidden" name="id" value="<%= record.id %>">
-          <button class="btn ghost small<%= " danger" if verb == :deactivate_member %>"><%= record.deactivated? ? "Reactivate" : "Deactivate" %></button>
-        </form>
-      <% end %>
-      <% if m.admin? && !record.is_a?(::Agent) %>
-        <form method="post" action="<%= entity_path(kind) %>/<%= record.id %>/delete" data-confirm="Delete <%= record.to_label %>? This can't be undone."><%== csrf_field %><button class="btn ghost small danger">Delete</button></form>
-      <% end %>
+    <% end %>
+    <%== dialog_link "#{record.link}/edit", "Edit" if Binders::Actions[:update_record].allowed?(m) %>
+    <% if m.admin? %>
+      <form method="post" action="<%= record.link %>/delete" data-confirm="Delete <%= record.to_label %>? This can't be undone."><%== csrf_field %><button class="btn ghost small danger">Delete</button></form>
     <% end %>
   </div>
 </header>

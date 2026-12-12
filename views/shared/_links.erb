@@ -1,0 +1,46 @@
+<%# Relationships are symmetrical, so this is the same list from either side. %>
+<% related = record.linked_records.includes(:binder).to_a %>
+<% if related.empty? %>
+  <p class="empty">Nothing linked yet. A support record can point at the client who raised it, the bug it caused and the guide that explains it.</p>
+<% else %>
+<record-list>
+  <% related.group_by(&:binder).each do |rb, group| %>
+    <% group.each do |other| %>
+      <div class="record-row" data-kind="<%= rb.kind %>" data-id="<%= other.id %>">
+        <a class="row-main" href="<%= other.link %>">
+          <strong><%= other.to_label %></strong>
+          <span class="row-meta"><%= [rb.name, other.assignee&.name].compact_blank.join(" · ") %></span>
+        </a>
+        <span class="row-side">
+          <%== status_pill(other.status, binder: rb) %>
+          <% if m.staff? %>
+            <form method="post" action="<%= record.link %>/unlink" data-confirm="Unlink <%= other.to_label %>?">
+              <%== csrf_field %><input type="hidden" name="linked_record_id" value="<%= other.id %>">
+              <button class="icon-btn" aria-label="Unlink <%= other.to_label %>">×</button>
+            </form>
+          <% end %>
+        </span>
+      </div>
+    <% end %>
+  <% end %>
+</record-list>
+<% end %>
+
+<% if m.staff? %>
+<form class="inline-form" method="post" action="<%= record.link %>/links">
+  <%== csrf_field %>
+  <label class="grow">Link to
+    <select name="linked_record_id" required>
+      <option value="">Pick a record…</option>
+      <% ::Binder.visible_to(m).each do |rb| %>
+        <optgroup label="<%= rb.name %>">
+          <% ::Record.visible_to(m).in_binder(rb).where.not(id: record.id).order(updated_at: :desc).limit(50).each do |other| %>
+            <option value="<%= other.id %>"><%= other.to_label %></option>
+          <% end %>
+        </optgroup>
+      <% end %>
+    </select>
+  </label>
+  <button class="btn ghost">Link</button>
+</form>
+<% end %>

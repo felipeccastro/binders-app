@@ -56,6 +56,16 @@ module Binders
     # `add_column ... unless column_exists?` so existing databases keep up.
     def migrate!
       ActiveRecord::Migration.verbose = false
+
+      # Pre-pivot databases carry a `subscriptions` table keyed on requests.
+      # `create_table ... if_not_exists` would leave it alone, and the new
+      # unique index would then name a column the table hasn't got — which
+      # SQLite quietly reads as the string literal 'record_id', so the index
+      # lands on (user_id, 'record_id') and collides on the second row. Drop
+      # it the way the pivot drops every other table it replaced.
+      conn = ActiveRecord::Base.connection
+      conn.drop_table(:subscriptions) if conn.table_exists?(:subscriptions) && conn.column_exists?(:subscriptions, :request_id)
+
       ActiveRecord::Schema.define do
         create_table :orgs, if_not_exists: true do |t|
           t.string :name, null: false
@@ -67,65 +77,73 @@ module Binders
           t.string :email, null: false, index: { unique: true }
           t.string :phone
           t.string :password_digest, null: false
+          t.string :invite_token, index: { unique: true }
           t.timestamps
         end
 
+        # role: admin | member (staff) | guest (an external person, tied to one record)
         create_table :memberships, if_not_exists: true do |t|
           t.references :user, null: false, foreign_key: { on_delete: :cascade }
           t.references :org, null: false, foreign_key: { on_delete: :cascade }
-          t.string :role, null: false, default: "admin" # admin | agent | client
-          t.bigint :agent_id
-          t.bigint :client_id
+          t.string :role, null: false, default: "admin"
+          t.bigint :record_id, index: true
+          t.datetime :deactivated_at
+          t.text :preferences
           t.timestamps
           t.index %i[user_id org_id], unique: true
         end
 
-        create_table :agents, if_not_exists: true do |t|
+        # A binder is a named collection of records. `statuses` blank means no
+        # workflow (a plain collection); `tag_options` is the binder's own
+        # vocabulary; `capabilities` are the features switched on for it.
+        create_table :binders, if_not_exists: true do |t|
           t.references :org, null: false, foreign_key: { on_delete: :cascade }
           t.string :name, null: false
-          t.text :bio
-          t.string :roles
-          t.string :status, null: false, default: "active"
-          t.string :tags
-          t.string :email
-          t.string :phone
-          t.string :address
-          t.bigint :report_to_id, index: true
-          t.timestamps
-        end
-
-        create_table :clients, if_not_exists: true do |t|
-          t.references :org, null: false, foreign_key: { on_delete: :cascade }
-          t.string :name, null: false
-          t.text :description
-          t.string :address
-          t.string :email
-          t.string :phone
-          t.string :website
-          t.string :contact
-          t.string :status, null: false, default: "lead"
-          t.bigint :agent_id, index: true
-          t.timestamps
-        end
-
-        create_table :requests, if_not_exists: true do |t|
-          t.references :org, null: false, foreign_key: { on_delete: :cascade }
-          t.string :title, null: false
-          t.text :description
           t.string :slug, null: false
-          t.string :tags
-          t.string :status, null: false, default: "new"
-          t.string :role
-          t.string :project
-          t.string :priority, null: false, default: "normal"
-          t.bigint :agent_id, index: true
-          t.bigint :client_id, index: true
+          t.text :description
+          t.string :kind, null: false, default: "general"
+          t.text :statuses
+          t.text :tag_options
+          t.text :capabilities
+          t.string :view, null: false, default: "list"
+          t.string :visibility, null: false, default: "team"
+          t.integer :position, null: false, default: 0
           t.timestamps
           t.index %i[org_id slug], unique: true
         end
 
-        create_table :tasks, if_not_exists: true do |t|
-          t.references :request, null: false, foreign_key: { on_delete: :cascade }
+        create_table :records, if_not_exists: true do |t|
+          t.references :org, null: false, foreign_key: { on_delete: :cascade }
+          t.references :binder, null: false, foreign_key: { on_delete: :cascade }
+          t.string :title, null: false
+          t.string :slug, null: false
+          t.text :body
+          t.string :status
+          t.string :tags
+          t.string :priority, null: false, default: "normal"
+          t.bigint :assignee_id, index: true
+          t.string :email
+          t.date :due_on
+          t.integer :position, null: false, default: 0
+          t.datetime :assigned_at
+          t.datetime :assignee_seen_at
+          t.text :assignment_note
+          t.text :source # provenance: where an imported record came from
+          t.timestamps
+          t.index %i[org_id slug], unique: true
+        end
+
+        # Relationships are symmetrical: one row, visible from both records.
+        create_table :record_links, if_not_exists: true do |t|
+          t.references :org, null: false, foreign_key: { on_delete: :cascade }
+          t.bigint :record_id, null: false, index: true
+          t.bigint :linked_record_id, null: false, index: true
+          t.timestamps
+          t.index %i[record_id linked_record_id], unique: true
+        end
+
+        create_table :checklist_items, if_not_exists: true do |t|
+          t.references :record, null: false, foreign_key: { on_delete: :cascade }
           t.string :title, null: false
           t.boolean :done, null: false, default: false
           t.date :due_on
@@ -133,11 +151,16 @@ module Binders
           t.timestamps
         end
 
-        create_table :onboarding_steps, if_not_exists: true do |t|
-          t.references :client, null: false, foreign_key: { on_delete: :cascade }
-          t.string :title, null: false
-          t.boolean :done, null: false, default: false
-          t.integer :position, null: false, default: 0
+        # kind: comment (internal discussion) | email_out | email_in
+        create_table :comments, if_not_exists: true do |t|
+          t.references :org, null: false, foreign_key: { on_delete: :cascade }
+          t.references :record, null: false, foreign_key: { on_delete: :cascade }
+          t.bigint :user_id
+          t.string :kind, null: false, default: "comment"
+          t.text :body, null: false
+          t.string :status, null: false, default: "sent" # sent | held
+          t.string :filter_verdict
+          t.text :filter_note
           t.timestamps
         end
 
@@ -157,7 +180,7 @@ module Binders
           t.references :org, null: false, foreign_key: { on_delete: :cascade }
           t.references :subject, polymorphic: true, null: false
           t.bigint :user_id
-          t.string :kind, null: false # created | status | assigned | note
+          t.string :kind, null: false # created | status | assigned | linked | note
           t.string :from_value
           t.string :to_value
           t.text :note
@@ -166,43 +189,30 @@ module Binders
 
         create_table :subscriptions, if_not_exists: true do |t|
           t.references :user, null: false, foreign_key: { on_delete: :cascade }
-          t.references :request, null: false, foreign_key: { on_delete: :cascade }
+          t.references :record, null: false, foreign_key: { on_delete: :cascade }
           t.timestamps
-          t.index %i[user_id request_id], unique: true
+          t.index %i[user_id record_id], unique: true
         end
 
-        create_table :messages, if_not_exists: true do |t|
-          t.references :org, null: false, foreign_key: { on_delete: :cascade }
-          t.references :client, null: false, foreign_key: { on_delete: :cascade }
-          t.bigint :user_id
-          t.string :direction, null: false # outbound (team -> client) | inbound
-          t.text :body, null: false
-          t.string :status, null: false, default: "sent" # sent | held
-          t.string :filter_verdict # pass | warn | hold
-          t.text :filter_note
-          t.timestamps
-        end
+        # ── The pivot: clients, requests and the team used to be three fixed
+        # tables. Everything a business keeps track of is a record now, and
+        # team members are platform users rather than business records.
+        %i[clients requests agents tasks onboarding_steps messages notifications].each { drop_table _1, if_exists: true }
 
-        # ── Additions since the first release (safe to re-run) ──────────────
-        drop_table :notifications, if_exists: true # replaced by email + highlights
-        add_column :requests, :position, :integer, null: false, default: 0 unless column_exists?(:requests, :position)
-        add_column :requests, :assigned_at, :datetime unless column_exists?(:requests, :assigned_at)
-        add_column :requests, :assignee_seen_at, :datetime unless column_exists?(:requests, :assignee_seen_at)
-        add_column :requests, :assignment_note, :text unless column_exists?(:requests, :assignment_note)
-        add_column :clients, :position, :integer, null: false, default: 0 unless column_exists?(:clients, :position)
-        add_column :agents, :team_role, :string unless column_exists?(:agents, :team_role)
-        add_column :memberships, :deactivated_at, :datetime unless column_exists?(:memberships, :deactivated_at)
-        add_column :memberships, :preferences, :text unless column_exists?(:memberships, :preferences)
-        add_column :users, :invite_token, :string unless column_exists?(:users, :invite_token)
-        add_index :users, :invite_token, unique: true unless index_exists?(:users, :invite_token)
+        # Memberships survive the pivot (people keep their logins), so they are
+        # migrated rather than dropped: a guest now points at a record.
+        add_column :memberships, :record_id, :bigint unless column_exists?(:memberships, :record_id)
+        add_index :memberships, :record_id unless index_exists?(:memberships, :record_id)
+        %i[agent_id client_id].each { remove_column :memberships, _1 if column_exists?(:memberships, _1) }
       end
 
-      # Request statuses were renamed; move old rows to the new names.
-      { "new" => "triage", "triaged" => "triage", "waiting" => "blocked" }.each do |from, to|
-        ActiveRecord::Base.connection.exec_update("UPDATE requests SET status = #{ActiveRecord::Base.connection.quote(to)} WHERE status = #{ActiveRecord::Base.connection.quote(from)}")
+      # Roles were renamed with the pivot: agents became members of the team,
+      # and a client became a guest of one record.
+      { "agent" => "member", "client" => "guest" }.each do |from, to|
+        conn.exec_update("UPDATE memberships SET role = #{conn.quote(to)} WHERE role = #{conn.quote(from)}")
       end
       # Give pre-existing rows a distinct manual order.
-      %w[requests clients].each { ActiveRecord::Base.connection.exec_update("UPDATE #{_1} SET position = id WHERE position = 0") }
+      %w[records binders].each { conn.exec_update("UPDATE #{_1} SET position = id WHERE position = 0") }
       Search.create_index!
     end
   end

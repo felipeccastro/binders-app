@@ -1,7 +1,9 @@
 <% prefill = (prefill || {}).stringify_keys %>
-<% hidden = %w[id] %>
-<% fields = action.fields.reject { |f| m.client? && !%i[title description priority tags project].include?(f.name) } %>
-<% fields = fields.reject { |f| m.agent? && f.name == :agent_id && action.name.to_s.end_with?("client") } %>
+<% binder = locals[:binder] %>
+<% fields = action.fields(binder) %>
+<%# A guest fills in what a guest may set; everything else comes from defaults. %>
+<% fields = fields.select { |f| %i[binder_id title body priority tags].include?(f.name) } if m.guest? %>
+<% hidden = %w[id] + (prefill["binder_id"].present? ? %w[binder_id] : []) %>
 <form class="record-form" method="post" action="<%= action.path %>" <%== "data-inline" if locals[:inline] %>>
   <%== csrf_field %>
   <header>
@@ -11,15 +13,15 @@
   <% if locals[:error] %><p class="form-error" role="alert"><%= error %></p><% end %>
   <div class="field-grid">
     <% fields.each do |f| %>
-      <% if hidden.include?(f.name.to_s) && prefill["id"].present? %>
-        <input type="hidden" name="id" value="<%= prefill["id"] %>">
+      <% if hidden.include?(f.name.to_s) && prefill[f.name.to_s].present? %>
+        <input type="hidden" name="<%= f.name %>" value="<%= prefill[f.name.to_s] %>">
       <% else %>
         <%== partial :field, f:, value: prefill[f.name.to_s] %>
       <% end %>
     <% end %>
   </div>
   <footer class="form-actions">
-    <button class="btn primary" type="submit"><%= action.title %></button>
+    <button class="btn primary" type="submit"><%= locals[:title] || action.title %></button>
     <% unless locals[:inline] %><a class="btn ghost" href="javascript:history.back()">Cancel</a><% end %>
   </footer>
 </form>

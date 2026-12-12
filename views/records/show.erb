@@ -1,0 +1,120 @@
+<% r = @record %>
+<% b = @binder %>
+<% can_discuss = b.has?("comments") || b.has?("email") %>
+<%== partial :record_head, record: r %>
+
+<tab-nav data-kind="<%= b.kind %>">
+  <a href="#overview">Overview</a>
+  <% if b.has?("checklist") %><a href="#checklist">Checklist <small><%= r.checklist_items.count(&:done) %>/<%= r.checklist_items.size %></small></a><% end %>
+  <a href="#links">Related <small><%= r.linked_records.size %></small></a>
+  <% if b.has?("attachments") %><a href="#attachments">Files <small><%= r.attachments.size %></small></a><% end %>
+  <% if can_discuss %><a href="#comments">Discussion <small><%= r.comments.size %></small></a><% end %>
+  <a href="#history">History</a>
+</tab-nav>
+
+<section id="overview" class="sheet">
+  <% if r.assignment_note.present? && r.assignee %>
+    <aside class="assignment<%= " fresh" if fresh?(r) %>">
+      <span class="avatar mini"><%= r.assignee.initials %></span>
+      <p><strong><%= r.assignee_id == m.user_id ? "Assigned to you" : "Assigned to #{r.assignee.name}" %></strong> <span class="muted"><%== ago(r.assigned_at) %></span><br>“<%= r.assignment_note %>”</p>
+    </aside>
+  <% end %>
+  <dl class="facts">
+    <div><dt>Binder</dt><dd><a href="<%= b.link %>"><%= b.name %></a></dd></div>
+    <% if b.workflow? %><div><dt>Status</dt><dd><%== status_pill(r.status, binder: b) %></dd></div><% end %>
+    <div><dt>Priority</dt><dd><%== status_pill(r.priority, "priority") %></dd></div>
+    <% if b.has?("assignment") %>
+      <div><dt>Assignee</dt><dd><%= r.assignee&.name || "Unassigned" %></dd></div>
+    <% end %>
+    <% if b.has?("scheduling") %>
+      <div><dt>Due</dt><dd><%= r.due_on&.strftime("%b %-d, %Y") || "—" %></dd></div>
+    <% end %>
+    <% if b.has?("email") %>
+      <div><dt>Email</dt><dd><% if r.email.present? %><a href="mailto:<%= r.email %>"><%= r.email %></a><% else %>—<% end %></dd></div>
+    <% end %>
+    <div><dt>Created</dt><dd><%== ago(r.created_at) %></dd></div>
+    <% if m.staff? %><div class="wide"><dt>Subscribers</dt><dd><%= r.subscribers.map(&:name).to_sentence.presence || "Nobody yet" %></dd></div><% end %>
+    <% if r.source.present? %><div class="wide"><dt>Imported from</dt><dd><code><%= r.source %></code></dd></div><% end %>
+  </dl>
+  <div class="prose"><%== md(r.body.presence || "_No description yet._") %></div>
+
+  <% if b.workflow? %>
+    <pipeline-track>
+      <% reached = r.events.select { _1.kind.in?(%w[created status]) }.map(&:to_value).compact + [r.status] %>
+      <% b.status_list.each do |s| %>
+        <span data-value="<%= s %>" class="<%= "current" if s == r.status %> <%= "reached" if reached.include?(s) %>"><%= s.humanize %></span>
+      <% end %>
+    </pipeline-track>
+  <% end %>
+
+  <% if m.admin? && b.visibility == "shared" %>
+    <% guest = r.memberships.includes(:user).first %>
+    <div class="portal-access">
+      <% if guest %>
+        <p>Guest access: <strong><%= guest.user.email %></strong><%= " · turned off" unless guest.active? %></p>
+      <% else %>
+        <form method="post" action="<%= r.link %>/invite" class="inline-form">
+          <%== csrf_field %>
+          <label class="grow">Invite a guest <input type="email" name="email" value="<%= r.email %>" placeholder="their email" required></label>
+          <button class="btn ghost">Send invite</button>
+        </form>
+        <small class="hint">They'll see this record and everything linked to it — nothing else.</small>
+      <% end %>
+    </div>
+  <% end %>
+</section>
+
+<% if b.has?("checklist") %>
+<section id="checklist" class="sheet">
+  <h2 class="sheet-h">Checklist</h2>
+  <% if r.checklist_items.any? %>
+    <progress-meter style="--p: <%= r.checklist_progress %>%" aria-label="<%= r.checklist_progress %>% complete"><i></i></progress-meter>
+  <% else %>
+    <p class="empty">Nothing on the list yet — break the work into steps.</p>
+  <% end %>
+  <ul class="checklist">
+    <% r.checklist_items.each do |item| %>
+      <li class="<%= "done" if item.done %>">
+        <% if m.staff? %>
+          <form method="post" action="/checklist/<%= item.id %>/toggle" data-toggle><%== csrf_field %>
+            <button class="check-btn" aria-pressed="<%= item.done %>"><span class="box" aria-hidden="true"></span><%= item.title %><% if item.due_on %> <small>due <%= item.due_on.strftime("%b %-d") %></small><% end %></button>
+          </form>
+        <% else %>
+          <span class="box" aria-hidden="true"></span><%= item.title %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+  <% if m.staff? %>
+    <form class="inline-form" method="post" action="<%= r.link %>/checklist"><%== csrf_field %>
+      <label class="grow"><span class="visually-hidden">Step</span><input name="title" placeholder="Add a step" required></label>
+      <label><span class="visually-hidden">Due</span><input type="date" name="due_on"></label>
+      <button class="btn ghost">Add</button>
+    </form>
+  <% end %>
+</section>
+<% end %>
+
+<section id="links" class="sheet">
+  <h2 class="sheet-h">Related records</h2>
+  <%== partial :links, record: r %>
+</section>
+
+<% if b.has?("attachments") %>
+<section id="attachments" class="sheet">
+  <h2 class="sheet-h">Files</h2>
+  <%== partial :documents, files: r.attachments, upload_to: "#{r.link}/documents", empty: "No files. Drop them here, or onto the command bar." %>
+</section>
+<% end %>
+
+<% if can_discuss %>
+<section id="comments" class="sheet">
+  <h2 class="sheet-h">Discussion</h2>
+  <%== partial :comments, comments: r.comments.includes(:user), record: r %>
+</section>
+<% end %>
+
+<section id="history" class="sheet">
+  <h2 class="sheet-h">History</h2>
+  <%== partial :timeline, events: (m.guest? ? r.events.where(kind: %w[created status]) : r.events).includes(:user), record: r %>
+</section>

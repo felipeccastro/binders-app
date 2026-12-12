@@ -5,10 +5,13 @@ module Binders
   # form, CSV import/export columns, list filters and the AI tool schemas:
   #
   #   field :name, required: true
-  #   field :status, :select, options: STATUSES
-  #   field :agent_id, :ref, to: "Agent", label: "Agent"
+  #   field :status, :select, options: PRIORITIES
+  #   field :assignee_id, :ref, to: "User", label: "Assignee"
   #
   # Types: string text markdown email tel url select tags ref date
+  #
+  # Options can depend on context (a record's statuses come from its binder),
+  # so a declared field is copied with `field.with(options: ...)` where needed.
   module Fields
     Field = Data.define(:name, :type, :label, :options, :required, :to, :hint, :client_editable) do
       def ref? = type == :ref
@@ -16,9 +19,10 @@ module Binders
 
       def json_schema
         base = case type
-               when :select then { type: "string", enum: options }
-               when :tags then { type: "string", description: "comma-separated" }
+               when :select then options.present? ? { type: "string", enum: options } : { type: "string" }
+               when :tags then { type: "string", description: ["comma-separated", options.presence&.then { "one or more of #{_1.join(", ")}" }].compact.join("; ") }
                when :ref then { type: "integer", description: "id of a #{to}" }
+               when :date then { type: "string", description: "YYYY-MM-DD" }
                else { type: "string" }
                end
         hint ? base.merge(description: [base[:description], hint].compact.join("; ")) : base

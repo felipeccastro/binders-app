@@ -1,25 +1,39 @@
 <% hour = Time.current.hour %>
 <section class="home">
   <header class="home-head">
-    <p class="eyebrow"><%= Date.current.strftime("%A, %B %-d") %><%= " · your book" if m.agent? %></p>
+    <p class="eyebrow"><%= Date.current.strftime("%A, %B %-d") %><%= " · guest" if m.guest? %></p>
     <h1><%= hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening" %>, <%= current_user.name.split.first %></h1>
   </header>
 
-  <nav class="tiles" aria-label="Workspace">
-    <a class="tile" href="/clients" data-entity="clients">
-      <span class="tile-label">Clients</span>
-      <span class="tile-note">Accounts, pipeline and onboarding</span>
-      <span class="tile-go" aria-hidden="true">→</span>
-    </a>
-    <a class="tile tile-main" href="/requests?open=true" data-entity="requests">
-      <span class="tile-label">Requests</span>
-      <span class="tile-note">Open work for clients, with tasks and history</span>
-      <span class="tile-go" aria-hidden="true">→</span>
-    </a>
-    <a class="tile" href="/team" data-entity="agents">
-      <span class="tile-label">Team</span>
-      <span class="tile-note"><%= m.admin? ? "Everyone who does the work" : "You and the people you lead" %></span>
-      <span class="tile-go" aria-hidden="true">→</span>
-    </a>
-  </nav>
+  <% if binders.empty? %>
+    <div class="sheet empty-state">
+      <h2 class="sheet-h">Nothing here yet</h2>
+      <p>A binder is just a name and the records you put in it — clients, support, documentation, whatever you keep track of.</p>
+      <% if m.admin? %><a class="btn primary" href="/binders/new" data-dialog>Create your first binder</a><% end %>
+    </div>
+  <% else %>
+    <nav class="tiles" aria-label="Binders">
+      <% binders.each do |b| %>
+        <a class="tile<%= " tile-main" if b.workflow? %>" href="<%= b.link %>" data-kind="<%= b.kind %>">
+          <span class="tile-label"><%= b.name %></span>
+          <span class="tile-note"><%= b.description.presence&.then { Binders::Markdown.plain(_1).truncate(80) } || "#{b.records.size} #{b.units(b.records.size)}" %></span>
+          <span class="tile-go" aria-hidden="true">→</span>
+        </a>
+      <% end %>
+      <% if m.admin? %>
+        <a class="tile tile-new" href="/binders/new" data-dialog>
+          <span class="tile-label">New binder</span>
+          <span class="tile-note">Name it and you're done</span>
+          <span class="tile-go" aria-hidden="true">+</span>
+        </a>
+      <% end %>
+    </nav>
+  <% end %>
+
+  <% if @mine&.any? %>
+    <section class="home-mine">
+      <h2 class="block-title">Assigned to you <small><%= @mine.size %></small></h2>
+      <%== partial :record_list, binder: nil, records: @mine %>
+    </section>
+  <% end %>
 </section>

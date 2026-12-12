@@ -1,33 +1,29 @@
-<%# Kanban: one column per status. Cards drag between columns (changes status)
-    and within a column (manual priority). Without JS each card is a link. %>
-<% kind = model.entity %>
-<kanban-board<%== %( data-reorder="#{entity_path(kind)}/reorder") if m.staff? %> aria-label="<%= entity_label(kind) %> board">
+<%# Kanban: one column per status in the binder's workflow. Cards drag between
+    columns (changes status) and within a column (manual priority). Without JS
+    each card is a link. %>
+<kanban-board<%== %( data-reorder="#{binder.link}/reorder") if m.staff? %> aria-label="<%= binder.name %> board">
   <% columns.each do |status| %>
     <% cards = records.select { _1.status == status } %>
     <section class="column" data-status="<%= status %>" aria-label="<%= status.humanize %>">
       <header class="column-head">
-        <%== status_pill(status) %>
+        <%== status_pill(status, binder:) %>
         <span class="count"><%= cards.size %></span>
-        <% if m.staff? && kind == "requests" %>
-          <a class="column-add" href="/requests/new?status=<%= status %>" data-dialog aria-label="New request in <%= status.humanize.downcase %>">+</a>
+        <% if Binders::Actions[:create_record].allowed?(m) %>
+          <a class="column-add" href="<%= binder.link %>/new?status=<%= status %>" data-dialog aria-label="New <%= binder.unit %> in <%= status.humanize.downcase %>">+</a>
         <% end %>
       </header>
       <ol class="cards" data-drop>
         <% cards.each do |r| %>
-          <li class="card<%= " fresh" if fresh?(r) %>" data-id="<%= r.id %>" data-entity="<%= kind %>">
+          <li class="card<%= " fresh" if fresh?(r) %>" data-id="<%= r.id %>" data-kind="<%= binder.kind %>">
             <a href="<%= r.link %>" class="card-link">
               <% if fresh?(r) %><span class="fresh-tag">Assigned to you</span><% end %>
               <strong><%= r.to_label %></strong>
               <% if fresh?(r) && r.assignment_note.present? %><span class="card-note">“<%= r.assignment_note.truncate(90) %>”</span><% end %>
               <span class="card-meta">
-                <% if r.is_a?(::Request) %>
-                  <% if r.priority != "normal" %><%== status_pill(r.priority, "priority") %><% end %>
-                  <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
-                  <span class="card-client"><%= r.client&.name %></span>
-                <% else %>
-                  <span class="card-client"><%= r.contact %></span>
-                <% end %>
-                <% if r.agent %><span class="avatar mini" title="<%= r.agent.name %>"><%= r.agent.initials %></span><% end %>
+                <% if r.priority != "normal" %><%== status_pill(r.priority, "priority") %><% end %>
+                <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+                <% if r.due_on %><span class="card-client">due <%= r.due_on.strftime("%b %-d") %></span><% end %>
+                <% if r.assignee %><span class="avatar mini" title="<%= r.assignee.name %>"><%= r.assignee.initials %></span><% end %>
               </span>
             </a>
           </li>

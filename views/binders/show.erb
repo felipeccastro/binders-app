@@ -1,0 +1,9 @@
+<%== partial :list_tools, binder: @binder %>
+<% case @view %>
+<% when "board" %>
+  <%== partial :board, binder: @binder, columns: (@filters["status"].presence ? [@filters["status"]] : @binder.status_list), records: @records %>
+<% when "table" %>
+  <%== partial :table, binder: @binder, records: @records %>
+<% else %>
+  <%== partial :record_list, binder: @binder, records: @records, sortable: m.staff? %>
+<% end %>

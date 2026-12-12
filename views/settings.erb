@@ -1,0 +1,122 @@
+<div class="narrow profile">
+  <header class="page-head">
+    <div><p class="eyebrow">Signed in as <%= current_user.email %></p><h1>Settings</h1></div>
+    <form method="post" action="/logout"><%== csrf_field %><button class="btn ghost">Sign out</button></form>
+  </header>
+
+  <tab-nav>
+    <% if m.staff? %><a href="#team">Team <small><%= @memberships.count { _1.staff? } %></small></a><% end %>
+    <% if m.staff? %><a href="#guests">Guests <small><%= @memberships.count(&:guest?) %></small></a><% end %>
+    <a href="#account">Account</a>
+    <a href="#organizations">Organizations <small><%= @orgs.size %></small></a>
+  </tab-nav>
+
+  <% if m.staff? %>
+  <section id="team" class="sheet">
+    <header class="sheet-head">
+      <h2 class="sheet-h">Team</h2>
+      <% if m.admin? %><%== dialog_link "/actions/invite_member", "Invite", "btn primary small" %><% end %>
+    </header>
+    <p class="hint">The team is part of the platform, not a binder: these are the people who can sign in and be assigned records.</p>
+    <ul class="org-list">
+      <% @memberships.select(&:staff?).each do |mem| %>
+        <li class="<%= "current" if mem.user_id == m.user_id %>">
+          <span>
+            <span class="avatar mini"><%= mem.user.initials %></span>
+            <strong><%= mem.user.name %></strong> <small class="muted"><%= mem.user.email %></small>
+            <%== status_pill(mem.role, "role") %>
+            <% unless mem.active? %><status-pill data-kind="badge" data-value="inactive">Deactivated</status-pill><% end %>
+            <% if mem.user.invited? %><status-pill data-kind="badge" data-value="pending">Invite pending</status-pill><% end %>
+          </span>
+          <span class="org-actions">
+            <% if m.admin? && mem.user_id != m.user_id %>
+              <% if mem.active? %>
+                <form method="post" action="/actions/deactivate_member" data-confirm="Deactivate <%= mem.user.name %>? They won't be able to sign in.">
+                  <%== csrf_field %><input type="hidden" name="user_id" value="<%= mem.user_id %>">
+                  <button class="link-btn danger">Deactivate</button>
+                </form>
+              <% else %>
+                <form method="post" action="/actions/reactivate_member">
+                  <%== csrf_field %><input type="hidden" name="user_id" value="<%= mem.user_id %>">
+                  <button class="link-btn">Reactivate</button>
+                </form>
+              <% end %>
+            <% else %>
+              <small>you</small>
+            <% end %>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+
+  <section id="guests" class="sheet">
+    <h2 class="sheet-h">Guests</h2>
+    <p class="hint">A guest signs in to the same app and sees one record plus everything linked to it. Invite one from any record in a shared binder.</p>
+    <% guests = @memberships.select(&:guest?) %>
+    <% if guests.empty? %>
+      <p class="empty">No guests yet.</p>
+    <% else %>
+      <ul class="org-list">
+        <% guests.each do |mem| %>
+          <li>
+            <span><strong><%= mem.user.name %></strong> <small class="muted"><%= mem.user.email %></small>
+              <% if mem.record %>→ <a href="<%= mem.record.link %>"><%= mem.record.to_label %></a><% end %>
+              <% unless mem.active? %><status-pill data-kind="badge" data-value="inactive">Deactivated</status-pill><% end %>
+            </span>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+  <% end %>
+
+  <section id="account" class="sheet">
+    <h2 class="sheet-h">Contact details</h2>
+    <form method="post" action="/profile" class="record-form">
+      <%== csrf_field %>
+      <div class="field-grid">
+        <div class="field"><label for="p-name">Name</label><input id="p-name" name="name" value="<%= current_user.name %>" required autocomplete="name"></div>
+        <div class="field"><label for="p-email">Email</label><input id="p-email" type="email" name="email" value="<%= current_user.email %>" required autocomplete="email"></div>
+        <div class="field"><label for="p-phone">Phone</label><input id="p-phone" type="tel" name="phone" value="<%= current_user.phone %>" autocomplete="tel"></div>
+      </div>
+      <footer class="form-actions"><button class="btn primary">Save contact details</button></footer>
+    </form>
+
+    <h2 class="sheet-h">Password</h2>
+    <form method="post" action="/profile/password" class="record-form">
+      <%== csrf_field %>
+      <div class="field-grid">
+        <div class="field"><label for="p-cur">Current password</label><input id="p-cur" type="password" name="current_password" required autocomplete="current-password"></div>
+        <div class="field"><label for="p-new">New password</label><input id="p-new" type="password" name="password" minlength="8" required autocomplete="new-password"></div>
+        <div class="field"><label for="p-conf">Repeat new password</label><input id="p-conf" type="password" name="password_confirmation" minlength="8" required autocomplete="new-password"></div>
+      </div>
+      <footer class="form-actions"><button class="btn primary">Change password</button></footer>
+    </form>
+  </section>
+
+  <section id="organizations" class="sheet">
+    <h2 class="sheet-h">Organizations</h2>
+    <ul class="org-list">
+      <% @orgs.each do |mem| %>
+        <li class="<%= "current" if mem.org_id == m.org_id %>">
+          <span><strong><%= mem.org.name %></strong> <%== status_pill(mem.role, "role") %></span>
+          <span class="org-actions">
+            <% if mem.org_id == m.org_id %>
+              <small>current</small>
+            <% else %>
+              <form method="post" action="/orgs/<%= mem.org_id %>/switch"><%== csrf_field %><button class="btn ghost small">Switch</button></form>
+            <% end %>
+            <form method="post" action="/orgs/<%= mem.org_id %>/leave" data-confirm="Leave <%= mem.org.name %>?"><%== csrf_field %><button class="link-btn danger">Leave</button></form>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+    <form method="post" action="/orgs" class="inline-form">
+      <%== csrf_field %>
+      <label class="grow">New organization <input name="name" required placeholder="Business name"></label>
+      <button class="btn ghost">Create</button>
+    </form>
+    <small class="hint">A new organization starts with the Clients, Support, Engineering and Documentation binders.</small>
+  </section>
+</div>

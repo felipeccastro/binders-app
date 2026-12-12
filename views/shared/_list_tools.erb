@@ -1,57 +1,61 @@
-<% model = Binders.entity(entity) %>
-<% path = entity_path(entity) %>
-<% views = { "requests" => [%w[board Board], %w[list List]], "clients" => [%w[active Active], %w[leads Leads], %w[all All]] }[entity] %>
-<header class="page-head" data-entity="<%= entity %>">
+<% path = binder.link %>
+<% assignees = m.admin? && binder.has?("assignment") ? ::User.visible_to(m).order(:name).to_a : [] %>
+<header class="page-head" data-kind="<%= binder.kind %>">
   <div class="page-title">
-    <h1><%= entity_label(entity) %> <small class="count"><%= @records.size %></small></h1>
-    <% if views %>
+    <h1><%= binder.name %> <small class="count"><%= @records.size %></small></h1>
+    <% if binder.views.size > 1 %>
       <nav class="segmented" aria-label="View">
-        <% views.each do |key, label| %>
-          <a href="<%= path %>?<%= Rack::Utils.build_query(@filters.except("view", "status").merge("view" => key)) %>" <%== 'aria-current="page"' if @view == key %>><%= label %></a>
+        <% binder.views.each do |v| %>
+          <a href="<%= path %>?<%= Rack::Utils.build_query(@filters.except("view").merge("view" => v)) %>" <%== 'aria-current="page"' if @view == v %>><%= v.humanize %></a>
         <% end %>
       </nav>
     <% end %>
   </div>
-  <% if entity == "agents" && m.admin? %>
-    <%== dialog_link "/actions/invite_member", "Invite", "btn primary" %>
-  <% elsif Binders::Actions[:"create_#{model.model_name.singular}"].allowed?(m) %>
-    <a class="btn primary" href="<%= path %>/new" data-dialog><span aria-hidden="true">+</span> New <%= entity_singular(entity) %></a>
-  <% end %>
+  <div class="head-actions">
+    <% if m.admin? %><%== dialog_link "#{path}/edit", "Configure" %><% end %>
+    <% if Binders::Actions[:create_record].allowed?(m) %>
+      <a class="btn primary" href="<%= path %>/new" data-dialog><span aria-hidden="true">+</span> New <%= binder.unit %></a>
+    <% end %>
+  </div>
 </header>
+
+<% if binder.description.present? && @filters.except("view").empty? %>
+  <p class="binder-note"><%= Binders::Markdown.plain(binder.description) %></p>
+<% end %>
 
 <form class="filters" method="get" action="<%= path %>" role="search">
   <% if @filters["view"] %><input type="hidden" name="view" value="<%= @filters["view"] %>"><% end %>
-  <label class="grow"><span class="visually-hidden">Text</span><input type="search" name="q" value="<%= params[:q] %>" placeholder="Filter <%= entity_label(entity).downcase %>…"></label>
-  <% if model == ::Request && m.agent_id %>
+  <label class="grow"><span class="visually-hidden">Text</span><input type="search" name="q" value="<%= params[:q] %>" placeholder="Filter <%= binder.name.downcase %>…"></label>
+  <% if binder.has?("assignment") && m.staff? %>
     <label class="toggle-chip"><input type="checkbox" name="mine" value="1" data-autosubmit <%== "checked" if @filters["mine"] %>><span>Assigned to me</span></label>
   <% end %>
-  <% unless @board || (entity == "clients" && @view == "active") %>
+  <% if binder.workflow? && @view != "board" %>
     <label><span class="visually-hidden">Status</span>
       <select name="status" data-autosubmit>
         <option value="">Any status</option>
-        <% model::STATUSES.each do |s| %><option value="<%= s %>" <%== "selected" if params[:status] == s %>><%= s.humanize %></option><% end %>
+        <% binder.status_list.each do |s| %><option value="<%= s %>" <%== "selected" if params[:status] == s %>><%= s.humanize %></option><% end %>
       </select>
     </label>
   <% end %>
-  <% if model == ::Request %>
-    <label><span class="visually-hidden">Priority</span>
-      <select name="priority" data-autosubmit>
-        <option value="">Any priority</option>
-        <% ::Request::PRIORITIES.each do |s| %><option value="<%= s %>" <%== "selected" if params[:priority] == s %>><%= s.humanize %></option><% end %>
-      </select>
-    </label>
+  <label><span class="visually-hidden">Priority</span>
+    <select name="priority" data-autosubmit>
+      <option value="">Any priority</option>
+      <% ::Record::PRIORITIES.each do |s| %><option value="<%= s %>" <%== "selected" if params[:priority] == s %>><%= s.humanize %></option><% end %>
+    </select>
+  </label>
+  <% if binder.tag_vocabulary.any? %>
     <label><span class="visually-hidden">Tag</span>
       <select name="tag" data-autosubmit>
         <option value="">Any tag</option>
-        <% ::Request::TAGS.each do |t| %><option value="<%= t %>" <%== "selected" if params[:tag] == t %>><%= t.humanize %></option><% end %>
+        <% binder.tag_vocabulary.each do |t| %><option value="<%= t %>" <%== "selected" if params[:tag] == t %>><%= t.humanize %></option><% end %>
       </select>
     </label>
   <% end %>
-  <% if m.admin? && model != ::Agent %>
-    <label><span class="visually-hidden"><%= model == ::Request ? "Assignee" : "Owner" %></span>
-      <select name="agent_id" data-autosubmit>
-        <option value=""><%= model == ::Request ? "Any assignee" : "Any owner" %></option>
-        <% ::Agent.visible_to(m).order(:name).each do |a| %><option value="<%= a.id %>" <%== "selected" if params[:agent_id] == a.id.to_s %>><%= a.name %></option><% end %>
+  <% if assignees.any? %>
+    <label><span class="visually-hidden">Assignee</span>
+      <select name="assignee_id" data-autosubmit>
+        <option value="">Any assignee</option>
+        <% assignees.each do |u| %><option value="<%= u.id %>" <%== "selected" if params[:assignee_id] == u.id.to_s %>><%= u.name %></option><% end %>
       </select>
     </label>
   <% end %>
@@ -59,7 +63,7 @@
   <% if @filters.except("view").any? %><a class="btn ghost" href="<%= path %>?<%= @filters["view"] ? "view=#{@filters["view"]}" : "all" %>">Clear</a><% end %>
 </form>
 
-<% if m.staff? && !@board %>
+<% if m.staff? && @view != "board" %>
 <details class="io">
   <summary>Import / export</summary>
   <div class="io-body">
@@ -71,7 +75,7 @@
       <label>Import CSV <input type="file" name="file" accept=".csv,text/csv" required></label>
       <button class="btn ghost">Import</button>
     </form>
-    <p class="hint">Columns: <code><%= Binders::CsvIO.columns(model).join(", ") %></code>. Rows match by id, then <%= model == ::Request ? "slug" : "email" %>.</p>
+    <p class="hint">Columns: <code><%= Binders::CsvIO.columns(binder).join(", ") %></code>. Rows match by id, then slug, then title.</p>
   </div>
 </details>
 <% end %>

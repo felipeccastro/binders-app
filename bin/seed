@@ -1,13 +1,16 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Fills a demo org. `bin/seed --reset` wipes the database first.
+# Fills a demo workspace: four connected binders with records that point at
+# each other, the way a small company would actually use them.
+# `bin/seed --reset` wipes the database first.
+#
 # Every account's password is password123:
 #   demo@example.com      admin, sees everything
-#   support@example.com   Support team member: sees help requests
-#   engineer@example.com  Engineering team member: sees bugs and features
-#   ana@example.com       team lead (support) with direct reports
-#   client@example.com    client portal for Harbor Coffee Co.
+#   ana@example.com       team member
+#   riley@example.com     team member
+#   kai@example.com       team member, with one record freshly assigned
+#   client@example.com    guest for Harbor Coffee Co.
 require_relative "../lib/binders"
 Binders::Database.connect!
 
@@ -15,88 +18,113 @@ Binders::Database.reset! if ARGV.include?("--reset")
 
 abort "Already seeded (demo@example.com exists). Use --reset to start over." if User.exists?(email: "demo@example.com")
 
+team = {}
+binders = {}
+
 ActiveRecord::Base.transaction do
   org = Org.create!(name: "Northwind Studio")
   demo = User.create!(name: "Demo User", email: "demo@example.com", phone: "+1 555 0100", password: "password123")
   Current.membership = Membership.create!(user: demo, org:, role: "admin")
-  admin = User.create!(name: "Morgan Reyes", email: "admin@example.com", password: "password123")
-  Membership.create!(user: admin, org:, role: "admin")
+  Membership.create!(user: User.create!(name: "Morgan Reyes", email: "admin@example.com", password: "password123"), org:, role: "admin")
 
-  team = {
-    ana: Agent.create!(org:, name: "Ana Lima", team_role: "support", email: "ana@example.com", phone: "+1 555 0101",
-                       bio: "Leads client support. Ten years running programs for **hospitality** and *retail* clients."),
-    riley: Agent.create!(org:, name: "Riley Park", team_role: "support", email: "support@example.com", phone: "+1 555 0102",
-                         bio: "First line for help requests."),
-    kai: Agent.create!(org:, name: "Kai Moreno", team_role: "engineering", email: "engineer@example.com", phone: "+1 555 0103",
-                       bio: "Ships fixes and features across client sites."),
-    sam: Agent.create!(org:, name: "Sam Okafor", team_role: "engineering", email: "sam@example.com", status: "away")
-  }
-  team[:riley].update!(report_to: team[:ana])
+  team[:ana] = User.create!(name: "Ana Lima", email: "ana@example.com", phone: "+1 555 0101", password: "password123")
+  team[:riley] = User.create!(name: "Riley Park", email: "riley@example.com", phone: "+1 555 0102", password: "password123")
+  team[:kai] = User.create!(name: "Kai Moreno", email: "kai@example.com", phone: "+1 555 0103", password: "password123")
+  team.each_value { Membership.create!(user: _1, org:, role: "member") }
 
-  { ana: "ana@example.com", riley: "support@example.com", kai: "engineer@example.com" }.each do |key, email|
-    user = User.create!(name: team[key].name, email:, password: "password123")
-    Membership.create!(user:, org:, role: "agent", agent: team[key])
+  Binders::Templates.starter_binders(org)
+  binders = ::Binder.where(org_id: org.id).index_by(&:slug)
+  clients, support, engineering, docs = binders.values_at("clients", "support", "engineering", "documentation")
+
+  make = lambda do |binder, title, status: nil, **attrs|
+    r = ::Record.create!(attrs.merge(org_id: org.id, binder_id: binder.id, title:))
+    r.update!(status:) if status && status != r.status
+    r
   end
 
-  clients = [
-    ["Harbor Coffee Co.", "active", :ana, "Priya Shah", "Three-location roaster refreshing packaging and site."],
-    ["Fieldnote Legal", "active", :riley, "Dan Morris", "Boutique firm with a calmer new website and intake forms."],
-    ["Juniper Clinics", "proposal", :ana, "Lee Park", "Regional clinics evaluating a patient comms overhaul."],
-    ["Atlas Outdoor", "lead", nil, "Rosa Diaz", "Inbound lead from the outdoor trade show."],
-    ["Demo Bakery", "onboarding", :riley, "Jo Baker", "Neighborhood bakery launching online preorders."],
-    ["Demo Dental", "qualified", nil, "Sam Molar", "Two-chair practice that wants a booking page."],
-    ["Copperline Bikes", "paused", :kai, "Theo Grant", "Paused e-commerce rebuild until spring."]
-  ].map do |name, status, owner, contact, desc|
-    domain = name.parameterize.split("-").first
-    c = Client.create!(org:, name:, agent: owner && team[owner], contact:, description: desc,
-                       email: "#{contact.split.first.downcase}@#{domain}.test", website: "#{domain}.test", phone: "+1 555 01#{rand(10..99)}")
-    Client::STATUSES.take_while { _1 != status }.drop(1).each { c.update!(status: _1) }
-    c.update!(status:)
-    c.onboarding_steps.limit(Client::STATUSES.index(status)).update_all(done: true)
-    c
-  end
-  by_name = clients.index_by(&:name)
+  # ── Clients ───────────────────────────────────────────────────────────────
+  harbor = make.call(clients, "Harbor Coffee Co.", status: "active", assignee: team[:ana], tags: "customer",
+                     email: "priya@harbor.test",
+                     body: "Three-location roaster refreshing packaging and site.\n\n" \
+                           "- **Contact** Priya Shah\n- **Phone** +1 555 0188\n- **Site** harbor.test")
+  fieldnote = make.call(clients, "Fieldnote Legal", status: "active", assignee: team[:riley], tags: "customer",
+                        email: "dan@fieldnote.test",
+                        body: "Boutique firm with a calmer new website and intake forms.\n\n- **Contact** Dan Morris")
+  juniper = make.call(clients, "Juniper Clinics", status: "proposal", assignee: team[:ana], tags: "prospect",
+                      email: "lee@juniper.test", body: "Regional clinics evaluating a patient comms overhaul.")
+  make.call(clients, "Atlas Outdoor", status: "lead", tags: "prospect", email: "rosa@atlas.test",
+            body: "Inbound lead from the outdoor trade show.")
+  bakery = make.call(clients, "Demo Bakery", status: "onboarding", assignee: team[:riley], tags: "customer",
+                     email: "jo@bakery.test", body: "Neighborhood bakery launching online preorders.")
+  make.call(clients, "Copperline Bikes", status: "paused", assignee: team[:kai], tags: "partner",
+            email: "theo@copperline.test", body: "Paused e-commerce rebuild until spring.")
 
-  [
-    ["Checkout fails on Safari", "Harbor Coffee Co.", :kai, "in_progress", "urgent", "bug"],
-    ["Subscription page for beans", "Harbor Coffee Co.", :kai, "triage", "high", "feature"],
-    ["How do I update the opening hours?", "Harbor Coffee Co.", :riley, "triage", "normal", "help"],
-    ["Intake form loses attachments", "Fieldnote Legal", nil, "triage", "high", "bug"],
-    ["Add a second attorney profile", "Fieldnote Legal", :riley, "backlog", "low", "help"],
-    ["Patient reminder texts", "Juniper Clinics", nil, "backlog", "normal", "feature"],
-    ["Preorder form for holidays", "Demo Bakery", :kai, "blocked", "high", "feature"],
-    ["Reset the admin password", "Demo Bakery", :riley, "done", "normal", "help"],
-    ["Menu PDF is blurry", "Demo Bakery", nil, "triage", "low", "bug"],
-    ["Booking page on mobile", "Demo Dental", :sam, "backlog", "normal", "feature"],
-    ["Old product pages still indexed", "Copperline Bikes", nil, "archived", "low", "bug"]
-  ].each do |title, client, assignee, status, priority, tags|
-    r = Request.create!(org:, title:, client: by_name[client], agent: assignee && team[assignee], priority:, tags:,
-                        description: "## Context\n#{title} for **#{client}**.\n\n- [x] Reproduced or scoped\n- [ ] Fix or deliver\n- [ ] Confirm with client")
-    r.update!(status:) unless status == "triage"
-    ["Investigate", "Do the work", "Confirm with client"].each_with_index { |t, i| r.tasks.create!(title: t, position: i, done: i.zero?) }
+  # ── Support, linked to the client who raised it ───────────────────────────
+  tickets = [
+    ["Checkout fails on Safari", harbor, team[:riley], "in_progress", "urgent", "bug"],
+    ["How do I update the opening hours?", harbor, team[:riley], "triage", "normal", "question"],
+    ["Subscription page for beans", harbor, team[:ana], "triage", "high", "feature_request"],
+    ["Intake form loses attachments", fieldnote, nil, "triage", "high", "bug"],
+    ["Add a second attorney profile", fieldnote, team[:riley], "triage", "low", "question"],
+    ["Patient reminder texts", juniper, nil, "triage", "normal", "feature_request"],
+    ["Preorder form for holidays", bakery, team[:ana], "blocked", "high", "feature_request"],
+    ["Reset the admin password", bakery, team[:riley], "resolved", "normal", "question"]
+  ].map do |title, client, assignee, status, priority, tags|
+    t = make.call(support, title, status:, assignee:, priority:, tags:, email: client.email,
+                  body: "## What they asked\n#{title} — raised by **#{client.title}**.\n\n" \
+                        "## Where we are\n- [x] Reproduced or scoped\n- [ ] Fixed or answered\n- [ ] Confirmed with them")
+    t.link_to!(client)
+    ["Reproduce", "Fix or answer", "Confirm with them"].each_with_index { |s, i| t.checklist_items.create!(title: s, position: i, done: i.zero?) }
+    t
   end
 
-  Request.update_all(assignee_seen_at: Time.current)
+  # ── Engineering, linked to the support record that asked for it ───────────
+  safari = make.call(engineering, "Safari sends an empty payment token", status: "in_progress", assignee: team[:kai],
+                     priority: "urgent", tags: "bug",
+                     body: "Third-party checkout drops the token when Safari blocks third-party storage.")
+  safari.link_to!(tickets[0])
+  subs = make.call(engineering, "Build subscription checkout", status: "backlog", assignee: team[:kai], tags: "feature",
+                   body: "Recurring orders for whole beans: plans, pauses and skips.")
+  subs.link_to!(tickets[2])
+  uploads = make.call(engineering, "Raise the upload limit to 25 MB", status: "review", assignee: team[:kai], tags: "improvement",
+                      body: "Intake forms silently drop files over 10 MB.")
+  uploads.link_to!(tickets[3])
 
-  client_user = User.create!(name: "Priya Shah", email: "client@example.com", password: "password123")
-  Membership.create!(user: client_user, org:, role: "client", client: by_name["Harbor Coffee Co."])
-  harbor = by_name["Harbor Coffee Co."]
-  harbor.messages.create!(org:, user: demo, direction: "outbound", body: "Hi Priya — we're on the Safari checkout issue now.", filter_verdict: "pass")
-  harbor.messages.create!(org:, user: client_user, direction: "inbound", body: "Thanks! It's our busiest weekend.", filter_verdict: "pass")
+  # ── Documentation, linked to what it explains ─────────────────────────────
+  hours = make.call(docs, "Changing your opening hours", tags: "guide",
+                    body: "1. Open **Settings → Locations**.\n2. Pick the location.\n3. Edit the hours and save.\n\n" \
+                          "Changes show on the site within a minute.")
+  hours.link_to!(tickets[1])
+  payments = make.call(docs, "Troubleshooting failed checkouts", tags: "troubleshooting",
+                       body: "Start with the browser. Safari with cross-site tracking prevention is the usual cause — " \
+                             "see the engineering record linked here.")
+  payments.link_to!(safari)
+  make.call(docs, "How we onboard a new client", tags: "procedure",
+            body: "Kickoff call → collect documents → sign agreement → set up billing → first deliverable.")
+
+  # ── A guest, on the same app as everyone else ─────────────────────────────
+  guest = User.create!(name: "Priya Shah", email: "client@example.com", password: "password123")
+  Membership.create!(user: guest, org:, role: "guest", record: harbor)
+  tickets[0].comments.create!(org_id: org.id, user: demo, kind: "email_out", body: "Hi Priya — we're on the Safari checkout issue now.", filter_verdict: "pass")
+  tickets[0].comments.create!(org_id: org.id, user: guest, kind: "email_in", body: "Thanks! It's our busiest weekend.", filter_verdict: "pass")
+
+  ::Record.update_all(assignee_seen_at: Time.current)
 end
 
 # A fresh assignment with a comment (outside the seed transaction so it's
 # recorded like a real one), so the "assigned to you" highlight shows.
 Current.membership = User.find_by!(email: "demo@example.com").memberships.first
-Binders::Actions.run(:assign_request, Current.membership,
-                     request_id: Request.find_by!(title: "Intake form loses attachments").id,
-                     agent_id: Agent.find_by!(name: "Kai Moreno").id,
+Binders::Actions.run(:assign_record, Current.membership,
+                     record_id: ::Record.find_by!(title: "Intake form loses attachments").id,
+                     assignee_id: User.find_by!(email: "kai@example.com").id,
                      comment: "Dan says it happens with PDFs over 10 MB — can you take a look today?")
 
 puts <<~DONE
-  Seeded Northwind Studio. Password for everyone: password123
+  Seeded Northwind Studio: #{::Binder.count} binders, #{::Record.count} records, #{RecordLink.count} links.
+  Password for everyone: password123
     demo@example.com      admin
-    support@example.com   Support (help requests)
-    engineer@example.com  Engineering (bugs & features)
-    client@example.com    client portal
+    ana@example.com       team member
+    riley@example.com     team member
+    kai@example.com       team member (one record freshly assigned)
+    client@example.com    guest for Harbor Coffee Co.
 DONE

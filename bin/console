@@ -1,16 +1,16 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# A REPL with every entity loaded. Examples:
+# A REPL with the whole domain loaded. Examples:
 #
-#   Client.where(status: "lead").count
-#   Request.unresolved.where(priority: "urgent").pluck(:title)
-#   Agent.find_by(name: "Ana Lima").clients
-#   as "admin@example.com"                 # act as someone (scopes + actions)
-#   visible(Client).count                  # what that person can see
-#   run :create_agent, name: "Bo Chen"     # any registered action
-#   search "logo"                          # full-text search
-#   sql "SELECT status, count(*) FROM clients GROUP BY 1"
+#   Binder.pluck(:name)
+#   Record.unresolved.where(priority: "urgent").pluck(:title)
+#   Record.find_by(title: "Harbor Coffee Co.").linked_records
+#   as "admin@example.com"                      # act as someone (scopes + actions)
+#   visible(Record).count                       # what that person can see
+#   run :create_record, binder_id: 1, title: "Acme"
+#   search "coffee"
+#   sql "SELECT status, count(*) FROM records GROUP BY 1"
 require_relative "../lib/binders"
 require "irb"
 
@@ -30,14 +30,15 @@ module ConsoleHelpers
   def run(action, **params) = Binders::Actions.run(action, me, params)
   def search(q) = Binders::Search.query(me, q).map { "#{_1.kind}: #{_1.record.to_label}" }
   def sql(query) = ActiveRecord::Base.connection.select_all(query).to_a
-  def entities = Binders::ENTITIES
+  def binders = ::Binder.visible_to(me).map { "#{_1.slug}: #{_1.records.size} records" }
   def actions = Binders::Actions::REGISTRY.values.map { "#{_1.name} — #{_1.description}" }
+  def templates = Binders::Templates.all.map { "#{_1.key}: #{_1.name}" }
 end
 include ConsoleHelpers
 
 puts "Binders console · #{Binders::Database.url.sub(/:[^:@\/]+@/, ":***@")}"
-puts "Entities: #{Binders::ENTITIES.values.map(&:name).join(", ")} (+ User, Org, Membership, Task, Event, Message…)"
-puts "Helpers: as, me, visible, run, search, sql, actions"
+puts "Models: Binder, Record, RecordLink, ChecklistItem, Comment, User, Org, Membership, Event, Attachment"
+puts "Helpers: as, me, visible, run, search, sql, binders, actions, templates"
 if (admin = Membership.find_by(role: "admin"))
   Current.membership = admin
   puts "Acting as #{admin.user.email} (admin). Use `as \"email\"` to switch."

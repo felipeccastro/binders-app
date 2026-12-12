@@ -4,5 +4,5 @@
   <% if @link %><a href="<%= @link %>">Open →</a><% end %>
 </done-note>
 <% if @records %>
-  <%== partial :record_list, entity: nil, records: @records %>
+  <%== partial :record_list, binder: nil, records: @records %>
 <% end %>

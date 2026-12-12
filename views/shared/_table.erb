@@ -1,0 +1,40 @@
+<%# The table presentation: the same records, denser, sortable by column. %>
+<% sort = ->(key, label) {
+     current = @filters["order"] == key
+     href = "#{binder.link}?#{Rack::Utils.build_query(@filters.merge("order" => key))}"
+     %(<a href="#{href}"#{' aria-current="true"' if current}>#{label}</a>)
+   } %>
+<% if records.empty? %>
+  <p class="empty">Nothing here yet.</p>
+<% else %>
+<div class="table-wrap">
+  <table class="records-table">
+    <thead>
+      <tr>
+        <th scope="col"><%== sort.call("title", binder.unit.humanize) %></th>
+        <% if binder.workflow? %><th scope="col">Status</th><% end %>
+        <th scope="col">Priority</th>
+        <% if binder.tag_vocabulary.any? %><th scope="col">Tags</th><% end %>
+        <% if binder.has?("assignment") %><th scope="col">Assignee</th><% end %>
+        <% if binder.has?("scheduling") %><th scope="col"><%== sort.call("due", "Due") %></th><% end %>
+        <th scope="col"><%== sort.call("updated", "Updated") %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% records.each do |r| %>
+        <tr class="<%= "fresh" if fresh?(r) %>">
+          <th scope="row"><a href="<%= r.link %>"><%= r.title %></a></th>
+          <% if binder.workflow? %><td><%== status_pill(r.status, binder:) %></td><% end %>
+          <td><%== status_pill(r.priority, "priority") %></td>
+          <% if binder.tag_vocabulary.any? %>
+            <td><% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %></td>
+          <% end %>
+          <% if binder.has?("assignment") %><td><%= r.assignee&.name || "—" %></td><% end %>
+          <% if binder.has?("scheduling") %><td><%= r.due_on&.strftime("%b %-d, %Y") || "—" %></td><% end %>
+          <td class="muted"><%== ago(r.updated_at) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>
+<% end %>

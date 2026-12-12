@@ -1,0 +1,49 @@
+<%# Internal comments and emails in one thread: an email is marked as one, and
+    outgoing email goes through the communications filter first. %>
+<% if comments.empty? %>
+  <p class="empty">No comments yet.</p>
+<% else %>
+<ol class="thread">
+  <% comments.each do |c| %>
+    <% mine = m.guest? ? c.inbound? : !c.inbound? %>
+    <li class="<%= mine ? "mine" : "theirs" %><%= " held" if c.held? %>">
+      <div class="bubble"><%== md(c.body) %></div>
+      <small>
+        <%= c.user&.name %> · <%== ago(c.created_at) %>
+        <% if c.email? %> · <status-pill data-kind="badge" data-value="email">Email</status-pill><% end %>
+        <% if m.staff? && c.filter_verdict && c.filter_verdict != "pass" %>
+          · <status-pill data-kind="badge" data-value="<%= c.filter_verdict %>"><%= c.held? ? "Held" : "Flagged" %></status-pill> <%= c.filter_note %>
+        <% end %>
+      </small>
+      <% if m.staff? && c.held? %>
+        <form method="post" action="/comments/<%= c.id %>/release" class="inline-form"><%== csrf_field %><button class="link-btn">Send anyway</button></form>
+      <% end %>
+    </li>
+  <% end %>
+</ol>
+<% end %>
+
+<% if record.binder.has?("comments") %>
+<form class="message-form" method="post" action="<%= record.link %>/comments">
+  <%== csrf_field %>
+  <label class="visually-hidden" for="c-body">Comment</label>
+  <textarea id="c-body" name="body" rows="2" placeholder="<%= m.guest? ? "Write to the team…" : "Add a comment — the team will be notified" %>" required></textarea>
+  <button class="btn primary">Comment</button>
+</form>
+<% end %>
+
+<% if m.staff? && record.binder.has?("email") %>
+<details class="io">
+  <summary>Send an email</summary>
+  <div class="io-body">
+    <p class="hint">Outgoing email passes a communications filter: card numbers, credentials and risky promises are held for a second look.</p>
+    <form class="message-form" method="post" action="<%= record.link %>/emails">
+      <%== csrf_field %>
+      <label class="visually-hidden" for="e-body">Email <%= record.to_label %></label>
+      <textarea id="e-body" name="body" rows="3" placeholder="Write to <%= record.email.presence || record.to_label %>…" required></textarea>
+      <label class="check"><input type="checkbox" name="confirm" value="yes"> Send anyway if flagged</label>
+      <button class="btn primary">Send email</button>
+    </form>
+  </div>
+</details>
+<% end %>

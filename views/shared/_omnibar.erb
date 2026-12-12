@@ -18,15 +18,18 @@
         </button>
       </div>
       <% if size == "hero" %>
+        <% example = binders.first %>
         <p class="omni-hint">
           <% if m.staff? %>
-            <button type="button" data-fill="last 10 clients">last 10 clients</button>
-            <button type="button" data-fill="urgent requests">urgent requests</button>
-            <button type="button" data-fill="add team member ">add team member</button>
+            <button type="button" data-fill="open records">open records</button>
+            <% if example %>
+              <button type="button" data-fill="last 10 <%= example.name.downcase %>"><%= "last 10 #{example.name.downcase}" %></button>
+              <button type="button" data-fill="<%= example.name.downcase %> by status"><%= "#{example.name.downcase} by status" %></button>
+            <% end %>
+            <button type="button" data-fill="new binder ">new binder</button>
             <span>· drop a CSV to import</span>
           <% else %>
-            <button type="button" data-fill="open requests">open requests</button>
-            <button type="button" data-fill="new request ">new request</button>
+            <button type="button" data-fill="open records">open records</button>
           <% end %>
         </p>
       <% end %>

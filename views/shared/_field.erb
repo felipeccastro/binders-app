@@ -1,27 +1,32 @@
 <% name = locals[:name] || f.name.to_s %>
 <% fid = "f-#{name.to_s.gsub(/[^A-Za-z0-9_-]/, "-")}-#{SecureRandom.hex(3)}" %>
-<% value = (f.name == :priority ? "normal" : f.options.first) if value.blank? && f.type == :select && %i[status priority].include?(f.name) %>
+<% options = Array(f.options) %>
+<% value = "normal" if value.blank? && f.name == :priority %>
 <% wide = %i[markdown text].include?(f.type) %>
 <div class="field<%= " wide" if wide %>" data-type="<%= f.type %>">
   <label for="<%= fid %>"><%= f.label %><% if f.required %> <span class="req" aria-hidden="true">*</span><% end %></label>
   <% case f.type %>
   <% when :select %>
-    <select id="<%= fid %>" name="<%= name %>" <%== "required" if f.required %>>
-      <% unless f.required %><option value="">—</option><% end %>
-      <% f.options.each do |o| %><option value="<%= o %>" <%== "selected" if value.to_s == o %>><%= o.humanize %></option><% end %>
-    </select>
+    <% if options.any? %>
+      <select id="<%= fid %>" name="<%= name %>" <%== "required" if f.required %>>
+        <% unless f.required %><option value="">—</option><% end %>
+        <% options.each do |o| %><option value="<%= o %>" <%== "selected" if value.to_s == o %>><%= o.humanize %></option><% end %>
+      </select>
+    <% else %>
+      <input id="<%= fid %>" name="<%= name %>" value="<%= value %>" <%== "required" if f.required %>>
+    <% end %>
   <% when :ref %>
     <select id="<%= fid %>" name="<%= name %>" <%== "required" if f.required %>>
       <option value="">—</option>
       <% ref_options(f, value).each do |r| %><option value="<%= r.id %>" <%== "selected" if value.to_s == r.id.to_s %>><%= r.to_label %></option><% end %>
     </select>
   <% when :tags %>
-    <% if f.options %>
+    <% if options.any? %>
       <% chosen = value.to_s.split(",").map(&:strip) %>
       <fieldset class="chips" id="<%= fid %>">
         <legend class="visually-hidden"><%= f.label %></legend>
         <input type="hidden" name="<%= name %>[]" value="">
-        <% f.options.each do |o| %>
+        <% options.each do |o| %>
           <label class="chip" data-tag="<%= o %>"><input type="checkbox" name="<%= name %>[]" value="<%= o %>" <%== "checked" if chosen.include?(o) %>><span><%= o.humanize %></span></label>
         <% end %>
       </fieldset>
@@ -36,7 +41,7 @@
     <textarea id="<%= fid %>" name="<%= name %>" rows="4" <%== "required" if f.required %>><%= value %></textarea>
   <% else %>
     <% type = { email: "email", tel: "tel", date: "date" }.fetch(f.type, "text") %><%# url stays text so bare domains like example.com are fine %>
-    <input id="<%= fid %>" name="<%= name %>" type="<%= type %>" <%== 'inputmode="url" autocapitalize="off"' if f.type == :url %> value="<%= value %>" <%== "required" if f.required %> <%== %(placeholder="#{f.type == :tags ? "comma, separated" : ""}") if f.type == :tags %>>
+    <input id="<%= fid %>" name="<%= name %>" type="<%= type %>" <%== 'inputmode="url" autocapitalize="off"' if f.type == :url %> value="<%= value %>" <%== "required" if f.required %>>
   <% end %>
   <% if f.hint %><small class="hint"><%= f.hint %></small><% end %>
 </div>

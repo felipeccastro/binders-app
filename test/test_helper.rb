@@ -43,7 +43,7 @@ class JourneyTest < Minitest::Test
   def sign_up(name: "Morgan Reyes", email: "morgan@example.com", org: "Northwind Studio")
     get "/signup"
     post_form "/signup", name:, email:, org:, password: "password123"
-    follow_redirect!
+    follow_redirect! while last_response.redirect?
     assert last_response.ok?, "sign up failed: #{html[0, 400]}"
   end
 
@@ -52,7 +52,7 @@ class JourneyTest < Minitest::Test
     get "/login"
     post_form("/login", email:, password:)
     assert_equal 302, last_response.status, "sign in failed for #{email}: #{html[0, 300]}"
-    follow_redirect!
+    follow_redirect! while last_response.redirect?
     assert last_response.ok?, "sign in failed for #{email}"
   end
 
@@ -60,13 +60,23 @@ class JourneyTest < Minitest::Test
 
   def flash_text = html[%r{<flash-note[^>]*>(.*?)</flash-note>}m, 1].to_s
 
-  # Emails an invite from a record page and returns the token from the email.
-  def invite(path, email, **extra)
-    get path
-    post_form "#{path}/invite", { email: }.merge(extra)
-    follow_redirect!
+  # Invites a team member and returns the token from the email they got.
+  def invite_member(name, email, role: "member")
+    post_form("/actions/invite_member", name: name, email: email, role: role)
+    follow_redirect! while last_response.redirect?
     invite_token(email)
   end
+
+  # Invites a guest from a record page, the way an admin would.
+  def invite_guest(record, email)
+    get record.link
+    post_form("#{record.link}/invite", email: email)
+    follow_redirect! while last_response.redirect?
+    invite_token(email)
+  end
+
+  def binder(slug) = ::Binder.find_by!(slug: slug)
+  def record(title) = ::Record.find_by!(title: title)
 
   def invite_token(email)
     mail = Binders::Mailer.deliveries.reverse.find { _1.to == email } || flunk("no email to #{email}")
@@ -79,13 +89,12 @@ class JourneyTest < Minitest::Test
     get "/invite/#{token}"
     assert last_response.ok?, "invite link failed"
     post_form("/invite/#{token}", password:)
-    follow_redirect!
-    follow_redirect! if last_response.redirect?
+    follow_redirect! while last_response.redirect?
   end
 
   def mails_to(email) = Binders::Mailer.deliveries.select { _1.to == email }
 
-  # Lists redirect to remembered/default filters; land on the real page.
+  # Binder pages redirect to remembered filters; land on the real page.
   def visit(path)
     get path
     follow_redirect! while last_response.redirect?
