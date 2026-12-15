@@ -69,8 +69,10 @@ ActiveRecord::Base.transaction do
     ["Patient reminder texts", juniper, nil, "triage", "normal", "feature_request"],
     ["Preorder form for holidays", bakery, team[:ana], "blocked", "high", "feature_request"],
     ["Reset the admin password", bakery, team[:riley], "resolved", "normal", "question"]
-  ].map do |title, client, assignee, status, priority, tags|
+  ].map.with_index do |(title, client, assignee, status, priority, tags), i|
+    # Due dates spread across this month, so the calendar has something on it.
     t = make.call(support, title, status:, assignee:, priority:, tags:, email: client.email,
+                  due_on: Date.current.beginning_of_month + (i * 3 + 2),
                   body: "## What they asked\n#{title} — raised by **#{client.title}**.\n\n" \
                         "## Where we are\n- [x] Reproduced or scoped\n- [ ] Fixed or answered\n- [ ] Confirmed with them")
     t.link_to!(client)
