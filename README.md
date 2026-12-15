@@ -68,6 +68,7 @@ Every seeded account uses the password `password123`:
 - **Binders you create in seconds.** Type a name. A type suggests the rest — a *work* binder opens as a board with Backlog → In progress → Done, everything else starts as a plain list you can add statuses to later. A brand-new workspace arrives with a few example binders (Clients, Support, Engineering, Documentation) so there is something to look at before anyone has typed anything.
 - **Six presentations, one list.** List, board, table, calendar, gallery and markdown are the same records seen differently, picked from one dropdown. A binder only offers what it can draw: no workflow, no board to put columns in; no scheduling, no calendar to place anything on. Drag a card by its grip to another column to change its status, or within a column to reprioritize; the list view reorders the same way. The gallery leads each record with its first image, and the markdown view reads the whole binder as one document, top to bottom.
 - **Templates that belong to a tag.** Give the *bug* tag the questions a bug should answer, and every bug starts with them. The template is applied when the record is created — through the form, the omnibar, a CSV import or the AI — and the new-record dialog fills itself in as soon as you pick the tag, so you can see what you are getting. Admins write them at `/b/:binder/templates`, one per tag in the binder's vocabulary.
+- **A selection is a list, not a mode.** On a list or a table every row carries a checkbox and the whole presentation is one form: tick some (or all), then set a status, add a tag, assign them or move them to another binder in one go. A move is governed by the binder the records land in — a status or a tag it doesn't use is left behind — and a batch is all or nothing, so a record the change doesn't suit takes the whole thing down rather than leaving half of it applied.
 - **Assignment with a comment.** *Assign* opens a dialog where you pick a team member and add a note. They get an email with the note and are subscribed to the record. Until they open it, the record glows on their board and list with "Assigned to you" and the comment. That highlight replaces in-app notifications.
 - **Subscriptions.** Anyone can subscribe to a record and gets an email when its status changes, unless they made the change themselves. Creators and assignees are subscribed automatically.
 - **Binders remember you.** Each binder keeps the filters and view you last used, and `/` opens the last binder you were in. The tile dashboard is always at `/dashboard`, linked from the logo.
@@ -119,7 +120,7 @@ ruby -Itest test/journeys_test.rb
 DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ```
 
-The 26 journeys cover:
+The 27 journeys cover:
 
 - an admin setting up a workspace and working a record end to end: a binder from the omnibar, a record with an embedded upload, tags checked against the binder's vocabulary, status history, a checklist, a link read from both ends, filtered export and a round-trip import
 - a binder with no workflow behaving as a plain collection, and becoming a board when statuses are added
@@ -129,6 +130,7 @@ The 26 journeys cover:
 - a filtered binder exported as one Markdown document
 - capabilities gating the sections a binder shows, and refusing the actions it doesn't use
 - remembered filters and views, the last binder becoming home, and list, board and table
+- a selection tagged, moved to another binder and refused when the change doesn't suit it
 - drag-and-drop reordering and moving cards between columns
 - invites by email with roles, assignment with a comment, the "assigned to you" highlight, subscription emails, and deactivating and reactivating a team member
 - a guest seeing their record and what's linked to it and nothing else, raising something new, and writing back

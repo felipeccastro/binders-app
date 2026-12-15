@@ -254,6 +254,49 @@ class BinderViewsTest < JourneyTest
     refute_includes_text "## Finished thing", "the filter applies to the document too"
   end
 
+  def test_bulk_operations_change_a_whole_selection_at_once
+    bug, done = record("Open bug"), record("Finished thing")
+
+    # A list hands its rows to one form: tick, pick, Apply.
+    visit "#{@support.link}?view=list"
+    assert_includes_text %(action="/actions/bulk_update")
+    assert_includes_text %(name="ids[]" value="#{bug.id}")
+    assert_includes_text "Nothing selected"
+
+    post_form "/actions/bulk_update", ids: [bug.id, done.id], add_tags: "question", status: "in_progress"
+    follow_redirect! while last_response.redirect?
+    assert_equal "in_progress", bug.reload.status
+    assert_equal "in_progress", done.reload.status
+    assert_equal %w[bug question], bug.tag_list.sort, "a tag is added to what is already there"
+    assert_equal ["question"], done.tag_list
+
+    # A tag outside the binder's vocabulary is refused for a batch as it is for
+    # one record, and nothing is half-applied.
+    post_form "/actions/bulk_update", ids: [bug.id, done.id], add_tags: "nonsense"
+    assert_equal 403, last_response.status
+    assert_equal %w[bug question], bug.reload.tag_list.sort
+
+    # Moving takes the records to another binder, which owns the vocabulary
+    # they arrive with: Engineering has no "question" tag of its own.
+    post_form "/actions/bulk_update", ids: [bug.id, done.id], to_binder_id: binder("engineering").id
+    follow_redirect! while last_response.redirect?
+    assert_includes_text "Moved 2 records to Engineering"
+    assert_equal "engineering", bug.reload.binder.slug
+    assert_equal ["bug"], bug.tag_list, "a tag the new binder doesn't use is left behind"
+    assert_equal "in_progress", bug.status, "a status Engineering also uses comes along"
+    assert_equal "moved", bug.events.first.kind
+    assert_includes bug.events.first.sentence, "moved from Support to Engineering"
+
+    # A binder with no workflow has no status to give them.
+    post_form "/actions/bulk_update", ids: [bug.id], to_binder_id: binder("documentation").id
+    follow_redirect! while last_response.redirect?
+    assert_nil bug.reload.status
+    assert_empty bug.tag_list
+
+    post_form "/actions/bulk_update", ids: [], add_tags: "feature"
+    assert_equal 422, last_response.status
+  end
+
   def test_drag_and_drop_reorders_and_moves_between_columns
     bug, done = record("Open bug"), record("Finished thing")
     visit "#{@support.link}?view=board"

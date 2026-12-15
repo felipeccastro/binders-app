@@ -1,0 +1,40 @@
+<%# Bulk operations: whatever is ticked in the list below, changed in one go.
+    Without JavaScript it is a plain form — tick, pick, Apply. %>
+<bulk-bar class="bulk-bar">
+  <label class="bulk-all"><input type="checkbox" data-select-all><span>All</span></label>
+  <output class="bulk-count" aria-live="polite">Nothing selected</output>
+  <% if binder.workflow? %>
+    <label><span class="visually-hidden">Status</span>
+      <select name="status">
+        <option value="">Status…</option>
+        <% binder.status_list.each do |s| %><option value="<%= s %>"><%= s.humanize %></option><% end %>
+      </select>
+    </label>
+  <% end %>
+  <% if binder.tag_vocabulary.any? %>
+    <label><span class="visually-hidden">Add a tag</span>
+      <select name="add_tags">
+        <option value="">Add tag…</option>
+        <% binder.tag_vocabulary.each do |t| %><option value="<%= t %>"><%= t.humanize %></option><% end %>
+      </select>
+    </label>
+  <% end %>
+  <% if binder.has?("assignment") %>
+    <label><span class="visually-hidden">Assign to</span>
+      <select name="assignee_id">
+        <option value="">Assign to…</option>
+        <% ::User.visible_to(m).order(:name).each do |u| %><option value="<%= u.id %>"><%= u.name %></option><% end %>
+      </select>
+    </label>
+  <% end %>
+  <% elsewhere = binders.reject { _1.id == binder.id } %>
+  <% if elsewhere.any? %>
+    <label><span class="visually-hidden">Move to</span>
+      <select name="to_binder_id">
+        <option value="">Move to…</option>
+        <% elsewhere.each do |b| %><option value="<%= b.id %>"><%= b.name %></option><% end %>
+      </select>
+    </label>
+  <% end %>
+  <button class="btn primary small" data-apply>Apply</button>
+</bulk-bar>

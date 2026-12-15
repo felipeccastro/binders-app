@@ -89,6 +89,7 @@ module Binders
       elsif params["binder"].present? then binder_from(m, params["binder"])
       elsif params["id"].present? then find(m, "records", params["id"])&.binder
       elsif params["record_id"].present? then find(m, "records", params["record_id"])&.binder
+      elsif params["ids"].present? then find(m, "records", Array(params["ids"]).join(",").split(",").first.to_s.strip)&.binder
       end
     end
 
@@ -274,6 +275,57 @@ module Binders
       p = p.slice(:title, :body) if m.guest?
       r.update!(p)
       Result.ok("Updated #{r.title}", record: r)
+    end
+
+    # Bulk operations: one change applied to a tick-list of records. The fields
+    # come from the binder the selection is in, so a status or a tag is held to
+    # the same vocabulary a single edit would be. It is all or nothing: a record
+    # the change doesn't suit takes the whole batch down rather than leaving
+    # half of it applied.
+    define :bulk_update, title: "Change several records", roles: %w[admin member],
+                         description: "Apply a status, priority, assignee or tag to every selected record, or move them to another binder",
+                         params: ->(binder) {
+                           [field(:ids, required: true, label: "Records", hint: "comma-separated record ids"),
+                            field(:status, :select, options: binder&.status_list.presence),
+                            field(:priority, :select, options: ::Record::PRIORITIES),
+                            field(:assignee_id, :ref, to: "User", label: "Assign to"),
+                            field(:add_tags, :tags, options: binder&.tag_vocabulary.presence, label: "Add tags"),
+                            field(:remove_tags, :tags, options: binder&.tag_vocabulary.presence, label: "Remove tags"),
+                            field(:to_binder_id, :ref, to: "Binder", label: "Move to")]
+                         } do |m, p|
+      ids = Listed.split(p[:ids]).map(&:to_i).uniq
+      records = ::Record.visible_to(m).where(id: ids).includes(:binder).to_a
+      raise ArgumentError, "Select some records first" if records.empty?
+      target = p[:to_binder_id] && ::Binder.visible_to(m).find(p[:to_binder_id])
+      add = Listed.split(Listed.normalize(p[:add_tags]))
+      drop = Listed.split(Listed.normalize(p[:remove_tags]))
+      source = records.first.binder
+      changed = 0
+
+      records.each do |r|
+        from = r.binder
+        binder = target || from
+        attrs = {}
+        attrs[:priority] = p[:priority] if p[:priority]
+        attrs[:assignee_id] = p[:assignee_id] if p[:assignee_id] && binder.has?("assignment")
+        attrs[:status] = p[:status] if p[:status] && binder.status_list.include?(p[:status])
+        tags = r.tag_list + add - drop
+        if target && target.id != from.id
+          attrs[:binder_id] = target.id
+          # The binder a record lands in owns its vocabulary: a status or a tag
+          # it doesn't use can't come along.
+          attrs[:status] = nil unless target.status_list.include?(attrs.fetch(:status, r.status))
+          tags &= target.tag_vocabulary if target.tag_vocabulary.any?
+        end
+        attrs[:tags] = tags.uniq.join(", ") if tags.uniq != r.tag_list
+        next if attrs.empty?
+        r.update!(attrs)
+        r.log_event("moved", from: from.name, to: target.name) if attrs[:binder_id]
+        changed += 1
+      end
+
+      what = "#{changed} #{"record".pluralize(changed)}"
+      Result.ok(target ? "Moved #{what} to #{target.name}" : "Updated #{what}", link: (target || source).link)
     end
 
     define :assign_record, title: "Assign record", description: "Assign a record to a team member, with a comment for them",

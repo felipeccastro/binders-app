@@ -11,6 +11,7 @@
   <table class="records-table">
     <thead>
       <tr>
+        <% if locals[:select] %><th scope="col" class="pick"><span class="visually-hidden">Select</span></th><% end %>
         <th scope="col"><%== sort.call("title", binder.unit.humanize) %></th>
         <% if binder.workflow? %><th scope="col">Status</th><% end %>
         <th scope="col">Priority</th>
@@ -23,6 +24,9 @@
     <tbody>
       <% records.each do |r| %>
         <tr class="<%= "fresh" if fresh?(r) %>">
+          <% if locals[:select] %>
+            <td class="pick"><label><input type="checkbox" name="ids[]" value="<%= r.id %>"><span class="visually-hidden">Select <%= r.title %></span></label></td>
+          <% end %>
           <th scope="row"><a href="<%= r.link %>"><%= r.title %></a></th>
           <% if binder.workflow? %><td><%== status_pill(r.status, binder:) %></td><% end %>
           <td><%== status_pill(r.priority, "priority") %></td>

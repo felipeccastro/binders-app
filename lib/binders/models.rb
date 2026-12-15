@@ -535,6 +535,7 @@ class Event < ApplicationRecord
     case kind
     when "status" then "moved from #{from_value&.humanize&.downcase || "—"} to #{to_value&.humanize&.downcase}"
     when "assigned" then [to_value ? "assigned to #{to_value}" : "unassigned from #{from_value}", note.presence && "— “#{note}”"].compact.join(" ")
+    when "moved" then "moved from #{from_value} to #{to_value}"
     when "linked" then "linked to #{to_value}"
     when "unlinked" then "unlinked from #{from_value}"
     else note.presence || kind.humanize

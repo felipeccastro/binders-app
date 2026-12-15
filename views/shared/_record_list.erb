@@ -1,10 +1,13 @@
 <% if records.empty? %>
   <p class="empty"><%= locals[:empty] || "Nothing here yet." %></p>
 <% else %>
-<record-list<%== %( data-reorder="#{locals[:binder].link}/reorder") if locals[:sortable] && locals[:binder] %>>
+<record-list<%== %( data-reorder="#{locals[:binder].link}/reorder") if locals[:sortable] && locals[:binder] %><%== " data-select" if locals[:select] %>>
   <% records.each do |r| %>
     <% rb = r.is_a?(::Record) ? r.binder : nil %>
     <div class="record-row<%= " fresh" if fresh?(r) %>" data-kind="<%= r.try(:kind) || "general" %>" data-id="<%= r.id %>">
+      <% if locals[:select] %>
+        <label class="row-pick"><input type="checkbox" name="ids[]" value="<%= r.id %>"><span class="visually-hidden">Select <%= r.to_label %></span></label>
+      <% end %>
       <a class="row-main" href="<%= r.link %>">
         <strong><%= r.to_label %><% if fresh?(r) %> <span class="fresh-tag">Assigned to you</span><% end %></strong>
         <span class="row-meta">

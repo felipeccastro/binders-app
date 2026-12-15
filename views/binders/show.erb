@@ -1,15 +1,29 @@
 <%== partial :list_tools, binder: @binder %>
-<% case @view %>
-<% when "board" %>
-  <%== partial :board, binder: @binder, columns: (@filters["status"].presence ? [@filters["status"]] : @binder.status_list), records: @records %>
-<% when "table" %>
-  <%== partial :table, binder: @binder, records: @records %>
-<% when "calendar" %>
-  <%== partial :calendar, binder: @binder, records: @records %>
-<% when "gallery" %>
-  <%== partial :gallery, binder: @binder, records: @records %>
-<% when "markdown" %>
-  <%== partial :document, binder: @binder, records: @records %>
+<%# A list or a table can be worked on in bulk: the rows carry a checkbox and
+    the whole thing is one form. The other presentations are for reading. %>
+<% if @bulk %>
+  <form method="post" action="/actions/bulk_update" class="bulk-form">
+    <%== csrf_field %>
+    <%== partial :bulk_bar, binder: @binder %>
+    <% if @view == "table" %>
+      <%== partial :table, binder: @binder, records: @records, select: true %>
+    <% else %>
+      <%== partial :record_list, binder: @binder, records: @records, sortable: m.staff?, select: true %>
+    <% end %>
+  </form>
 <% else %>
-  <%== partial :record_list, binder: @binder, records: @records, sortable: m.staff? %>
+  <% case @view %>
+  <% when "board" %>
+    <%== partial :board, binder: @binder, columns: (@filters["status"].presence ? [@filters["status"]] : @binder.status_list), records: @records %>
+  <% when "table" %>
+    <%== partial :table, binder: @binder, records: @records %>
+  <% when "calendar" %>
+    <%== partial :calendar, binder: @binder, records: @records %>
+  <% when "gallery" %>
+    <%== partial :gallery, binder: @binder, records: @records %>
+  <% when "markdown" %>
+    <%== partial :document, binder: @binder, records: @records %>
+  <% else %>
+    <%== partial :record_list, binder: @binder, records: @records, sortable: m.staff? %>
+  <% end %>
 <% end %>

@@ -1,6 +1,7 @@
 // Binders — one script, no build step. Every feature degrades to plain forms
 // and links when JavaScript is off. Custom elements:
 //   <omni-bar>   search-as-you-type, commands rendered inline, file drop, collapse
+//   <bulk-bar>   select-all and a live count for bulk operations
 //   <md-editor>  Markdown write/preview with image drop & paste
 //   <tab-nav>    horizontal section nav for detail pages
 //   <drop-zone>  drag-and-drop file inputs
@@ -408,7 +409,7 @@ function sortable(root, { items, containers, statusOf }) {
 
   root.addEventListener("pointerdown", (e) => {
     const item = e.target.closest(items);
-    if (!item || e.button > 0 || e.target.closest("button, input, select, textarea, form")) return;
+    if (!item || e.button > 0 || e.target.closest("button, input, select, textarea, label, form")) return;
     press = { item, x: e.clientX, y: e.clientY, touch: e.pointerType !== "mouse" };
     if (press.touch) press.timer = setTimeout(start, 280);
   });
@@ -458,6 +459,40 @@ class RecordList extends HTMLElement {
   }
 }
 customElements.define("record-list", RecordList);
+
+// ── Bulk operations ───────────────────────────────────────────────────────
+//    The list below is the selection. Select-all, a live count, and nothing
+//    to apply until something is ticked. Without this the form still works.
+
+class BulkBar extends HTMLElement {
+  connectedCallback() {
+    this.form = this.closest("form");
+    if (!this.form) return;
+    this.all = this.querySelector("[data-select-all]");
+    this.count = this.querySelector(".bulk-count");
+    this.apply = this.querySelector("[data-apply]");
+    this.all?.addEventListener("change", () => {
+      this.boxes().forEach((b) => { b.checked = this.all.checked; });
+      this.sync();
+    });
+    this.form.addEventListener("change", (e) => { if (e.target.name === "ids[]") this.sync(); });
+    this.sync();
+  }
+
+  boxes() { return [...this.form.querySelectorAll('input[name="ids[]"]')]; }
+
+  sync() {
+    const boxes = this.boxes(), picked = boxes.filter((b) => b.checked).length;
+    this.count.textContent = picked ? `${picked} selected` : "Nothing selected";
+    this.apply.disabled = !picked;
+    this.toggleAttribute("data-active", picked > 0);
+    if (this.all) {
+      this.all.checked = picked > 0 && picked === boxes.length;
+      this.all.indeterminate = picked > 0 && picked < boxes.length;
+    }
+  }
+}
+customElements.define("bulk-bar", BulkBar);
 
 // ── Drop zones for file inputs ────────────────────────────────────────────
 

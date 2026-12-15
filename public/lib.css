@@ -138,7 +138,7 @@ small { font-size: var(--fs-xs); }
 .skip:focus { left: 8px; }
 
 omni-bar, omni-output, omni-answer, omni-suggest, omni-files, record-list, tab-nav, md-editor, drop-zone,
-flash-note, done-note, pipeline-track, progress-meter, kanban-board { display: block; }
+flash-note, done-note, pipeline-track, progress-meter, kanban-board, bulk-bar { display: block; }
 status-pill, tag-chip, brand-mark { display: inline-flex; }
 [hidden] { display: none !important; }
 
@@ -945,3 +945,26 @@ results-view .answer-block:first-of-type { margin-top: 0; padding-top: 0; border
 .more-body { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 0; }
 .more-body label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 .more-body :is(input, select) { height: 32px; padding-top: 0; padding-bottom: 0; font-size: var(--fs-sm); background-color: var(--surface); }
+
+/* ── Bulk operations ─────────────────────────────────────────────────── */
+
+.bulk-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; padding: 6px 8px;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); font-size: var(--fs-sm);
+  transition: border-color .12s, box-shadow .12s;
+}
+.bulk-bar[data-active] { border-color: color-mix(in oklab, var(--accent) 45%, transparent); box-shadow: 0 0 18px -8px var(--accent); }
+.bulk-all { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; color: var(--muted); cursor: pointer; }
+.bulk-count { margin-right: auto; padding: 0 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bulk-bar[data-active] .bulk-count { color: var(--text); }
+.bulk-bar select { height: 30px; padding: 0 26px 0 9px; font-size: var(--fs-sm); background-color: var(--surface-2); }
+.bulk-bar button[disabled] { opacity: .45; cursor: not-allowed; }
+
+/* A ticked row keeps its shape: the picker is a column of its own. */
+record-list[data-select] .record-row { grid-template-columns: auto minmax(0, 1fr); }
+@media (min-width: 720px) {
+  record-list[data-select] .record-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+.row-pick { display: flex; align-items: center; padding-right: 2px; cursor: pointer; }
+.records-table :is(th, td).pick { width: 1%; padding-right: 0; }
+.records-table td.pick label { display: flex; align-items: center; cursor: pointer; }

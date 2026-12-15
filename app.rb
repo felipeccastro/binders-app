@@ -534,6 +534,9 @@ class App < Sinatra::Base
                           .limit(%w[board calendar].include?(@view) ? 500 : 200).includes(:assignee, :binder)
     rel = rel.includes(:attachments) if @view == "gallery" # covers
     @records = rel.to_a
+    # Bulk operations ride on the presentations that are already one row per
+    # record; the rest are for reading.
+    @bulk = m.staff? && @records.any? && %w[list table].include?(@view)
     remember_list!(title: list_title(@binder, @filters), entity: "records",
                    filters: filters.merge("binder" => @binder.slug),
                    count: @records.size, link: request.fullpath)
