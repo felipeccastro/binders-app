@@ -227,6 +227,24 @@ class BinderViewsTest < JourneyTest
     assert_includes_text "Older invoice"
   end
 
+  def test_a_date_range_narrows_what_a_list_shows
+    bug = record("Open bug")
+    bug.update_columns(created_at: 40.days.ago, updated_at: 40.days.ago)
+
+    visit "#{@support.link}?date=created&from=#{7.days.ago.to_date.iso8601}"
+    assert_includes_text "Finished thing"
+    refute_includes_text "Open bug"
+
+    visit "#{@support.link}?date=created&to=#{30.days.ago.to_date.iso8601}"
+    assert_includes_text "Open bug"
+    refute_includes_text "Finished thing"
+
+    # A bound nobody can read is no bound at all, rather than an error.
+    visit "#{@support.link}?from=whenever"
+    assert_includes_text "Open bug"
+    assert_includes_text "Finished thing"
+  end
+
   def test_drag_and_drop_reorders_and_moves_between_columns
     bug, done = record("Open bug"), record("Finished thing")
     visit "#{@support.link}?view=board"

@@ -96,9 +96,39 @@ module Binders
 
     ORDERS = { "manual" => %i[position id], "newest" => { created_at: :desc }, "oldest" => { created_at: :asc },
                "updated" => { updated_at: :desc }, "title" => :title, "due" => { due_on: :asc } }.freeze
-    FILTER_KEYS = %w[view binder kind status tag q priority assignee_id mine unassigned open order month].freeze
+    # Which date a `from`/`to` range is about. `due` is a date, the other two are
+    # timestamps, so a range on them covers whole days.
+    DATE_FIELDS = { "due" => :due_on, "created" => :created_at, "updated" => :updated_at }.freeze
+    FILTER_KEYS = %w[view binder kind status tag q priority assignee_id mine unassigned open order date from to month].freeze
 
     def truthy?(v) = v.to_s.downcase.in?(%w[1 true yes on])
+
+    # A bound of a date range: an ISO date, or the words today / yesterday /
+    # tomorrow. Anything else is no bound at all rather than an error.
+    def to_date(value)
+      v = value.to_s.strip.downcase
+      return nil if v.blank?
+      return Date.current if v == "today"
+      return Date.current - 1 if v == "yesterday"
+      return Date.current + 1 if v == "tomorrow"
+      Date.iso8601(v)
+    rescue Date::Error
+      nil
+    end
+
+    # `from`/`to` (either side optional) narrow one of DATE_FIELDS. Which one is
+    # named by `date`; a binder that schedules defaults to due dates, anything
+    # else to when the record was created.
+    def date_range(rel, f, binder)
+      from, to = to_date(f["from"]), to_date(f["to"])
+      return rel if from.nil? && to.nil?
+      key = DATE_FIELDS.key?(f["date"].to_s) ? f["date"].to_s : (binder&.scheduling? ? "due" : "created")
+      column = DATE_FIELDS.fetch(key)
+      whole_days = column != :due_on
+      rel = rel.where(rel.table[column].gteq(whole_days ? from.beginning_of_day : from)) if from
+      rel = rel.where(rel.table[column].lteq(whole_days ? to.end_of_day : to)) if to
+      rel
+    end
 
     def binder_from(m, value)
       return value if value.is_a?(::Binder)
@@ -125,6 +155,7 @@ module Binders
         rel = rel.where(assignee_id: f["assignee_id"]) if f["assignee_id"]
         rel = rel.where(assignee_id: m.user_id || 0) if truthy?(f["mine"])
         rel = rel.where(assignee_id: nil) if truthy?(f["unassigned"])
+        rel = date_range(rel, f, binder)
       else
         rel = rel.where(kind: f["kind"]) if f["kind"]
         rel = rel.where(visibility: f["visibility"]) if f["visibility"]
@@ -376,6 +407,9 @@ module Binders
                              field(:q, label: "Text"), field(:open, :select, options: %w[true false], hint: "only records that aren't finished"),
                              field(:mine, :select, options: %w[true false], hint: "only records assigned to the person asking"),
                              field(:unassigned, :select, options: %w[true false]),
+                             field(:date, :select, options: DATE_FIELDS.keys, label: "Date range on",
+                                                  hint: "which date `from` and `to` are about"),
+                             field(:from, :date, label: "From"), field(:to, :date, label: "To"),
                              field(:order, :select, options: ORDERS.keys), field(:limit, hint: "1-500")]
                           } do |m, p|
       recs = query(m, "records", p)

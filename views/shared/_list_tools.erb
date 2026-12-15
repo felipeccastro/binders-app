@@ -67,6 +67,26 @@
       </select>
     </label>
   <% end %>
+  <%# A calendar already *is* a date range, navigated by month, so it says so
+      itself rather than offering a second one. %>
+  <% dated = @filters.values_at("from", "to").any?(&:present?) %>
+  <% if @view != "calendar" %>
+  <details class="more-filters" <%== "open" if dated %>>
+    <summary>Dates<%= " · #{[@filters["from"], @filters["to"]].compact_blank.join(" → ")}" if dated %></summary>
+    <div class="more-body">
+      <label><span class="visually-hidden">Which date</span>
+        <select name="date" data-autosubmit>
+          <% Binders::Actions::DATE_FIELDS.each_key do |d| %>
+            <% next if d == "due" && !binder.scheduling? %>
+            <option value="<%= d %>" <%== "selected" if @filters["date"] == d %>><%= { "due" => "Due", "created" => "Created", "updated" => "Updated" }[d] %></option>
+          <% end %>
+        </select>
+      </label>
+      <label>From <input type="date" name="from" value="<%= @filters["from"] %>" data-autosubmit></label>
+      <label>To <input type="date" name="to" value="<%= @filters["to"] %>" data-autosubmit></label>
+    </div>
+  </details>
+  <% end %>
   <noscript><button class="btn ghost">Filter</button></noscript>
   <% if @filters.except("view").any? %><a class="btn ghost" href="<%= path %>?<%= @filters["view"] ? "view=#{@filters["view"]}" : "all" %>">Clear</a><% end %>
 </form>

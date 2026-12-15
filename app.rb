@@ -504,6 +504,9 @@ class App < Sinatra::Base
     require_login!
     @binder = ::Binder.visible_to(m).find_by!(slug: params[:slug])
     @filters = params.slice(*Binders::Actions::FILTER_KEYS).except("binder").compact_blank
+    # Naming a date without a range is not a filter, and a URL shouldn't look
+    # filtered because a select had to pick something.
+    @filters.delete("date") if @filters.values_at("from", "to").none?(&:present?)
 
     # Coming back to a binder restores the filters you left it with.
     if @filters.empty? && !params.key?("all")

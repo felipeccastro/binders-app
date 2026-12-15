@@ -80,6 +80,7 @@ Every seeded account uses the password `password123`:
 - **The list on screen is the subject.** Whatever list you are looking at — a real binder page or a set the omnibar just printed — is what the next thing you type refers to. *only the urgent ones*, *just mine*, *now chart those by priority* all narrow what is already there instead of starting over. Built-in refinements run offline; anything else goes to the model, which is told what is on screen.
 - **Answers that are lists, not prose.** A question filters can express (*urgent support*, *clients in onboarding*) comes back as a records list the server queried. One they can't — *anything about coffee, beans or opening hours?* — comes back as a **list block**: the model names the records it found with the read tools, mixed across binders, and the server re-fetches every id through that person's own scopes before rendering them in the same rows search uses.
 - **AI that can't write on its own.** The model reads through the same permission scopes as the person asking, and is told each binder's statuses, tags and capabilities so it can't invent a vocabulary. To change anything it renders a form: either a registered action prefilled, or a signed *custom form* made of registered actions. Every step re-checks permissions when it runs.
+- **Filters that include time.** Every list takes a date range: which date (due, created, updated), a `from`, a `to`, either side on its own. A binder that schedules reads a bare range as due dates, anything else as when the record was created. A calendar is the same filter with a month's worth of range, navigated a month at a time.
 - **Search narrows, then widens.** Every word has to match, so two words search narrower. When no record matches them all — a pile of near-synonyms, the shape a model reaches for — it falls back to matching any of them rather than reporting nothing.
 - **Discussion with a filter.** Comments are internal; email goes out through a communications filter that holds card numbers, SSNs and credentials for a second look. Replies from a guest are triaged, and urgent ones email the team loudly.
 - **Also:** Markdown descriptions with image drop and paste; CSV/JSON export of any filtered binder, and CSV import matched by id, slug or title; imported records keep their provenance; and `bin/console`, a REPL with the whole domain loaded (`as "email"`, `visible(Record)`, `run :create_record, …`).
@@ -118,11 +119,12 @@ ruby -Itest test/journeys_test.rb
 DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ```
 
-The 24 journeys cover:
+The 25 journeys cover:
 
 - an admin setting up a workspace and working a record end to end: a binder from the omnibar, a record with an embedded upload, tags checked against the binder's vocabulary, status history, a checklist, a link read from both ends, filtered export and a round-trip import
 - a binder with no workflow behaving as a plain collection, and becoming a board when statuses are added
 - every presentation a binder can draw, and a calendar navigated a month at a time
+- a date range narrowing a list, and a bound nobody can read being ignored rather than raised
 - a tag's Markdown template starting a new record, being written, used and cleared, and refusing a tag the binder doesn't have
 - capabilities gating the sections a binder shows, and refusing the actions it doesn't use
 - remembered filters and views, the last binder becoming home, and list, board and table
