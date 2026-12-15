@@ -620,3 +620,53 @@ class OpenListTest < JourneyTest
     assert_nil Binders::Commands.interpret(Membership.first!, "only urgent")
   end
 end
+
+class TemplateJourneyTest < JourneyTest
+  def test_a_tag_carries_the_markdown_its_records_start_from
+    sign_up
+    support = binder("support")
+
+    # The example workspace ships a couple, one per tag.
+    get "#{support.link}/templates"
+    assert_includes_text "What happens"
+    assert_includes_text "No template yet", "a tag without one says so"
+
+    # A new record with that tag starts from the template…
+    post_form "/actions/create_record", binder_id: support.id, title: "Checkout fails", tags: ["", "bug"]
+    assert_includes record("Checkout fails").body, "## Steps to reproduce"
+
+    # …unless it brought a description of its own.
+    post_form "/actions/create_record", binder_id: support.id, title: "Sunday hours", tags: ["", "question"], body: "They asked about Sunday."
+    assert_equal "They asked about Sunday.", record("Sunday hours").body
+
+    # A tag with no template leaves the record empty.
+    post_form "/actions/create_record", binder_id: support.id, title: "Bean subscriptions", tags: ["", "feature_request"]
+    assert_nil record("Bean subscriptions").body.presence
+
+    # The new-record form asks what a tag would give it, so the dialog can fill
+    # itself in before anything is saved.
+    xhr_get "#{support.link}/new"
+    assert_includes_text %(data-templates="/b/support/template")
+    get "#{support.link}/template", tag: "bug"
+    assert_includes_text "## What happens"
+    get "#{support.link}/template", tag: "feature_request"
+    assert_equal "", html
+
+    # Writing one, using it, then clearing it.
+    xhr_get "#{support.link}/templates/feature_request/edit"
+    assert_includes_text "Feature request template"
+    post_form "/actions/set_template", binder_id: support.id, tag: "feature_request", body: "## Who asked\n\n## What it unblocks"
+    follow_redirect! while last_response.redirect?
+    post_form "/actions/create_record", binder_id: support.id, title: "Gift cards", tags: ["", "feature_request"]
+    assert_includes record("Gift cards").body, "Who asked"
+
+    post_form "/actions/set_template", binder_id: support.id, tag: "feature_request", body: ""
+    follow_redirect! while last_response.redirect?
+    assert_nil support.templates.find_by(tag: "feature_request")
+
+    # Templates hang off the binder's own vocabulary, so there is no inventing one.
+    post_form "/actions/set_template", binder_id: support.id, tag: "marketing", body: "nope"
+    assert_equal 403, last_response.status
+    assert_includes_text "must be one of question, bug, feature_request"
+  end
+end

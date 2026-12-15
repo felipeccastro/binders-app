@@ -4,7 +4,12 @@
 <%# A guest fills in what a guest may set; everything else comes from defaults. %>
 <% fields = fields.select { |f| %i[binder_id title body priority tags].include?(f.name) } if m.guest? %>
 <% hidden = %w[id] + (prefill["binder_id"].present? ? %w[binder_id] : []) %>
-<form class="record-form" method="post" action="<%= action.path %>" <%== "data-inline" if locals[:inline] %>>
+<%# Picking a tag on a new record fills an empty description from that tag's
+    template. The server applies it again on create, so this is a preview of
+    what is going to happen rather than the thing itself. %>
+<% templates = binder && action.name == :create_record && binder.templates.any? ? "#{binder.link}/template" : nil %>
+<form class="record-form" method="post" action="<%= action.path %>" <%== "data-inline" if locals[:inline] %>
+      <%== %(data-templates="#{templates}") if templates %>>
   <%== csrf_field %>
   <header>
     <h2 class="block-title"><%= locals[:title] || action.title %></h2>

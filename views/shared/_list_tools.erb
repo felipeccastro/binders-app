@@ -12,7 +12,10 @@
     <% end %>
   </div>
   <div class="head-actions">
-    <% if m.admin? %><%== dialog_link "#{path}/edit", "Configure" %><% end %>
+    <% if m.admin? %>
+      <% if binder.tag_vocabulary.any? %><a class="btn ghost small" href="<%= path %>/templates">Templates</a><% end %>
+      <%== dialog_link "#{path}/edit", "Configure" %>
+    <% end %>
     <% if Binders::Actions[:create_record].allowed?(m) %>
       <a class="btn primary" href="<%= path %>/new" data-dialog><span aria-hidden="true">+</span> New <%= binder.unit %></a>
     <% end %>

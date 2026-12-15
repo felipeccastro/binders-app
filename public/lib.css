@@ -845,7 +845,7 @@ results-view .answer-block:first-of-type { margin-top: 0; padding-top: 0; border
 .tile-new .tile-label { font-size: 1.25rem; color: var(--muted); }
 .home-mine { margin-top: 4px; }
 
-/* Binder templates: configuration you can start from. */
+/* Tag templates: the Markdown a tag starts a record from. */
 .template-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .template {
   display: grid; gap: 4px; align-content: start; padding: 12px 14px;

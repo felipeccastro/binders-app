@@ -31,6 +31,19 @@ module Binders
         capabilities: "comments, attachments", view: "list", visibility: "team" }
     ].freeze
 
+    # A tag can carry a Markdown template, applied to a new record that picks
+    # that tag. The example workspace ships a few so the feature is visible.
+    EXAMPLE_TEMPLATES = {
+      "support" => {
+        "bug" => "## What happens\n\n## What should happen\n\n## Steps to reproduce\n1.\n2.\n\n## Where it happens\nBrowser, device, account:",
+        "question" => "## What they asked\n\n## What we told them\n\n## Worth documenting?\n"
+      },
+      "documentation" => {
+        "guide" => "## Who this is for\n\n## Before you start\n\n## Steps\n1.\n2.\n\n## If it goes wrong\n",
+        "procedure" => "## When to run this\n\n## Steps\n1.\n2.\n\n## Who to tell afterwards\n"
+      }
+    }.freeze
+
     module_function
 
     def [](slug) = EXAMPLE_BINDERS.find { _1[:slug] == slug.to_s }
@@ -39,7 +52,11 @@ module Binders
     def example_binders(org)
       EXAMPLE_BINDERS.filter_map do |attrs|
         next if ::Binder.exists?(org_id: org.id, name: attrs[:name])
-        ::Binder.create!(attrs.except(:slug).merge(org_id: org.id, slug: attrs[:slug]))
+        binder = ::Binder.create!(attrs.except(:slug).merge(org_id: org.id, slug: attrs[:slug]))
+        EXAMPLE_TEMPLATES.fetch(attrs[:slug], {}).each do |tag, body|
+          ::Template.create!(org_id: org.id, binder_id: binder.id, tag:, body:)
+        end
+        binder
       end
     end
   end

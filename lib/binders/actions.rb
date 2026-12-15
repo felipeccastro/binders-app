@@ -201,6 +201,25 @@ module Binders
       Result.ok("Updated #{b.name}", record: b)
     end
 
+    define :set_template, title: "Set tag template", roles: %w[admin],
+                          description: "Write the Markdown a new record with a given tag starts from (blank clears it)",
+                          params: ->(binder) {
+                            [field(:binder_id, :ref, to: "Binder", label: "Binder", required: true),
+                             field(:tag, :select, options: binder&.tag_vocabulary.presence, required: true,
+                                                  hint: "one of this binder's tags"),
+                             ::Template.field_named(:body)]
+                          } do |m, p|
+      binder = ::Binder.visible_to(m).find(p[:binder_id])
+      t = ::Template.find_or_initialize_by(org_id: m.org_id, binder_id: binder.id, tag: p[:tag])
+      if p[:body].blank?
+        t.destroy if t.persisted?
+        Result.ok("Cleared the #{p[:tag].humanize.downcase} template", link: "#{binder.link}/templates")
+      else
+        t.update!(body: p[:body])
+        Result.ok("Saved the #{t.to_label.downcase} template for #{binder.name}", link: "#{binder.link}/templates")
+      end
+    end
+
     define :create_record, title: "Create record", description: "Add a record to a binder", roles: Membership::ROLES,
                            params: ->(binder) {
                              [field(:binder_id, :ref, to: "Binder", label: "Binder", required: true)] + ::Record.fields_for(binder)

@@ -500,3 +500,24 @@ document.addEventListener("submit", (e) => {
     });
   }
 });
+
+// ── Tag templates ─────────────────────────────────────────────────────────
+//    Picking a tag on a new record fills the description from that tag's
+//    Markdown template, as long as nothing has been typed over it. The server
+//    applies the same template on create, so this only brings it forward.
+
+document.addEventListener("change", async (e) => {
+  const form = e.target.closest("form[data-templates]");
+  if (!form || !e.target.closest('[data-type="tags"]')) return;
+  const area = form.querySelector("md-editor textarea");
+  if (!area || (area.value.trim() && area.value !== form.dataset.filled)) return;
+  const field = e.target.closest('[data-type="tags"]');
+  const checked = [...field.querySelectorAll("input[type=checkbox]:checked")].map((i) => i.value);
+  const tags = checked.length ? checked : (field.querySelector("input:not([type=hidden])")?.value || "").split(",");
+  const list = tags.map((t) => t.trim()).filter(Boolean);
+  const res = await request(`${form.dataset.templates}?tag=${encodeURIComponent(list.join(","))}`);
+  const body = res.ok ? await res.text() : "";
+  if (area.value.trim() && area.value !== form.dataset.filled) return;   // typed while we asked
+  area.value = body;
+  form.dataset.filled = body;
+});

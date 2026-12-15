@@ -224,6 +224,7 @@ class Binder < ApplicationRecord
   belongs_to :org
   has_many :records, -> { order(:position, :id) }, dependent: :destroy
   has_many :documents, -> { order(created_at: :desc) }, class_name: "Attachment", as: :owner, dependent: :destroy
+  has_many :templates, -> { order(:tag) }, dependent: :delete_all
 
   validates :name, presence: true
   validates :kind, inclusion: { in: KINDS }
@@ -270,6 +271,43 @@ class Binder < ApplicationRecord
   end
 end
 
+# A Markdown body attached to one of a binder's tags. Records that pick the tag
+# start from it, so a binder's vocabulary carries the shape of what it collects
+# as well as its name. One template per tag, per binder.
+class Template < ApplicationRecord
+  field :tag, :select, required: true, hint: "one of this binder's tags"
+  field :body, :markdown, label: "Template", hint: "Markdown a new record with this tag starts from"
+
+  belongs_to :org
+  belongs_to :binder
+
+  before_validation { self.tag = Listed.normalize(tag)&.split(",")&.first }
+  validates :tag, presence: true, uniqueness: { scope: :binder_id }
+  validate :tag_within_vocabulary
+
+  scope :visible_to, ->(m) { where(org_id: m.org_id, binder_id: ::Binder.visible_to(m).select(:id)) }
+
+  # The template for the first of these tags that has one: the tags are in the
+  # order the person wrote them, so the first one wins.
+  def self.body_for(binder, tags)
+    return nil if tags.blank?
+    found = where(binder_id: binder.id, tag: tags).index_by(&:tag)
+    tags.filter_map { found[_1]&.body.presence }.first
+  end
+
+  def to_label = tag.to_s.humanize
+  def link = "#{binder.link}/templates"
+  def summary = Binders::Markdown.plain(body).truncate(90)
+
+  private
+
+  def tag_within_vocabulary
+    vocab = binder&.tag_vocabulary
+    return if tag.blank? || vocab.blank? || vocab.include?(tag)
+    errors.add(:tag, "can only be #{vocab.to_sentence(last_word_connector: " or ")} in #{binder.name}")
+  end
+end
+
 # ── Records ───────────────────────────────────────────────────────────────────
 
 class Record < ApplicationRecord
@@ -307,6 +345,7 @@ class Record < ApplicationRecord
   validate :status_within_workflow
   validate :tags_within_vocabulary
   before_validation :inherit_binder_defaults
+  before_validation :apply_tag_template, on: :create
   before_save do
     next unless assignee_id_changed?
     self.assigned_at = assignee_id && Time.current
@@ -388,6 +427,14 @@ class Record < ApplicationRecord
     self.priority = "normal" if priority.blank?
     self.status = binder.status_list.first if status.blank? && binder&.workflow?
     self.status = nil if status.present? && binder && !binder.workflow?
+  end
+
+  # A tag can carry a Markdown template. A new record that picks the tag and
+  # says nothing itself starts from it — through the form, the omnibar, a CSV
+  # import or the AI, because it happens here rather than in a view.
+  def apply_tag_template
+    return if body.present? || binder.nil?
+    self.body = ::Template.body_for(binder, tag_list)
   end
 
   def status_within_workflow

@@ -59,11 +59,15 @@ Every seeded account uses the password `password123`:
   `attachments` and `scheduling`. A binder shows the sections it has switched
   on and nothing else, so an action a binder doesn't use is refused rather
   than quietly ignored.
+- **A template** is the Markdown a tag starts a record from: one per tag, per
+  binder. A binder's vocabulary carries the *shape* of what it collects as
+  well as the name of it.
 
 ## What's in it
 
 - **Binders you create in seconds.** Type a name. A type suggests the rest — a *work* binder opens as a board with Backlog → In progress → Done, everything else starts as a plain list you can add statuses to later. A brand-new workspace arrives with a few example binders (Clients, Support, Engineering, Documentation) so there is something to look at before anyone has typed anything.
 - **Three presentations, one list.** List, board and table are the same records seen differently; a binder with no workflow has no board to draw, so it offers list and table. Drag a card by its grip to another column to change its status, or within a column to reprioritize. The list view reorders the same way.
+- **Templates that belong to a tag.** Give the *bug* tag the questions a bug should answer, and every bug starts with them. The template is applied when the record is created — through the form, the omnibar, a CSV import or the AI — and the new-record dialog fills itself in as soon as you pick the tag, so you can see what you are getting. Admins write them at `/b/:binder/templates`, one per tag in the binder's vocabulary.
 - **Assignment with a comment.** *Assign* opens a dialog where you pick a team member and add a note. They get an email with the note and are subscribed to the record. Until they open it, the record glows on their board and list with "Assigned to you" and the comment. That highlight replaces in-app notifications.
 - **Subscriptions.** Anyone can subscribe to a record and gets an email when its status changes, unless they made the change themselves. Creators and assignees are subscribed automatically.
 - **Binders remember you.** Each binder keeps the filters and view you last used, and `/` opens the last binder you were in. The tile dashboard is always at `/dashboard`, linked from the logo.
@@ -114,10 +118,11 @@ ruby -Itest test/journeys_test.rb
 DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ```
 
-The 22 journeys cover:
+The 23 journeys cover:
 
 - an admin setting up a workspace and working a record end to end: a binder from the omnibar, a record with an embedded upload, tags checked against the binder's vocabulary, status history, a checklist, a link read from both ends, filtered export and a round-trip import
 - a binder with no workflow behaving as a plain collection, and becoming a board when statuses are added
+- a tag's Markdown template starting a new record, being written, used and cleared, and refusing a tag the binder doesn't have
 - capabilities gating the sections a binder shows, and refusing the actions it doesn't use
 - remembered filters and views, the last binder becoming home, and all three presentations
 - drag-and-drop reordering and moving cards between columns

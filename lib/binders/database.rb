@@ -112,6 +112,17 @@ module Binders
           t.index %i[org_id slug], unique: true
         end
 
+        # A Markdown template attached to one of a binder's tags: a new record
+        # that picks the tag starts from this body.
+        create_table :templates, if_not_exists: true do |t|
+          t.references :org, null: false, foreign_key: { on_delete: :cascade }
+          t.references :binder, null: false, foreign_key: { on_delete: :cascade }
+          t.string :tag, null: false
+          t.text :body
+          t.timestamps
+          t.index %i[binder_id tag], unique: true
+        end
+
         create_table :records, if_not_exists: true do |t|
           t.references :org, null: false, foreign_key: { on_delete: :cascade }
           t.references :binder, null: false, foreign_key: { on_delete: :cascade }

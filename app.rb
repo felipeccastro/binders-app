@@ -449,6 +449,38 @@ class App < Sinatra::Base
     redirect "/binders"
   end
 
+  # ── Tag templates ───────────────────────────────────────────────────────────
+  # A tag can carry the Markdown a new record with that tag starts from. One
+  # page per binder: its vocabulary, with the template each tag has.
+
+  get "/b/:slug/templates" do
+    require_admin!
+    @binder = ::Binder.visible_to(m).find_by!(slug: params[:slug])
+    @templates = @binder.templates.index_by(&:tag)
+    @title = "#{@binder.name} templates"
+    erb :"binders/templates"
+  end
+
+  get "/b/:slug/templates/:tag/edit" do
+    require_admin!
+    @binder = ::Binder.visible_to(m).find_by!(slug: params[:slug])
+    @action = Binders::Actions[:set_template]
+    tag = params[:tag].to_s
+    @prefill = { "binder_id" => @binder.id, "tag" => tag, "body" => @binder.templates.find_by(tag:)&.body }
+    title = "#{tag.humanize} template"
+    fragment? ? partial(:action_form, action: @action, prefill: @prefill, binder: @binder, inline: true, title:) : erb(:action_page)
+  end
+
+  # What a record carrying these tags would start from — the new-record form
+  # asks for it as soon as a tag is picked, so the template is visible before
+  # the record is saved. The server applies it again on create either way.
+  get "/b/:slug/template" do
+    require_login!
+    binder = ::Binder.visible_to(m).find_by!(slug: params[:slug])
+    content_type "text/plain; charset=utf-8"
+    ::Template.body_for(binder, Listed.split(Listed.normalize(params[:tag]))).to_s
+  end
+
   # Drag and drop on boards and lists.
   post "/b/:slug/reorder" do
     require_staff!
