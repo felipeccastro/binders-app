@@ -245,6 +245,15 @@ class BinderViewsTest < JourneyTest
     assert_includes_text "Finished thing"
   end
 
+  def test_markdown_export_is_the_filtered_list_as_one_document
+    get "/b/support.md", priority: "urgent"
+    assert_equal "text/markdown", last_response.content_type.split(";").first
+    assert_includes_text "# Support"
+    assert_includes_text "## Open bug"
+    assert_includes_text "**Priority** Urgent"
+    refute_includes_text "## Finished thing", "the filter applies to the document too"
+  end
+
   def test_drag_and_drop_reorders_and_moves_between_columns
     bug, done = record("Open bug"), record("Finished thing")
     visit "#{@support.link}?view=board"

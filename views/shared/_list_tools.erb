@@ -97,7 +97,8 @@
   <div class="io-body">
     <p>Export <%= @filters.except("view").any? ? "this filtered view" : "everything" %>:
       <a href="<%= path %>.csv?<%= query_string %>">CSV</a> ·
-      <a href="<%= path %>.json?<%= query_string %>">JSON</a></p>
+      <a href="<%= path %>.json?<%= query_string %>">JSON</a> ·
+      <a href="<%= path %>.md?<%= query_string %>">Markdown</a></p>
     <form method="post" action="<%= path %>/import" enctype="multipart/form-data" class="inline-form">
       <%== csrf_field %>
       <label>Import CSV <input type="file" name="file" accept=".csv,text/csv" required></label>

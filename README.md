@@ -83,7 +83,7 @@ Every seeded account uses the password `password123`:
 - **Filters that include time.** Every list takes a date range: which date (due, created, updated), a `from`, a `to`, either side on its own. A binder that schedules reads a bare range as due dates, anything else as when the record was created. A calendar is the same filter with a month's worth of range, navigated a month at a time.
 - **Search narrows, then widens.** Every word has to match, so two words search narrower. When no record matches them all — a pile of near-synonyms, the shape a model reaches for — it falls back to matching any of them rather than reporting nothing.
 - **Discussion with a filter.** Comments are internal; email goes out through a communications filter that holds card numbers, SSNs and credentials for a second look. Replies from a guest are triaged, and urgent ones email the team loudly.
-- **Also:** Markdown descriptions with image drop and paste; CSV/JSON export of any filtered binder, and CSV import matched by id, slug or title; imported records keep their provenance; and `bin/console`, a REPL with the whole domain loaded (`as "email"`, `visible(Record)`, `run :create_record, …`).
+- **Also:** Markdown descriptions with image drop and paste; CSV, JSON and Markdown export of any filtered binder, and CSV import matched by id, slug or title; imported records keep their provenance; and `bin/console`, a REPL with the whole domain loaded (`as "email"`, `visible(Record)`, `run :create_record, …`).
 
 ## How it's built
 
@@ -119,13 +119,14 @@ ruby -Itest test/journeys_test.rb
 DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ```
 
-The 25 journeys cover:
+The 26 journeys cover:
 
 - an admin setting up a workspace and working a record end to end: a binder from the omnibar, a record with an embedded upload, tags checked against the binder's vocabulary, status history, a checklist, a link read from both ends, filtered export and a round-trip import
 - a binder with no workflow behaving as a plain collection, and becoming a board when statuses are added
 - every presentation a binder can draw, and a calendar navigated a month at a time
 - a date range narrowing a list, and a bound nobody can read being ignored rather than raised
 - a tag's Markdown template starting a new record, being written, used and cleared, and refusing a tag the binder doesn't have
+- a filtered binder exported as one Markdown document
 - capabilities gating the sections a binder shows, and refusing the actions it doesn't use
 - remembered filters and views, the last binder becoming home, and list, board and table
 - drag-and-drop reordering and moving cards between columns

@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 module Binders
-  # CSV/JSON export of any filtered list, and CSV import that goes through the
-  # same create_/update_ actions as the UI (so permissions and validation hold).
+  # CSV, JSON and Markdown export of any filtered list, and CSV import that goes
+  # through the same create_/update_ actions as the UI (so permissions and
+  # validation hold).
   #
   # Import always targets one binder, and the columns are that binder's own
   # fields. Rows match existing records by `id`, then `slug`, then `title`;
@@ -26,6 +27,31 @@ module Binders
 
     def export_json(records, binder)
       JSON.pretty_generate(records.map { |r| r.attributes.slice(*columns(binder)).merge("assignee" => r.assignee&.name) })
+    end
+
+    # One Markdown document for the whole list: the binder, then a section per
+    # record with its metadata and its own Markdown underneath. The metadata
+    # lines are the binder's own fields, so a binder that doesn't schedule has
+    # no "Due" line to explain.
+    def export_markdown(records, binder)
+      names = fields(binder).map { _1.name }
+      out = ["# #{binder.name}"]
+      out << binder.description.to_s.strip if binder.description.present?
+      out << "_#{records.size} #{binder.units(records.size)} · exported #{Date.current.iso8601}_"
+      records.each do |r|
+        facts = [
+          (("**Status** #{r.status.humanize}" if r.status.present?) if names.include?(:status)),
+          "**Priority** #{r.priority.humanize}",
+          (("**Tags** #{r.tag_list.map(&:humanize).join(", ")}" if r.tag_list.any?) if names.include?(:tags)),
+          (("**Assignee** #{r.assignee.name}" if r.assignee) if names.include?(:assignee_id)),
+          (("**Due** #{r.due_on.iso8601}" if r.due_on) if names.include?(:due_on)),
+          (("**Email** #{r.email}" if r.email.present?) if names.include?(:email))
+        ].compact
+        out << "## #{r.title}"
+        out << facts.join(" · ") if facts.any?
+        out << r.body.to_s.strip if r.body.present?
+      end
+      "#{out.join("\n\n")}\n"
     end
 
     def import(m, binder, io)

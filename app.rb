@@ -401,18 +401,21 @@ class App < Sinatra::Base
 
   # Export and import come before the list route so the extension isn't eaten
   # by the slug.
-  get %r{/b/([\w-]+)\.(csv|json)} do |slug, format|
+  get %r{/b/([\w-]+)\.(csv|json|md)} do |slug, format|
     require_staff!
     binder = ::Binder.visible_to(m).find_by!(slug:)
     records = Binders::Actions.query(m, "records", params.slice(*Binders::Actions::FILTER_KEYS).merge("binder" => binder.slug))
+                              .includes(:assignee)
+    # The type is set before `attachment`, which otherwise guesses it from the
+    # extension — and Rack has no media type for .md.
+    text, type = case format
+                 when "csv" then [Binders::CsvIO.export_csv(records, binder), "text/csv"]
+                 when "md" then [Binders::CsvIO.export_markdown(records, binder), "text/markdown"]
+                 else [Binders::CsvIO.export_json(records, binder), "application/json"]
+                 end
+    content_type type
     attachment "#{binder.slug}-#{Date.current.iso8601}.#{format}"
-    if format == "csv"
-      content_type "text/csv"
-      Binders::CsvIO.export_csv(records.includes(:assignee), binder)
-    else
-      content_type :json
-      Binders::CsvIO.export_json(records.includes(:assignee), binder)
-    end
+    text
   end
 
   post "/b/:slug/import" do
