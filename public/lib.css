@@ -165,7 +165,8 @@ brand-mark {
   background: var(--neon); box-shadow: 0 0 14px -2px color-mix(in oklab, var(--neon-b) 70%, transparent);
 }
 brand-mark::after { content: ""; position: absolute; inset: 4px; border-radius: 3px; background: var(--bg); }
-html[data-page="home"] brand-mark::after, html[data-page="auth"] brand-mark::after { background: var(--bg-home); }
+html[data-page="home"] brand-mark::after, html[data-page="auth"] brand-mark::after,
+html[data-page="public"] brand-mark::after { background: var(--bg-home); }
 
 .primary { display: flex; gap: 2px; margin-left: 8px; overflow-x: auto; scrollbar-width: none; }
 .primary a {
@@ -968,3 +969,33 @@ record-list[data-select] .record-row { grid-template-columns: auto minmax(0, 1fr
 .row-pick { display: flex; align-items: center; padding-right: 2px; cursor: pointer; }
 .records-table :is(th, td).pick { width: 1%; padding-right: 0; }
 .records-table td.pick label { display: flex; align-items: center; cursor: pointer; }
+
+/* ── Published pages: a record or a binder, read by anyone ───────────── */
+
+html[data-page="public"] body { background: var(--bg-home); }
+main.published { max-width: 760px; margin: 0 auto; padding: 48px var(--gutter) 64px; display: grid; gap: 28px; }
+.published header h1 { font-size: var(--fs-xl); margin: 6px 0 10px; }
+.published .eyebrow { margin: 0; font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.published .eyebrow a:hover { color: var(--text); text-decoration: underline; }
+.published .tapes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: var(--fs-xs); }
+.published .prose { max-width: 70ch; }
+.published-files ul, .published-links ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-sm); }
+.published-files a, .published-links a { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: .2em; }
+.published-stamp { margin: 0; color: var(--faint); font-size: var(--fs-xs); }
+
+.published-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.published-list li { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.published-list li + li { border-top: 1px solid var(--line); }
+.published-list li:hover { background: var(--surface-2); }
+.published-list a { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.published-list strong { font-weight: 500; }
+.published-list .muted { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.published-foot { margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--faint); }
+.published-foot a { display: inline-flex; align-items: center; gap: 6px; }
+.published-foot a:hover { color: var(--text); }
+.published-foot brand-mark { width: 14px; height: 14px; }
+
+/* The binder's own "this is public" line, and the switch that made it so. */
+.public-note { color: var(--muted); }
+.public-note a { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: .2em; }

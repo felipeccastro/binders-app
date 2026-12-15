@@ -215,6 +215,10 @@ module Binders
         add_column :memberships, :record_id, :bigint unless column_exists?(:memberships, :record_id)
         add_index :memberships, :record_id unless index_exists?(:memberships, :record_id)
         %i[agent_id client_id].each { remove_column :memberships, _1 if column_exists?(:memberships, _1) }
+
+        # Publishing: null means private, which is how everything starts.
+        add_column :binders, :published_at, :datetime unless column_exists?(:binders, :published_at)
+        add_column :records, :published_at, :datetime unless column_exists?(:records, :published_at)
       end
 
       # Roles were renamed with the pivot: agents became members of the team,

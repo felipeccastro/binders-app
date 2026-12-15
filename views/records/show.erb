@@ -33,6 +33,12 @@
       <div><dt>Email</dt><dd><% if r.email.present? %><a href="mailto:<%= r.email %>"><%= r.email %></a><% else %>—<% end %></dd></div>
     <% end %>
     <div><dt>Created</dt><dd><%== ago(r.created_at) %></dd></div>
+    <% if r.public? %>
+      <div class="wide"><dt>Public link</dt>
+        <dd><a href="<%= r.public_link %>"><%= Binders::Mailer.url(r.public_link) %></a>
+          <%= "— through the #{b.name} binder" if !r.published? && b.published? %></dd>
+      </div>
+    <% end %>
     <% if m.staff? %><div class="wide"><dt>Subscribers</dt><dd><%= r.subscribers.map(&:name).to_sentence.presence || "Nobody yet" %></dd></div><% end %>
     <% if r.source.present? %><div class="wide"><dt>Imported from</dt><dd><code><%= r.source %></code></dd></div><% end %>
   </dl>

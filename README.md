@@ -59,6 +59,9 @@ Every seeded account uses the password `password123`:
   `attachments` and `scheduling`. A binder shows the sections it has switched
   on and nothing else, so an action a binder doesn't use is refused rather
   than quietly ignored.
+- **Publishing** is a switch on a binder or a record, off until an admin turns
+  it on. It is not the same as sharing with a guest: a published page needs no
+  account at all.
 - **A template** is the Markdown a tag starts a record from: one per tag, per
   binder. A binder's vocabulary carries the *shape* of what it collects as
   well as the name of it.
@@ -73,6 +76,7 @@ Every seeded account uses the password `password123`:
 - **Subscriptions.** Anyone can subscribe to a record and gets an email when its status changes, unless they made the change themselves. Creators and assignees are subscribed automatically.
 - **Binders remember you.** Each binder keeps the filters and view you last used, and `/` opens the last binder you were in. The tile dashboard is always at `/dashboard`, linked from the logo.
 - **Team is a platform concept, not a binder.** Admins invite people by email as Admin or Team under `/settings`. Deactivating someone turns off their sign-in, takes their records off their plate and removes them from assignment pickers; reactivating restores access.
+- **Published pages, private by default.** Publish one record and it gets a standalone page at `/p/r/…`; publish a binder and it becomes a navigable collection whose records are public with it. A visitor needs no account, and what they get is the content — title, status, tags, due date, Markdown, files, and links to other published records. Not the assignee, not the contact's email address, not the discussion, not the history. Taking a binder back takes its records with it, except the ones published in their own right. Published pages carry `noindex`, so a link you hand out is not a page search engines crawl.
 - **Guests, not a second product.** Invite someone from a record in a binder marked *shared* and they sign in to the same application. They see that record, the records linked to it, and nothing else — ordinary visibility rules rather than a separate client portal.
 - **Detail pages** are a single scrolling page. A section nav sits on the left on desktop (along the top on phones) and highlights the section you're reading.
 - **Edit in dialogs.** New, Edit, Configure, Assign and Invite open in a dialog. Without JavaScript they fall back to full pages.
@@ -89,7 +93,7 @@ Every seeded account uses the password `password123`:
 ## How it's built
 
 ```
-app.rb                     routes: thin, fragment-aware. /b/:binder, /r/:record, /settings
+app.rb                     routes: thin, fragment-aware. /b/:binder, /r/:record, /p/… , /settings
 lib/binders/models.rb      Binder and Record, `field` declarations, `visible_to` scopes
 lib/binders/actions.rb     the verbs: one registry for forms, omnibar, AI and console
 lib/binders/demo.rb        the example binders a new workspace starts with
@@ -120,7 +124,7 @@ ruby -Itest test/journeys_test.rb
 DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ```
 
-The 27 journeys cover:
+The 29 journeys cover:
 
 - an admin setting up a workspace and working a record end to end: a binder from the omnibar, a record with an embedded upload, tags checked against the binder's vocabulary, status history, a checklist, a link read from both ends, filtered export and a round-trip import
 - a binder with no workflow behaving as a plain collection, and becoming a board when statuses are added
@@ -134,6 +138,8 @@ The 27 journeys cover:
 - drag-and-drop reordering and moving cards between columns
 - invites by email with roles, assignment with a comment, the "assigned to you" highlight, subscription emails, and deactivating and reactivating a team member
 - a guest seeing their record and what's linked to it and nothing else, raising something new, and writing back
+- a record and a binder being private until they are published, and going private again
+- a published page carrying its own files but none of the team's business
 - outgoing email held by the communications filter and released
 - edit-dialog fragments, markdown sanitizing, account, password and organizations
 - the omnibar charting a distribution with no AI at all

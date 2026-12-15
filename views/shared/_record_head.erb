@@ -38,6 +38,17 @@
     <% end %>
     <%== dialog_link "#{record.link}/edit", "Edit" if Binders::Actions[:update_record].allowed?(m) %>
     <% if m.admin? %>
+      <%# Publishing is one switch, and what it publishes is this page's own
+          content — never the discussion or who it is assigned to. %>
+      <form method="post" action="/actions/publish_record" class="inline-form">
+        <%== csrf_field %>
+        <input type="hidden" name="record_id" value="<%= record.id %>">
+        <input type="hidden" name="public" value="<%= record.published? ? "false" : "true" %>">
+        <button class="btn ghost small<%= " is-on" if record.published? %>" aria-pressed="<%= record.published? %>"
+                title="<%= record.published? ? "Readable by anyone with the link" : "Make this readable by anyone with the link" %>">
+          <%= record.published? ? "Published" : "Publish" %>
+        </button>
+      </form>
       <form method="post" action="<%= record.link %>/delete" data-confirm="Delete <%= record.to_label %>? This can't be undone."><%== csrf_field %><button class="btn ghost small danger">Delete</button></form>
     <% end %>
   </div>

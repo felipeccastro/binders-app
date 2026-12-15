@@ -17,6 +17,15 @@
   </div>
   <div class="head-actions">
     <% if m.admin? %>
+      <form method="post" action="/actions/publish_binder" class="inline-form">
+        <%== csrf_field %>
+        <input type="hidden" name="id" value="<%= binder.id %>">
+        <input type="hidden" name="public" value="<%= binder.published? ? "false" : "true" %>">
+        <button class="btn ghost small<%= " is-on" if binder.published? %>" aria-pressed="<%= binder.published? %>"
+                title="<%= binder.published? ? "Readable by anyone with the link" : "Publish this binder and its records" %>">
+          <%= binder.published? ? "Published" : "Publish" %>
+        </button>
+      </form>
       <% if binder.tag_vocabulary.any? %><a class="btn ghost small" href="<%= path %>/templates">Templates</a><% end %>
       <%== dialog_link "#{path}/edit", "Configure" %>
     <% end %>
@@ -28,6 +37,10 @@
 
 <% if binder.description.present? && @filters.except("view").empty? %>
   <p class="binder-note"><%= Binders::Markdown.plain(binder.description) %></p>
+<% end %>
+
+<% if binder.published? %>
+  <p class="binder-note public-note">Public at <a href="<%= binder.public_link %>"><%= Binders::Mailer.url(binder.public_link) %></a> — anyone with the link can read this binder and its records.</p>
 <% end %>
 
 <form class="filters" method="get" action="<%= path %>" role="search">

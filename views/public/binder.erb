@@ -1,0 +1,28 @@
+<%# A published binder: the collection, navigable, with a page per record. %>
+<article class="published-binder" data-kind="<%= @binder.kind %>">
+  <header>
+    <p class="eyebrow"><%= @binder.kind.humanize %> · <%= @records.size %> <%= @binder.units(@records.size) %></p>
+    <h1><%= @binder.name %></h1>
+    <% if @binder.description.present? %><div class="prose"><%== md(@binder.description) %></div><% end %>
+  </header>
+
+  <% if @records.empty? %>
+    <p class="empty">Nothing published here yet.</p>
+  <% else %>
+    <ul class="published-list">
+      <% @records.each do |r| %>
+        <li>
+          <a href="<%= r.public_link %>">
+            <strong><%= r.title %></strong>
+            <% excerpt = Binders::Markdown.plain(r.body).truncate(140) %>
+            <% if excerpt.present? %><span class="muted"><%= excerpt %></span><% end %>
+          </a>
+          <span class="row-side">
+            <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+            <%== status_pill(r.status, binder: @binder) %>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</article>

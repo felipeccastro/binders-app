@@ -1,0 +1,41 @@
+<%# One record, read by anyone with the link: what it says, and nothing about
+    who it is assigned to, who it emails or what the team said about it. %>
+<article class="published-record">
+  <header>
+    <p class="eyebrow">
+      <% if @binder.published? %><a href="<%= @binder.public_link %>"><%= @binder.name %></a><% else %><%= @binder.name %><% end %>
+    </p>
+    <h1><%= @record.title %></h1>
+    <div class="tapes">
+      <%== status_pill(@record.status, binder: @binder) %>
+      <% @record.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+      <% if @binder.has?("scheduling") && @record.due_on %><span class="muted">due <%= @record.due_on.strftime("%b %-d, %Y") %></span><% end %>
+    </div>
+  </header>
+
+  <div class="prose"><%== md(@record.body.presence || "_Nothing written here yet._") %></div>
+
+  <% if @files.any? %>
+    <section class="published-files">
+      <h2 class="block-title">Files <small><%= @files.size %></small></h2>
+      <ul>
+        <% @files.each do |f| %>
+          <li><a href="<%= f.url %>"><%= f.filename %></a> <small class="muted"><%= ActiveSupport::NumberHelper.number_to_human_size(f.byte_size) %></small></li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% if @links.any? %>
+    <section class="published-links">
+      <h2 class="block-title">Related <small><%= @links.size %></small></h2>
+      <ul>
+        <% @links.each do |r| %>
+          <li><a href="<%= r.public_link %>"><%= r.title %></a> <small class="muted"><%= r.binder.name %></small></li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <p class="published-stamp">Last updated <%== ago(@record.updated_at) %></p>
+</article>

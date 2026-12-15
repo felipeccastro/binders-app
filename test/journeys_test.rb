@@ -769,3 +769,94 @@ class TemplateJourneyTest < JourneyTest
     assert_includes_text "must be one of question, bug, feature_request"
   end
 end
+
+class PublishingJourneyTest < JourneyTest
+  def test_nothing_is_public_until_somebody_publishes_it
+    sign_up
+    docs = binder("documentation")
+    post_form "/actions/create_record", binder_id: docs.id, title: "Changing your hours", tags: "guide",
+                                        body: "Open **Settings**, then Hours."
+    post_form "/actions/create_record", binder_id: docs.id, title: "Refund policy", tags: "procedure"
+    guide, policy = record("Changing your hours"), record("Refund policy")
+
+    # Private by default: no session, no page, published or not.
+    sign_out
+    get "/p/r/#{guide.id}-#{guide.slug}"
+    assert_equal 404, last_response.status
+
+    sign_in "morgan@example.com"
+    post_form "/actions/publish_record", record_id: guide.id, public: "true"
+    follow_redirect! while last_response.redirect?
+    assert guide.reload.published?
+    assert_includes_text "/p/r/#{guide.id}-#{guide.slug}", "the record page shows the link it was given"
+
+    sign_out
+    get "/p/r/#{guide.id}-#{guide.slug}"
+    assert last_response.ok?
+    assert_includes_text "Changing your hours"
+    assert_includes_text "<strong>Settings</strong>"
+    refute_includes_text "<omni-bar", "a published page is the content, not the application"
+    refute_includes_text "/p/b/#{docs.id}", "the binder itself is still private, so it is named but not linked"
+    get "/p/r/#{policy.id}-#{policy.slug}"
+    assert_equal 404, last_response.status, "publishing one record publishes one record"
+
+    # Publishing the binder makes the collection navigable, its records with it.
+    sign_in "morgan@example.com"
+    post_form "/actions/publish_binder", id: docs.id, public: "true"
+    follow_redirect! while last_response.redirect?
+    sign_out
+    get "/p/b/#{docs.id}-#{docs.slug}"
+    assert last_response.ok?
+    assert_includes_text "Changing your hours"
+    assert_includes_text "Refund policy"
+    get "/p/r/#{policy.id}-#{policy.slug}"
+    assert last_response.ok?, "a record in a published binder is public without being published itself"
+
+    # Taking the binder back takes its records with it; the one published on its
+    # own stays up.
+    sign_in "morgan@example.com"
+    post_form "/actions/publish_binder", id: docs.id, public: "false"
+    follow_redirect! while last_response.redirect?
+    sign_out
+    get "/p/b/#{docs.id}-#{docs.slug}"
+    assert_equal 404, last_response.status
+    get "/p/r/#{policy.id}-#{policy.slug}"
+    assert_equal 404, last_response.status
+    get "/p/r/#{guide.id}-#{guide.slug}"
+    assert last_response.ok?
+  end
+
+  def test_a_published_page_carries_its_files_and_not_the_team_s_business
+    sign_up
+    invite_member("Ana Lima", "ana@example.com")
+    clients = binder("clients")
+    post_form "/uploads", file: Rack::Test::UploadedFile.new(StringIO.new("GIF89a"), "image/gif", original_filename: "logo.gif")
+    image = JSON.parse(html)
+    post_form "/actions/create_record", binder_id: clients.id, title: "Harbor Coffee Co.", tags: "customer",
+                                        email: "priya@harbor.test", assignee_id: User.find_by(email: "ana@example.com").id,
+                                        body: "A roaster we like.\n\n#{image["markdown"]}"
+    harbor = record("Harbor Coffee Co.")
+    post_form "#{harbor.link}/comments", body: "Internal: they haggle on price."
+    post_form "/actions/publish_record", record_id: harbor.id, public: "true"
+    follow_redirect! while last_response.redirect?
+
+    sign_out
+    get harbor.public_link
+    assert last_response.ok?
+    assert_includes_text "A roaster we like."
+    refute_includes_text "priya@harbor.test", "the contact's email is the team's business"
+    refute_includes_text "Ana Lima", "so is who it is assigned to"
+    refute_includes_text "they haggle", "and so is the discussion"
+
+    # The image in the description resolves for a visitor with no session.
+    get "/files/#{image["id"]}"
+    assert last_response.ok?, "an image embedded in a published description is published with it"
+
+    sign_in "morgan@example.com"
+    post_form "/actions/publish_record", record_id: harbor.id, public: "false"
+    follow_redirect! while last_response.redirect?
+    sign_out
+    get "/files/#{image["id"]}"
+    refute last_response.ok?, "and goes private again with it — a visitor is asked to sign in instead"
+  end
+end

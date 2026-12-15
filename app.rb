@@ -321,9 +321,14 @@ class App < Sinatra::Base
   end
 
   get "/files/:id" do
-    require_login!
-    a = Attachment.find(params[:id])
-    halt 404 unless a.accessible_by?(m) && File.exist?(a.path)
+    a = Attachment.find_by(id: params[:id]) or halt 404
+    # A file hanging off something published needs no session; everything else
+    # goes through the same visibility rules as its owner.
+    unless a.publicly_visible?
+      require_login!
+      halt 404 unless a.accessible_by?(m)
+    end
+    halt 404 unless File.exist?(a.path)
     content_type a.content_type.presence || "application/octet-stream"
     headers "Content-Disposition" => "#{a.image? ? "inline" : "attachment"}; filename=\"#{a.filename.gsub(/["\\\r\n]/, "")}\"",
             "X-Content-Type-Options" => "nosniff", "Content-Security-Policy" => "default-src 'none'; style-src 'unsafe-inline'"
@@ -541,6 +546,29 @@ class App < Sinatra::Base
                    filters: filters.merge("binder" => @binder.slug),
                    count: @records.size, link: request.fullpath)
     erb :"binders/show"
+  end
+
+  # ── Published pages ─────────────────────────────────────────────────────────
+  # Everything is private until an admin publishes it: one record on its own, or
+  # a binder and the records in it. These are the only routes that serve a
+  # visitor with no session, and they read through `publicly_visible` rather
+  # than anyone's membership. The id leads the path because slugs are unique
+  # per organization, not globally.
+
+  get %r{/p/b/(\d+)(?:-[\w-]*)?} do |id|
+    @binder = ::Binder.published.find_by(id:) or halt 404, erb(:not_found, layout: :layout_public)
+    @records = ::Record.publicly_visible.in_binder(@binder).reorder(:position, :id).limit(500).to_a
+    @title = @binder.name
+    erb :"public/binder", layout: :layout_public
+  end
+
+  get %r{/p/r/(\d+)(?:-[\w-]*)?} do |id|
+    @record = ::Record.publicly_visible.find_by(id:) or halt 404, erb(:not_found, layout: :layout_public)
+    @binder = @record.binder
+    @links = @record.linked_records.publicly_visible.includes(:binder).to_a
+    @files = @record.attachments.reject(&:private?)
+    @title = @record.title
+    erb :"public/record", layout: :layout_public
   end
 
   # ── Records ─────────────────────────────────────────────────────────────────

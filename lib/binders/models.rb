@@ -243,6 +243,9 @@ class Binder < ApplicationRecord
     base.where("binders.visibility = 'shared' OR binders.id IN (SELECT binder_id FROM records WHERE id = :own)", own: m.record_id || 0)
   }
   scope :shared, -> { where(visibility: "shared") }
+  # Publishing is a separate act from sharing with a guest: a published binder
+  # is readable by anyone with the link, signed in or not.
+  scope :published, -> { where.not(published_at: nil) }
 
   def workflow? = status_list.any?
   def scheduling? = has?("scheduling")
@@ -251,6 +254,8 @@ class Binder < ApplicationRecord
   def presentation = views.include?(view) ? view : "list"
   def views = VIEWS.select { |v| (need = VIEW_NEEDS[v]).nil? || public_send(need) }
   def link = "/b/#{slug}"
+  def published? = published_at.present?
+  def public_link = "/p/b/#{id}-#{slug}"
   # What one of these is called. A plural name ("Clients") gives a good
   # singular; a name that is already singular ("Support", "Documentation")
   # doesn't, so those fall back to "record".
@@ -356,8 +361,13 @@ class Record < ApplicationRecord
     self.assignment_note = nil unless assignment_note_changed? # a comment belongs to one assignment
   end
   after_create_commit { subscribe(Current.user) }
+  after_save_commit :claim_embedded_uploads
 
   scope :unresolved, -> { where(status: nil).or(where.not(status: CLOSED)) }
+  scope :published, -> { where.not(published_at: nil) }
+  # What an anonymous visitor may read: a record someone published, or any
+  # record in a binder someone published. Nothing is public by default.
+  scope :publicly_visible, -> { where.not(published_at: nil).or(where(binder_id: ::Binder.published.select(:id))) }
   scope :in_binder, ->(binder) { where(binder_id: binder.is_a?(::Binder) ? binder.id : binder) }
 
   # Staff see their whole organization. A guest sees the record they act for,
@@ -387,6 +397,9 @@ class Record < ApplicationRecord
   end
 
   def link = "/r/#{slug}"
+  def published? = published_at.present?
+  def public? = published? || binder&.published?
+  def public_link = "/p/r/#{id}-#{slug}"
   def open? = status.blank? || CLOSED.exclude?(status)
   def history = events
   def search_text = [Binders::Markdown.plain(body), tags, status, email, source, binder&.name].join(" ")
@@ -426,6 +439,17 @@ class Record < ApplicationRecord
   end
 
   private
+
+  # An image dropped into a description belongs to the record it was dropped
+  # into. Until it is claimed it is only visible to whoever uploaded it, which
+  # a page anyone else reads — a teammate's, or a published one — can't live
+  # with.
+  def claim_embedded_uploads
+    return unless saved_change_to_body?
+    ids = body.to_s.scan(%r{/files/(\d+)}).flatten.uniq
+    return if ids.empty?
+    Attachment.where(id: ids, org_id:, owner_id: nil).update_all(owner_type: "Record", owner_id: id)
+  end
 
   def inherit_binder_defaults
     self.priority = "normal" if priority.blank?
@@ -517,6 +541,17 @@ class Attachment < ApplicationRecord
   def image? = content_type.to_s.start_with?("image/")
   def csv? = filename.to_s.downcase.end_with?(".csv") || content_type.to_s.include?("csv")
 
+  # A file on a published page is readable by anyone, as long as what was
+  # published is what owns it and it isn't marked private.
+  def publicly_visible?
+    return false if private? || owner.nil?
+    case owner
+    when ::Record then ::Record.publicly_visible.exists?(owner.id)
+    when ::Binder then owner.published?
+    else false
+    end
+  end
+
   # Unattached uploads belong to whoever dropped them; private files are for
   # staff only; everything else follows its owner's visibility.
   def accessible_by?(m)
@@ -536,6 +571,8 @@ class Event < ApplicationRecord
     when "status" then "moved from #{from_value&.humanize&.downcase || "—"} to #{to_value&.humanize&.downcase}"
     when "assigned" then [to_value ? "assigned to #{to_value}" : "unassigned from #{from_value}", note.presence && "— “#{note}”"].compact.join(" ")
     when "moved" then "moved from #{from_value} to #{to_value}"
+    when "published" then "published for anyone with the link"
+    when "unpublished" then "made private again"
     when "linked" then "linked to #{to_value}"
     when "unlinked" then "unlinked from #{from_value}"
     else note.presence || kind.humanize

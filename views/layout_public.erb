@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-page="public">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <%# A published page is a link its author handed out, so it stays out of
+      search results until there is a control that says otherwise. %>
+  <meta name="robots" content="noindex">
+  <title><%= @title || "Binders" %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="<%= asset "lib.css" %>">
+</head>
+<body>
+  <main id="main" class="published">
+    <%== yield %>
+    <footer class="published-foot">
+      <a href="/">Published with <brand-mark aria-hidden="true"></brand-mark> Binders</a>
+    </footer>
+  </main>
+</body>
+</html>
