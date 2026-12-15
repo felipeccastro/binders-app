@@ -32,7 +32,7 @@ ActiveRecord::Base.transaction do
   team[:kai] = User.create!(name: "Kai Moreno", email: "kai@example.com", phone: "+1 555 0103", password: "password123")
   team.each_value { Membership.create!(user: _1, org:, role: "member") }
 
-  Binders::Templates.starter_binders(org)
+  Binders::Demo.example_binders(org)
   binders = ::Binder.where(org_id: org.id).index_by(&:slug)
   clients, support, engineering, docs = binders.values_at("clients", "support", "engineering", "documentation")
 

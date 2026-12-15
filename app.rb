@@ -229,7 +229,7 @@ class App < Sinatra::Base
       Membership.create!(user:, org:, role: "admin")
       session.clear
       session[:user_id], session[:org_id] = user.id, org.id
-      Binders::Templates.starter_binders(org) if params[:examples] != "no"
+      Binders::Demo.example_binders(org) if params[:examples] != "no"
     end
     notice! "Welcome to Binders. Add a record, or start a binder of your own."
     redirect "/"
@@ -660,7 +660,7 @@ class App < Sinatra::Base
     require_login!
     org = Org.create!(name: params[:name])
     Membership.create!(user: current_user, org:, role: "admin")
-    Binders::Templates.starter_binders(org) if params[:examples] != "no"
+    Binders::Demo.example_binders(org) if params[:examples] != "no"
     session[:org_id] = org.id
     session.delete(:open)
     notice! "Created #{org.name}"

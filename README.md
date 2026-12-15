@@ -62,7 +62,7 @@ Every seeded account uses the password `password123`:
 
 ## What's in it
 
-- **Binders you create in seconds.** Type a name. A type suggests the rest — a *work* binder opens as a board with Backlog → In progress → Done, everything else starts as a plain list you can add statuses to later. `/binders` also offers templates (Clients, Support, Engineering, Documentation, Internal Requests, Suppliers, Invoices) that bring a vocabulary, a workflow and the matching capabilities. Templates carry configuration, never anyone's data.
+- **Binders you create in seconds.** Type a name. A type suggests the rest — a *work* binder opens as a board with Backlog → In progress → Done, everything else starts as a plain list you can add statuses to later. A brand-new workspace arrives with a few example binders (Clients, Support, Engineering, Documentation) so there is something to look at before anyone has typed anything.
 - **Three presentations, one list.** List, board and table are the same records seen differently; a binder with no workflow has no board to draw, so it offers list and table. Drag a card by its grip to another column to change its status, or within a column to reprioritize. The list view reorders the same way.
 - **Assignment with a comment.** *Assign* opens a dialog where you pick a team member and add a note. They get an email with the note and are subscribed to the record. Until they open it, the record glows on their board and list with "Assigned to you" and the comment. That highlight replaces in-app notifications.
 - **Subscriptions.** Anyone can subscribe to a record and gets an email when its status changes, unless they made the change themselves. Creators and assignees are subscribed automatically.
@@ -86,7 +86,7 @@ Every seeded account uses the password `password123`:
 app.rb                     routes: thin, fragment-aware. /b/:binder, /r/:record, /settings
 lib/binders/models.rb      Binder and Record, `field` declarations, `visible_to` scopes
 lib/binders/actions.rb     the verbs: one registry for forms, omnibar, AI and console
-lib/binders/templates.rb   binder templates: configuration, never data
+lib/binders/demo.rb        the example binders a new workspace starts with
 lib/binders/commands.rb    plain-language omnibar commands (no AI needed)
 lib/binders/ai.rb          OpenAI tool loop: read tools + render blocks
 lib/binders/charts.rb      distributions behind `chart` blocks (donut geometry + palette slots)
