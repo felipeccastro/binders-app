@@ -4,11 +4,15 @@
   <div class="page-title">
     <h1><%= binder.name %> <small class="count"><%= @records.size %></small></h1>
     <% if binder.views.size > 1 %>
-      <nav class="segmented" aria-label="View">
-        <% binder.views.each do |v| %>
-          <a href="<%= path %>?<%= Rack::Utils.build_query(@filters.except("view").merge("view" => v)) %>" <%== 'aria-current="page"' if @view == v %>><%= v.humanize %></a>
-        <% end %>
-      </nav>
+      <form class="view-pick" method="get" action="<%= path %>">
+        <% @filters.except("view").each do |k, v| %><input type="hidden" name="<%= k %>" value="<%= v %>"><% end %>
+        <label><span class="visually-hidden">View</span>
+          <select name="view" data-autosubmit>
+            <% binder.views.each do |v| %><option value="<%= v %>" <%== "selected" if @view == v %>><%= v.humanize %></option><% end %>
+          </select>
+        </label>
+        <noscript><button class="btn ghost">Show</button></noscript>
+      </form>
     <% end %>
   </div>
   <div class="head-actions">
@@ -28,6 +32,7 @@
 
 <form class="filters" method="get" action="<%= path %>" role="search">
   <% if @filters["view"] %><input type="hidden" name="view" value="<%= @filters["view"] %>"><% end %>
+  <% if @filters["month"] %><input type="hidden" name="month" value="<%= @filters["month"] %>"><% end %>
   <label class="grow"><span class="visually-hidden">Text</span><input type="search" name="q" value="<%= params[:q] %>" placeholder="Filter <%= binder.name.downcase %>…"></label>
   <% if binder.has?("assignment") && m.staff? %>
     <label class="toggle-chip"><input type="checkbox" name="mine" value="1" data-autosubmit <%== "checked" if @filters["mine"] %>><span>Assigned to me</span></label>
@@ -66,7 +71,7 @@
   <% if @filters.except("view").any? %><a class="btn ghost" href="<%= path %>?<%= @filters["view"] ? "view=#{@filters["view"]}" : "all" %>">Clear</a><% end %>
 </form>
 
-<% if m.staff? && @view != "board" %>
+<% if m.staff? && %w[list table markdown].include?(@view) %>
 <details class="io">
   <summary>Import / export</summary>
   <div class="io-body">

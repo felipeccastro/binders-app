@@ -86,7 +86,7 @@ class AdminJourneyTest < JourneyTest
     sign_up
     docs = binder("documentation")
     refute docs.workflow?
-    assert_equal %w[list table], docs.views, "no workflow, no board to draw"
+    assert_equal %w[list table gallery markdown], docs.views, "no workflow, no board to draw; no scheduling, no calendar"
 
     post_form "/actions/create_record", binder_id: docs.id, title: "Changing your hours", status: "in_progress", tags: "guide"
     follow_redirect!
@@ -196,6 +196,35 @@ class BinderViewsTest < JourneyTest
     visit "#{@support.link}?view=table"
     assert_includes_text "<table class=\"records-table\""
     assert_includes_text "Open bug"
+  end
+
+  def test_the_view_picker_offers_every_view_the_binder_can_draw
+    visit @support.link
+    assert_includes_text %(<select name="view")
+    assert_equal %w[list board table calendar gallery markdown], @support.views, "everything this binder can draw"
+
+    visit "#{@support.link}?view=gallery"
+    assert_includes_text %(<div class="gallery">)
+    assert_includes_text "Open bug"
+
+    visit "#{@support.link}?view=markdown"
+    assert_includes_text "document-record"
+    assert_includes_text "Open bug"
+
+    # A binder that schedules gets a calendar, navigated a month at a time.
+    post_form "/actions/create_binder", name: "Invoices", kind: "general", capabilities: "scheduling, comments", view: "calendar"
+    invoices = binder("invoices")
+    assert_includes invoices.views, "calendar"
+    post_form "/actions/create_record", binder_id: invoices.id, title: "Harbor invoice", due_on: "2026-03-12"
+    post_form "/actions/create_record", binder_id: invoices.id, title: "Older invoice", due_on: "2026-01-05"
+    follow_redirect! while last_response.redirect? # consume the flash, so "created …" isn't mistaken for a record
+
+    visit "#{invoices.link}?view=calendar&month=2026-03"
+    assert_includes_text "March 2026"
+    assert_includes_text "Harbor invoice"
+    refute_includes_text "Older invoice", "another month is another date range"
+    visit "#{invoices.link}?view=calendar&month=2026-01"
+    assert_includes_text "Older invoice"
   end
 
   def test_drag_and_drop_reorders_and_moves_between_columns

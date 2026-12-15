@@ -1,0 +1,27 @@
+<%# The gallery presentation: a card per record, led by its first image. %>
+<% if records.empty? %>
+  <p class="empty">Nothing here yet.</p>
+<% else %>
+<div class="gallery">
+  <% records.each do |r| %>
+    <% cover = binder.has?("attachments") ? r.attachments.find { _1.image? && !_1.private? } : nil %>
+    <a class="gallery-card<%= " fresh" if fresh?(r) %>" href="<%= r.link %>" data-kind="<%= binder.kind %>">
+      <span class="gallery-cover">
+        <% if cover %>
+          <img src="<%= cover.url %>" alt="" loading="lazy">
+        <% else %>
+          <span class="gallery-blank" aria-hidden="true"><%= r.title.to_s.strip.first.to_s.upcase %></span>
+        <% end %>
+      </span>
+      <span class="gallery-body">
+        <strong><%= r.title %></strong>
+        <span class="card-meta">
+          <%== status_pill(r.status, binder:) %>
+          <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+          <% if r.assignee %><span class="avatar mini" title="<%= r.assignee.name %>"><%= r.assignee.initials %></span><% end %>
+        </span>
+      </span>
+    </a>
+  <% end %>
+</div>
+<% end %>

@@ -194,7 +194,10 @@ class Binder < ApplicationRecord
 
   # The binder's general purpose, inherited by its records.
   KINDS = %w[general people work docs].freeze
-  VIEWS = %w[list board table].freeze
+  # How a binder presents its records. Some need something to work with: a board
+  # needs a workflow to draw columns from, a calendar needs due dates.
+  VIEWS = %w[list board table calendar gallery markdown].freeze
+  VIEW_NEEDS = { "board" => :workflow?, "calendar" => :scheduling? }.freeze
   # Reusable features, switched on per binder (see spec §4).
   CAPABILITIES = %w[assignment checklist comments email attachments scheduling].freeze
   DEFAULT_CAPABILITIES = {
@@ -242,10 +245,11 @@ class Binder < ApplicationRecord
   scope :shared, -> { where(visibility: "shared") }
 
   def workflow? = status_list.any?
+  def scheduling? = has?("scheduling")
   def has?(capability) = capability_list.include?(capability.to_s)
-  # Without a workflow a board has no columns to draw, so it falls back to a list.
-  def presentation = workflow? ? view : (view == "board" ? "list" : view)
-  def views = workflow? ? VIEWS : VIEWS - ["board"]
+  # A view the binder can't draw falls back to a list.
+  def presentation = views.include?(view) ? view : "list"
+  def views = VIEWS.select { |v| (need = VIEW_NEEDS[v]).nil? || public_send(need) }
   def link = "/b/#{slug}"
   # What one of these is called. A plural name ("Clients") gives a good
   # singular; a name that is already singular ("Support", "Documentation")

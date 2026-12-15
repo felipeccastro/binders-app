@@ -183,6 +183,13 @@ class App < Sinatra::Base
     def query_string(overrides = {}) = Rack::Utils.build_query(params.slice(*Binders::Actions::FILTER_KEYS).merge(overrides).compact_blank)
     def dialog_link(href, label, klass = "btn ghost small") = %(<a class="#{klass}" href="#{Rack::Utils.escape_html(href)}" data-dialog>#{Rack::Utils.escape_html(label)}</a>)
     def fresh?(record) = record.is_a?(::Record) && record.fresh_for?(m)
+
+    # `?month=2026-01` for the calendar; anything else means this month.
+    def month_from(value)
+      Date.iso8601("#{value}-01").beginning_of_month
+    rescue Date::Error, TypeError
+      Date.current.beginning_of_month
+    end
   end
 
   # ── Errors ──────────────────────────────────────────────────────────────────
@@ -491,7 +498,8 @@ class App < Sinatra::Base
     halt 422, e.record.errors.full_messages.to_sentence
   end
 
-  # The binder itself: a list, a board or a table of its records.
+  # The binder itself: a list, a board, a table, a calendar, a gallery or one
+  # long read-only Markdown document of its records.
   get "/b/:slug" do
     require_login!
     @binder = ::Binder.visible_to(m).find_by!(slug: params[:slug])
@@ -508,10 +516,20 @@ class App < Sinatra::Base
     m.remember!("filters", @binder.slug, @filters.any? ? Rack::Utils.build_query(@filters) : "all")
     m.remember!("home", request.fullpath)
 
-    @records = Binders::Actions.query(m, "records", @filters.except("view").merge("binder" => @binder.slug))
-                               .limit(@view == "board" ? 500 : 200).includes(:assignee, :binder).to_a
+    # A calendar is a month of due dates: the month it is showing *is* a date
+    # range, so it goes through the same filter as a typed one.
+    filters = @filters.except("view", "month")
+    if @view == "calendar"
+      @month = month_from(params[:month])
+      filters = filters.merge("date" => "due", "from" => @month.iso8601, "to" => @month.end_of_month.iso8601)
+    end
+
+    rel = Binders::Actions.query(m, "records", filters.merge("binder" => @binder.slug))
+                          .limit(%w[board calendar].include?(@view) ? 500 : 200).includes(:assignee, :binder)
+    rel = rel.includes(:attachments) if @view == "gallery" # covers
+    @records = rel.to_a
     remember_list!(title: list_title(@binder, @filters), entity: "records",
-                   filters: @filters.except("view").merge("binder" => @binder.slug),
+                   filters: filters.merge("binder" => @binder.slug),
                    count: @records.size, link: request.fullpath)
     erb :"binders/show"
   end

@@ -1,0 +1,42 @@
+<%# The calendar presentation: one month of due dates. The month is a date range
+    like any other, so the records are already filtered to it. %>
+<% first = @month %>
+<% start = first - ((first.wday - 1) % 7) %><%# weeks start on Monday %>
+<% weeks = ((first.end_of_month - start).to_i / 7) + 1 %>
+<% by_day = records.group_by(&:due_on) %>
+<nav class="month-nav" aria-label="Month">
+  <% nav = ->(month, label, rel) {
+       query = Rack::Utils.build_query(@filters.merge("view" => "calendar", "month" => month.strftime("%Y-%m")))
+       %(<a href="#{binder.link}?#{query}" rel="#{rel}">#{label}</a>)
+     } %>
+  <%== nav.call(first.prev_month, "← #{first.prev_month.strftime("%b")}", "prev") %>
+  <strong><%= first.strftime("%B %Y") %></strong>
+  <%== nav.call(first.next_month, "#{first.next_month.strftime("%b")} →", "next") %>
+  <% unless first == Date.current.beginning_of_month %>
+    <%== nav.call(Date.current.beginning_of_month, "Today", "bookmark") %>
+  <% end %>
+</nav>
+
+<div class="calendar" role="grid" aria-label="<%= first.strftime("%B %Y") %>">
+  <% %w[Mon Tue Wed Thu Fri Sat Sun].each do |d| %>
+    <span class="cal-weekday" role="columnheader"><%= d %></span>
+  <% end %>
+  <% (weeks * 7).times do |i| %>
+    <% day = start + i %>
+    <% cards = by_day[day] || [] %>
+    <div class="cal-day<%= " outside" if day.month != first.month %><%= " today" if day == Date.current %>" role="gridcell">
+      <span class="cal-date"><%= day.day %></span>
+      <% cards.each do |r| %>
+        <a class="cal-record<%= " fresh" if fresh?(r) %>" href="<%= r.link %>" data-kind="<%= binder.kind %>">
+          <%== status_pill(r.priority, "priority") if r.priority != "normal" %>
+          <span><%= r.title %></span>
+        </a>
+      <% end %>
+      <% if Binders::Actions[:create_record].allowed?(m) %>
+        <a class="cal-add" href="<%= binder.link %>/new?due_on=<%= day.iso8601 %>" data-dialog
+           aria-label="New <%= binder.unit %> due <%= day.strftime("%b %-d") %>">+</a>
+      <% end %>
+    </div>
+  <% end %>
+</div>
+<p class="hint"><%= records.size %> <%= binder.units(records.size) %> due in <%= first.strftime("%B") %>. Records without a due date don't appear on a calendar.</p>

@@ -868,3 +868,67 @@ results-view .answer-block:first-of-type { margin-top: 0; padding-top: 0; border
 .records-table tbody tr:hover { background: var(--surface-2); }
 .records-table th[scope="row"] { font-weight: 500; white-space: normal; min-width: 22ch; }
 .records-table tr.fresh th[scope="row"]::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--entity, var(--accent)); }
+
+/* ── The view picker ─────────────────────────────────────────────────── */
+
+.view-pick select { height: 30px; padding: 0 28px 0 10px; font-size: var(--fs-sm); background-color: var(--surface); }
+
+/* ── The calendar presentation ───────────────────────────────────────── */
+
+.month-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: var(--fs-sm); color: var(--muted); }
+.month-nav strong { color: var(--text); font-size: var(--fs-md); }
+.month-nav a { padding: 3px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); }
+.month-nav a:hover { color: var(--text); border-color: var(--line-strong); }
+.month-nav a[rel="next"] { order: 3; }
+.month-nav a[rel="bookmark"] { order: 4; margin-left: auto; }
+
+.calendar {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px;
+  background: var(--line); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden;
+}
+.cal-weekday { background: var(--surface-2); color: var(--muted); font-size: var(--fs-xs); padding: 6px 8px; }
+.cal-day { position: relative; background: var(--surface); min-height: 96px; padding: 6px; display: grid; gap: 3px; align-content: start; }
+.cal-day.outside { background: color-mix(in oklab, var(--surface) 55%, var(--bg)); }
+.cal-day.outside .cal-date { color: var(--faint); }
+.cal-day.today { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 60%, transparent); }
+.cal-day.today .cal-date { color: var(--accent); font-weight: 600; }
+.cal-date { font-size: var(--fs-xs); color: var(--muted); }
+.cal-record {
+  display: flex; align-items: center; gap: 5px; padding: 3px 6px; border-radius: 6px; font-size: var(--fs-xs);
+  background: var(--surface-2); border: 1px solid var(--line); border-left: 2px solid var(--entity);
+}
+.cal-record span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-record:hover { background: var(--raised); }
+.cal-add { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 5px; color: var(--faint); opacity: 0; }
+.cal-day:hover .cal-add, .cal-add:focus-visible { opacity: 1; }
+.cal-add:hover { background: var(--surface-2); color: var(--text); }
+
+@media (max-width: 720px) {
+  .calendar { grid-template-columns: repeat(7, minmax(44px, 1fr)); font-size: var(--fs-xs); }
+  .cal-day { min-height: 68px; padding: 4px; }
+  .cal-record span { display: none; }
+}
+
+/* ── The gallery presentation ────────────────────────────────────────── */
+
+.gallery { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.gallery-card {
+  display: grid; align-content: start; border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: var(--surface); overflow: hidden; transition: border-color .12s, box-shadow .12s;
+}
+.gallery-card:hover { border-color: color-mix(in oklab, var(--entity) 45%, var(--line)); }
+.gallery-cover { display: block; aspect-ratio: 4 / 3; background: var(--surface-2); overflow: hidden; }
+.gallery-cover img { width: 100%; height: 100%; object-fit: cover; }
+.gallery-blank { display: grid; place-items: center; height: 100%; font-size: 1.75rem; color: var(--faint); background: radial-gradient(circle at 30% 20%, color-mix(in oklab, var(--entity) 18%, transparent), transparent 70%); }
+.gallery-body { display: grid; gap: 6px; padding: 10px 12px 12px; min-width: 0; }
+.gallery-body strong { font-weight: 500; font-size: var(--fs-sm); line-height: 1.35; }
+
+/* ── The Markdown presentation: the binder as one document ───────────── */
+
+.document { display: grid; gap: 28px; }
+.document-record { display: grid; gap: 8px; }
+.document-record + .document-record { border-top: 1px solid var(--line); padding-top: 28px; }
+.document-record h2 { font-size: var(--fs-lg); }
+.document-record h2 a:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: .2em; }
+.document-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; font-size: var(--fs-xs); }
+.document .prose { max-width: 72ch; }

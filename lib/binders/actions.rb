@@ -96,7 +96,7 @@ module Binders
 
     ORDERS = { "manual" => %i[position id], "newest" => { created_at: :desc }, "oldest" => { created_at: :asc },
                "updated" => { updated_at: :desc }, "title" => :title, "due" => { due_on: :asc } }.freeze
-    FILTER_KEYS = %w[view binder kind status tag q priority assignee_id mine unassigned open order].freeze
+    FILTER_KEYS = %w[view binder kind status tag q priority assignee_id mine unassigned open order month].freeze
 
     def truthy?(v) = v.to_s.downcase.in?(%w[1 true yes on])
 
