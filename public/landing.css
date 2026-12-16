@@ -245,6 +245,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 .lp-areas { display: grid; gap: 1px; margin: clamp(40px, 6vw, 64px) 0 0; background: var(--rule); border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; }
 @media (min-width: 760px) { .lp-areas { grid-template-columns: 1fr 1fr; } }
+/* Six of them read better three across once there is room. */
+@media (min-width: 1040px) { .lp-areas:not(.lp-two) { grid-template-columns: repeat(3, 1fr); } }
 .lp-area { background: var(--ink); padding: clamp(24px, 3vw, 34px); display: grid; align-content: start; gap: 12px; }
 .lp-section-alt .lp-area { background: var(--ink-2); }
 .lp-area h3 { font-size: 1.1875rem; letter-spacing: -.016em; }
@@ -253,7 +255,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .lp-area:nth-child(1) { --area: var(--cy); }
 .lp-area:nth-child(2) { --area: var(--vi); }
 .lp-area:nth-child(3) { --area: var(--pk); }
-.lp-area:nth-child(4) { --area: #f5c451; }
+.lp-area:nth-child(4) { --area: var(--am); }
+.lp-area:nth-child(5) { --area: var(--mi); }
+.lp-area:nth-child(6) { --area: var(--co); }
 
 .lp-section-note { margin: 22px 0 0; max-width: 72ch; color: var(--faint); font-size: .9375rem; }
 
@@ -426,3 +430,19 @@ ul { margin: 0; padding: 0; list-style: none; }
 .lp-template-go .lp-arrow { transition: transform .18s; }
 .lp-template:hover .lp-template-go { color: var(--text); }
 .lp-template:hover .lp-arrow { transform: translateX(3px); }
+
+/* ── The shape a tag carries ──────────────────────────────────────────── */
+
+.lp-shape { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: clamp(36px, 5vw, 56px) 0 0; }
+.lp-chip-tag { color: var(--text); border-color: color-mix(in oklab, var(--pk) 40%, var(--rule)); }
+.lp-chip-tag::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--pk); margin-right: 8px; vertical-align: 1px; }
+.lp-shape-note {
+  display: grid; gap: 6px; padding: 16px 18px; min-width: 240px;
+  border: 1px solid var(--rule); border-radius: var(--r); background: var(--card);
+}
+.lp-shape-note p { color: var(--muted); font-size: .9375rem; }
+.lp-shape-note strong { color: var(--text); font-weight: 500; }
+
+/* The addresses a published page and a form actually live at. */
+.lp-urls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.lp-urls .lp-chip { font-size: .6875rem; padding: 6px 10px; }

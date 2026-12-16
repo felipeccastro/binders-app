@@ -102,6 +102,7 @@ lib/binders/ai.rb          OpenAI tool loop: read tools, rendered blocks, signed
 lib/binders/message_filter.rb  outbound holds, inbound triage
 lib/binders/mailer.rb      SMTP or a local outbox, no gems
 lib/binders/csv_io.rb      CSV/JSON/Markdown export, CSV import
+lib/binders/extract.rb     spreadsheets, PDFs and documents, read with nothing but stdlib
 lib/binders/forms.rb       public intake: what a stranger may send
 lib/binders/mentions.rb    who was named, who hears, what keeps glowing
 lib/binders/demo.rb        the example binders a new workspace starts with
@@ -109,7 +110,7 @@ lib/binders/templates.rb   the landing page's examples, previewed in memory
 views/                     ERB, escape-by-default (`<%= %>` escapes, `<%== %>` is raw)
 public/lib.css, lib.js     the application
 public/landing.css, landing.js  the logged-out front door only
-test/journeys_test.rb      35 end-to-end journeys
+test/journeys_test.rb      37 end-to-end journeys
 ```
 
 ### A request
@@ -516,6 +517,7 @@ exactly once.
 | `chart` | tallies and draws it (§10); an invented grouping is dropped |
 | `form` | one registered mutating action, prefilled, if the role allows it |
 | `custom_form` | several registered actions as signed steps with `{{field}}` inputs |
+| `intake` | a dropped file's records, as a signed plan to confirm (§11) |
 
 The prompt is told each binder's statuses, tags and capabilities, so it can't
 invent a vocabulary; a status that isn't in the binder comes back as an error
@@ -552,6 +554,24 @@ guess.
 | `/b/:slug.csv` | id, the binder's own fields, timestamps, assignee name |
 | `/b/:slug.json` | the same columns as JSON |
 | `/b/:slug.md` | one document: the binder, then a section per record with its metadata and Markdown |
+
+**Read a file.** Drop a spreadsheet, a PDF, a Markdown document or a text file
+on the command bar and `Binders::Extract` turns it into text with nothing but
+stdlib: an `.xlsx` is a zip of XML read through `Zlib` (shared strings resolved,
+columns placed by their `r="C2"` reference, three sheets deep), and a PDF goes
+through `pdftotext` where the system has it, falling back to inflating its
+streams and pulling the text-showing operators apart. Scans need OCR, which
+Binders doesn't do, and it says so.
+
+The text goes to the model labelled as data written by someone else, and comes
+back as an `intake` block: up to 100 records, for an existing binder or for one
+it proposes, shown as a table. Nothing is written until the person confirms.
+The plan is signed with `SESSION_SECRET` and bound to the membership and the
+hour, so the page can't add a record or point it at someone else's binder, and
+`POST /intake` creates the binder (through `create_binder`, so admin-only) and
+then each record through `create_record` — one at a time, so a row the binder's
+vocabulary refuses is reported rather than taking the batch down. Both
+importers stamp the file's name into `source`.
 
 **Import** CSV into one binder. Columns are that binder's own fields; rows match
 existing records by `id`, then `slug`, then `title`, and everything else is
@@ -705,6 +725,7 @@ both call `Binders::Mentions.record!`.
 | POST | `/attach` | staff |
 | GET/POST | `/actions/:verb` | login — generated form, then the verb |
 | POST | `/custom` | login — a signed AI plan |
+| POST | `/intake` | login — a confirmed import proposal |
 | GET | `/binders` | login |
 | GET | `/binders/new` | admin |
 | GET | `/b/:slug` | login — the binder, in whichever presentation |
@@ -802,7 +823,7 @@ DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ruby -Itest test/journeys_test.rb -n /mention/     # one journey
 ```
 
-35 journeys drive the app like a browser: sign in, follow redirects, read the
+37 journeys drive the app like a browser: sign in, follow redirects, read the
 HTML. `test_helper.rb` gives them `sign_up`, `sign_in`, `sign_out`, `visit`
 (following the remembered-filters redirect), `post_form` and `xhr_post` (which
 add the CSRF token the way a real form does), `invite_member`, `invite_guest`,
@@ -825,6 +846,9 @@ nobody else; and the landing page's examples rendering from nothing.
 - **Database.** SQLite in WAL mode by default; set `DATABASE_URL` to a Postgres
   URL to switch. The schema is created and updated on boot, idempotently, so
   deployment is "pull and restart".
+- **Optional binaries.** `pdftotext` (poppler-utils) makes PDF reading better;
+  without it Binders falls back to its own extractor. Nothing else is shelled
+  out to.
 - **Files.** Attachments are stored on disk under `UPLOADS_DIR` with random
   keys, served through `/files/:id` so visibility is checked on every read, with
   `nosniff` and a restrictive CSP. Uploads are capped at 25 MB.
@@ -854,6 +878,8 @@ Named so nobody goes looking:
   what a description used to say.
 - **Email entry.** Inbound mail has a shape in the schema (`email_in` comments,
   triaged on arrival) but no transport: nothing turns a real email into a record.
+  Files are read (§11); mail isn't.
+- **OCR.** A scanned PDF has no text to read, and Binders doesn't add any.
 - **AI summaries and insights** as features. The model will summarize if asked,
   but there is no "summarize this binder" affordance and nothing watches for
   patterns.
