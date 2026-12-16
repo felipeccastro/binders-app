@@ -245,8 +245,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 .lp-areas { display: grid; gap: 1px; margin: clamp(40px, 6vw, 64px) 0 0; background: var(--rule); border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; }
 @media (min-width: 760px) { .lp-areas { grid-template-columns: 1fr 1fr; } }
-/* Six of them read better three across once there is room. */
-@media (min-width: 1040px) { .lp-areas:not(.lp-two) { grid-template-columns: repeat(3, 1fr); } }
 .lp-area { background: var(--ink); padding: clamp(24px, 3vw, 34px); display: grid; align-content: start; gap: 12px; }
 .lp-section-alt .lp-area { background: var(--ink-2); }
 .lp-area h3 { font-size: 1.1875rem; letter-spacing: -.016em; }
@@ -446,3 +444,93 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* The addresses a published page and a form actually live at. */
 .lp-urls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .lp-urls .lp-chip { font-size: .6875rem; padding: 6px 10px; }
+
+/* ── Six presentations, shown rather than described ───────────────────── */
+
+.lp-views {
+  margin: clamp(40px, 6vw, 64px) 0 0;
+  display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+}
+.lp-view {
+  display: grid; gap: 10px; align-content: start; padding: 14px 14px 18px;
+  border: 1px solid var(--rule); border-radius: var(--r); background: var(--card);
+}
+.lp-view h3 { font-size: 1.0625rem; letter-spacing: -.018em; padding: 0 4px; }
+.lp-view p { color: var(--muted); font-size: .875rem; line-height: 1.5; padding: 0 4px; max-width: 34ch; }
+.lp-view[data-view="list"] { --edge: var(--cy); }
+.lp-view[data-view="board"] { --edge: var(--vi); }
+.lp-view[data-view="table"] { --edge: var(--mi); }
+.lp-view[data-view="calendar"] { --edge: var(--am); }
+.lp-view[data-view="gallery"] { --edge: var(--pk); }
+.lp-view[data-view="document"] { --edge: var(--co); }
+
+/* The miniature itself: the same furniture as the app, at a twelfth the size. */
+.lp-view-art {
+  height: 124px; padding: 10px; border-radius: 8px; overflow: hidden;
+  background: var(--ink-2); box-shadow: inset 0 0 0 1px var(--rule);
+  display: grid; gap: 6px; align-content: start;
+}
+.lp-view-art i, .lp-view-art b { display: block; border-radius: 2px; background: var(--rule-strong); }
+
+.lp-mini-row { display: flex; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 5px; background: var(--card); box-shadow: inset 0 0 0 1px var(--rule); }
+.lp-mini-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--stage-todo) !important; }
+.lp-mini-dot[data-stage="progress"] { background: var(--stage-progress) !important; }
+.lp-mini-dot[data-stage="done"] { background: var(--stage-done) !important; box-shadow: 0 0 6px color-mix(in oklab, var(--stage-done) 70%, transparent); }
+.lp-mini-bar { height: 5px; }
+.lp-mini-tag { width: 16px; height: 5px; margin-left: auto; flex: none; background: color-mix(in oklab, var(--edge) 55%, transparent) !important; }
+.w5 { width: 32%; } .w6 { width: 42%; } .w7 { width: 52%; } .w8 { width: 62%; } .w9 { width: 72%; }
+
+.lp-view[data-view="board"] .lp-view-art { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; align-content: stretch; }
+.lp-mini-col { display: grid; gap: 5px; align-content: start; padding: 6px 5px; border-radius: 5px; background: color-mix(in oklab, var(--ink) 55%, transparent); box-shadow: inset 0 0 0 1px var(--rule); }
+.lp-mini-col .lp-mini-dot { margin: 1px 2px 3px; }
+.lp-mini-card { height: 20px; border-radius: 4px; background: var(--card) !important; box-shadow: inset 0 0 0 1px var(--rule), inset 2px 0 0 color-mix(in oklab, var(--edge) 70%, transparent); }
+
+.lp-mini-table { display: grid; grid-template-columns: 1.6fr 1fr 1fr .8fr; gap: 1px 6px; }
+.lp-mini-cell { height: 6px; margin: 4px 0; }
+.lp-mini-cell.head { background: color-mix(in oklab, var(--edge) 50%, transparent) !important; }
+
+.lp-mini-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.lp-mini-day { height: 20px; border-radius: 3px; background: var(--card) !important; box-shadow: inset 0 0 0 1px var(--rule); padding: 3px 2px 0; }
+.lp-mini-day b { height: 4px; background: color-mix(in oklab, var(--edge) 75%, transparent) !important; }
+.lp-mini-day.today { box-shadow: inset 0 0 0 1px var(--edge); }
+
+.lp-view[data-view="gallery"] .lp-view-art { grid-template-columns: 1fr 1fr; gap: 8px; }
+.lp-mini-tile { display: grid; gap: 4px; }
+.lp-mini-tile i {
+  height: 32px; border-radius: 4px;
+  background: linear-gradient(135deg, color-mix(in oklab, var(--edge) 45%, transparent), color-mix(in oklab, var(--edge) 12%, transparent)) !important;
+}
+.lp-mini-tile::after { content: ""; display: block; height: 5px; width: 60%; border-radius: 2px; background: var(--rule-strong); }
+
+.lp-mini-doc { display: grid; gap: 7px; }
+.lp-mini-head { height: 8px; width: 46%; background: color-mix(in oklab, var(--edge) 60%, transparent) !important; }
+.lp-mini-head.short { width: 32%; margin-top: 4px; }
+.lp-mini-line { height: 5px; }
+
+/* ── A tag's template, and what it writes ─────────────────────────────── */
+
+.lp-pair {
+  display: grid; gap: 14px; align-items: start; margin: clamp(36px, 5vw, 56px) 0 0;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 900px) { .lp-pair { grid-template-columns: 1fr auto 1fr; gap: 18px; align-items: center; } }
+.lp-pane { border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); overflow: hidden; }
+.lp-pane header {
+  display: flex; align-items: center; gap: 10px; padding: 11px 14px;
+  border-bottom: 1px solid var(--rule); background: var(--ink-2);
+}
+.lp-pane-label { font: 400 .6875rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-left: auto; }
+.lp-pane-title { font-weight: 500; font-size: .9375rem; letter-spacing: -.012em; }
+.lp-pane-title + .lp-chip-tag { margin-left: auto; }
+.lp-code {
+  margin: 0; padding: 14px; font: 400 .8125rem/1.7 var(--mono); color: var(--muted);
+  white-space: pre-wrap; overflow-x: auto;
+}
+.lp-code::selection { background: color-mix(in oklab, var(--vi) 40%, transparent); }
+.lp-doc { padding: 14px; display: grid; gap: 4px; }
+.lp-doc h4 { font-size: .8125rem; font-weight: 600; letter-spacing: -.01em; margin-top: 8px; }
+.lp-doc h4:first-child { margin-top: 0; }
+.lp-doc p { color: var(--muted); font-size: .875rem; line-height: 1.55; }
+.lp-pair-arrow { justify-self: center; }
+/* The vocabulary words in the copy are emphasis, not the hero's gradient. */
+.lp-section-intro em { font-style: normal; color: var(--text); }

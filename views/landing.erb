@@ -198,60 +198,113 @@
         </div>
       </div>
 
-      <div class="lp-areas lp-reveal">
-        <article class="lp-area">
-          <p class="lp-eyebrow">List</p>
-          <h3>Everything, in order</h3>
-          <p>The default. Drag to reorder, filter down the top of the page, work straight down it.</p>
-        </article>
-        <article class="lp-area">
-          <p class="lp-eyebrow">Board</p>
-          <h3>A column per stage</h3>
-          <p>Your statuses become the columns. Drag a card across to move it on.</p>
-        </article>
-        <article class="lp-area">
-          <p class="lp-eyebrow">Table</p>
-          <h3>Dense and sortable</h3>
-          <p>When you want to compare rather than read — who, what, when, in one grid.</p>
-        </article>
-        <article class="lp-area">
-          <p class="lp-eyebrow">Calendar</p>
-          <h3>The month ahead</h3>
-          <p>Anything with a due date, on the day it is due. Click a day to add one there.</p>
-        </article>
-        <article class="lp-area">
-          <p class="lp-eyebrow">Gallery</p>
-          <h3>Led by the picture</h3>
-          <p>Products, assets, anything you recognise by sight before you read the name.</p>
-        </article>
-        <article class="lp-area">
-          <p class="lp-eyebrow">Document</p>
-          <h3>The binder as one page</h3>
-          <p>A handbook, a set of procedures, a week of notes — read top to bottom, not clicked through.</p>
-        </article>
+      <%# Six miniatures of the real presentations rather than six descriptions
+          of them. Decorative: every real affordance is in the copy. %>
+      <div class="lp-views lp-reveal">
+        <% [["list", "List", "Everything in the order you work it, newest first or dragged into place."],
+            ["board", "Board", "A column per status. Drag a card across and it moves on."],
+            ["table", "Table", "Dense and sortable, for comparing rather than reading."],
+            ["calendar", "Calendar", "Anything with a due date, on the day it falls due."],
+            ["gallery", "Gallery", "Led by the picture, for what you know by sight."],
+            ["document", "Document", "The whole binder read top to bottom, like a handbook."]].each do |key, name, line| %>
+          <article class="lp-view" data-view="<%= key %>">
+            <div class="lp-view-art" aria-hidden="true">
+              <% case key %>
+              <% when "list" %>
+                <% [%w[w7 done], %w[w5 progress], %w[w8 todo], %w[w6 done]].each do |width, stage| %>
+                  <span class="lp-mini-row"><i class="lp-mini-dot" data-stage="<%= stage %>"></i><i class="lp-mini-bar <%= width %>"></i><i class="lp-mini-tag"></i></span>
+                <% end %>
+              <% when "board" %>
+                <% [["todo", 2], ["progress", 1], ["done", 2]].each do |stage, cards| %>
+                  <span class="lp-mini-col">
+                    <i class="lp-mini-dot" data-stage="<%= stage %>"></i>
+                    <% cards.times do %><i class="lp-mini-card"></i><% end %>
+                  </span>
+                <% end %>
+              <% when "table" %>
+                <span class="lp-mini-table">
+                  <% 20.times do |i| %><i class="lp-mini-cell<%= " head" if i < 4 %>"></i><% end %>
+                </span>
+              <% when "calendar" %>
+                <span class="lp-mini-month">
+                  <% 28.times do |i| %>
+                    <i class="lp-mini-day<%= " today" if i == 10 %>"><%== '<b></b>' if [3, 10, 11, 18, 24].include?(i) %></i>
+                  <% end %>
+                </span>
+              <% when "gallery" %>
+                <% 4.times do %><span class="lp-mini-tile"><i></i></span><% end %>
+              <% when "document" %>
+                <span class="lp-mini-doc">
+                  <i class="lp-mini-head"></i>
+                  <i class="lp-mini-line w9"></i><i class="lp-mini-line w7"></i>
+                  <i class="lp-mini-head short"></i>
+                  <i class="lp-mini-line w8"></i><i class="lp-mini-line w5"></i>
+                </span>
+              <% end %>
+            </div>
+            <h3><%= name %></h3>
+            <p><%= line %></p>
+          </article>
+        <% end %>
       </div>
-      <p class="lp-section-note lp-reveal">Pick one from a dropdown. Each binder remembers the view and the filters you left it with.</p>
+      <p class="lp-section-note lp-reveal">Pick one from a dropdown. Each binder remembers the view and the filters you left it with — and only offers the ones it can actually draw: no workflow, no board; no due dates, no calendar.</p>
     </div>
   </section>
 
   <section class="lp-section" id="shape">
-    <div class="lp-wrap lp-reveal">
-      <p class="lp-eyebrow">Write it down once</p>
-      <h2>The shape travels with the tag.</h2>
-      <div class="lp-section-intro">
-        <p>Give a tag a template and every record that carries it starts with the same questions already asked.</p>
-      </div>
-      <div class="lp-shape">
-        <span class="lp-chip lp-chip-tag">bug</span>
-        <span class="lp-flow-arrow">starts with</span>
-        <div class="lp-shape-note">
-          <p><strong>What happens</strong></p>
-          <p><strong>What should happen</strong></p>
-          <p><strong>Steps to reproduce</strong></p>
-          <p><strong>Where it happens</strong></p>
+    <div class="lp-wrap">
+      <div class="lp-reveal">
+        <p class="lp-eyebrow">Write it down once</p>
+        <h2>Every tag can carry a Markdown template.</h2>
+        <div class="lp-section-intro">
+          <p>A binder's tags are its own vocabulary — <em>bug</em>, <em>question</em>, <em>policy</em>, <em>supplier</em>.
+            Write a template for one of them, in Markdown, and every record that picks that tag opens with it already
+            there: the sections it should have, the questions it should answer, the things people forget to say.</p>
+          <p>Nobody has to remember the format, and nobody has to be chased for the missing half of it.</p>
         </div>
       </div>
-      <p class="lp-section-note">Nobody has to remember the format, and nobody has to be chased for the missing half of it.</p>
+
+      <div class="lp-pair lp-reveal">
+        <article class="lp-pane">
+          <header>
+            <span class="lp-chip lp-chip-tag">bug</span>
+            <span class="lp-pane-label">the template, written once</span>
+          </header>
+          <pre class="lp-code">## What happens
+
+## What should happen
+
+## Steps to reproduce
+1.
+2.
+
+## Where it happens
+Browser, device, account:</pre>
+        </article>
+
+        <span class="lp-flow-arrow lp-pair-arrow">every bug from then on</span>
+
+        <article class="lp-pane">
+          <header>
+            <span class="lp-pane-title">Checkout fails on Safari 17</span>
+            <span class="lp-chip lp-chip-tag">bug</span>
+          </header>
+          <div class="lp-doc">
+            <h4>What happens</h4>
+            <p>The payment token comes back empty.</p>
+            <h4>What should happen</h4>
+            <p>The card is charged and the order lands in Orders.</p>
+            <h4>Steps to reproduce</h4>
+            <p>1. Safari 17, private window<br>2. Add anything to the cart<br>3. Pay</p>
+            <h4>Where it happens</h4>
+            <p>Safari 17.4 on macOS and iOS. Chrome and Firefox are fine.</p>
+          </div>
+        </article>
+      </div>
+
+      <p class="lp-section-note lp-reveal">It applies however the record is made — the form, the command bar, a CSV import,
+        or the AI reading a file you dropped. Tags without a template just make a record, and anything the template wrote
+        can be changed or deleted on the way past.</p>
     </div>
   </section>
 
