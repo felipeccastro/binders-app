@@ -29,7 +29,7 @@
     <div class="cal-day<%= " outside" if day.month != first.month %><%= " today" if day == Date.current %>" role="gridcell">
       <span class="cal-date"><%= day.day %></span>
       <% cards.each do |r| %>
-        <a class="cal-record<%= " fresh" if fresh?(r) %>"<%== %( href="#{r.link}") if live %> data-kind="<%= binder.kind %>">
+        <a class="cal-record<%= " fresh" if fresh?(r) %>" href="<%= live ? r.link : "#{base}/r/#{r.slug}" %>" data-kind="<%= binder.kind %>">
           <%== status_pill(r.priority, "priority") if r.priority != "normal" %>
           <span><%= r.title %></span>
         </a>

@@ -554,6 +554,16 @@ class App < Sinatra::Base
   # rendered through the real presentations. Nothing is written, nothing is
   # read, and no session is involved.
 
+  # One record of a preview, on its own page — a preview you can't click into is
+  # a screenshot.
+  get "/t/:key/r/:slug" do
+    @template = Binders::Templates[params[:key]] or halt 404, erb(:not_found, layout: :layout_public)
+    @binder, @record = Binders::Templates.preview_record(@template, params[:slug])
+    halt 404, erb(:not_found, layout: :layout_public) unless @record
+    @title = "#{@record.title} — #{@template.name}"
+    erb :"public/preview_record", layout: :layout_public
+  end
+
   get "/t/:key" do
     @template = Binders::Templates[params[:key]] or halt 404, erb(:not_found, layout: :layout_public)
     @binder, @records = Binders::Templates.preview(@template)

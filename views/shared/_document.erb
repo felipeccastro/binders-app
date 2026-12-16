@@ -6,7 +6,7 @@
 <article class="sheet document">
   <% records.each do |r| %>
     <section class="document-record">
-      <h2><a<%== %( href="#{r.link}") unless locals[:preview] %>><%= r.title %></a></h2>
+      <h2><a href="<%= locals[:preview] ? "#{locals[:base]}/r/#{r.slug}" : r.link %>"><%= r.title %></a></h2>
       <p class="document-meta">
         <%== status_pill(r.status, binder:) %>
         <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>

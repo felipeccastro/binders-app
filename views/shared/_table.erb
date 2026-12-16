@@ -29,7 +29,7 @@
           <% if locals[:select] %>
             <td class="pick"><label><input type="checkbox" name="ids[]" value="<%= r.id %>"><span class="visually-hidden">Select <%= r.title %></span></label></td>
           <% end %>
-          <th scope="row"><a<%== %( href="#{r.link}") unless locals[:preview] %>><%= r.title %></a></th>
+          <th scope="row"><a href="<%= locals[:preview] ? "#{base}/r/#{r.slug}" : r.link %>"><%= r.title %></a></th>
           <% if binder.workflow? %><td><%== status_pill(r.status, binder:) %></td><% end %>
           <td><%== status_pill(r.priority, "priority") %></td>
           <% if binder.tag_vocabulary.any? %>

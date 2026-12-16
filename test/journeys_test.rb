@@ -900,4 +900,29 @@ class TemplateGalleryTest < JourneyTest
     get "/t/nope"
     assert_equal 404, last_response.status
   end
+
+  def test_a_record_in_a_preview_opens_on_its_own_page
+    get "/t/product"
+    assert_includes_text %(href="/t/product/r/checkout-fails-on-safari-17")
+
+    get "/t/product/r/checkout-fails-on-safari-17"
+    assert last_response.ok?
+    assert_includes_text "Checkout fails on Safari 17"
+    assert_includes_text "<h3>What happens</h3>", "the description, rendered"
+    assert_includes_text "Kai Moreno", "who has it"
+    assert_includes_text "Checklist", "and what is left to do"
+    assert_includes_text "<pipeline-track>", "and where it sits in the workflow"
+    assert_includes_text %(href="/t/product">), "with the way back to the binder"
+    assert_equal 0, ::Record.count
+
+    # A binder with no workflow has no track to draw, and a catalogue has no
+    # assignee to name.
+    get "/t/catalogue/r/pour-over-kit"
+    assert last_response.ok?
+    refute_includes_text "<pipeline-track>"
+    refute_includes_text "<dt>Assignee</dt>"
+
+    get "/t/product/r/nope"
+    assert_equal 404, last_response.status
+  end
 end

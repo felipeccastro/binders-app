@@ -1,0 +1,66 @@
+<%# A preview's record, on the page the application would give it: the head, the
+    facts, the Markdown, the workflow it sits in. Read-only, and nothing here
+    was ever saved. %>
+<% r = @record %>
+<% b = @binder %>
+<article class="preview preview-detail" data-kind="<%= b.kind %>">
+  <header class="record-head" data-kind="<%= b.kind %>">
+    <a class="crumb" href="<%= @template.path %>">← <%= b.name %></a>
+    <div class="record-title">
+      <h1><%= r.title %></h1>
+      <div class="tapes">
+        <%== status_pill(r.status, binder: b) %>
+        <%== status_pill(r.priority, "priority") %>
+        <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+      </div>
+    </div>
+  </header>
+
+  <section class="sheet">
+    <dl class="facts">
+      <div><dt>Binder</dt><dd><a href="<%= @template.path %>"><%= b.name %></a></dd></div>
+      <% if b.workflow? %><div><dt>Status</dt><dd><%== status_pill(r.status, binder: b) %></dd></div><% end %>
+      <div><dt>Priority</dt><dd><%== status_pill(r.priority, "priority") %></dd></div>
+      <% if b.has?("assignment") %>
+        <div><dt>Assignee</dt><dd><%= r.assignee&.name || "Unassigned" %></dd></div>
+      <% end %>
+      <% if b.has?("scheduling") %>
+        <div><dt>Due</dt><dd><%= r.due_on&.strftime("%b %-d, %Y") || "—" %></dd></div>
+      <% end %>
+      <% if b.has?("email") %>
+        <div><dt>Email</dt><dd><%= r.email.presence || "—" %></dd></div>
+      <% end %>
+      <div><dt>Updated</dt><dd><%== ago(r.updated_at) %></dd></div>
+    </dl>
+    <div class="prose"><%== md(r.body.presence || "_No description yet._") %></div>
+
+    <% if b.workflow? %>
+      <pipeline-track>
+        <% reached = b.status_list.take(b.status_list.index(r.status).to_i + 1) %>
+        <% b.status_list.each do |s| %>
+          <span data-value="<%= s %>" class="<%= "current" if s == r.status %> <%= "reached" if reached.include?(s) %>"><%= s.humanize %></span>
+        <% end %>
+      </pipeline-track>
+    <% end %>
+  </section>
+
+  <% if r.checklist_items.any? %>
+    <section class="sheet">
+      <h2 class="sheet-h">Checklist <small><%= r.checklist_items.count(&:done) %>/<%= r.checklist_items.size %></small></h2>
+      <progress-meter style="--p: <%= r.checklist_progress %>%" aria-label="<%= r.checklist_progress %>% complete"><i></i></progress-meter>
+      <ul class="checklist">
+        <% r.checklist_items.each do |item| %>
+          <li class="<%= "done" if item.done %>"><span class="box" aria-hidden="true"></span><%= item.title %></li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <footer class="preview-foot">
+    <p>Part of the <strong><%= @template.name %></strong> template preview — made-up records, real software.</p>
+    <p class="preview-cta">
+      <a class="btn ghost" href="<%= @template.path %>">← Back to <%= b.name %></a>
+      <a class="btn primary" href="/signup">Get started</a>
+    </p>
+  </footer>
+</article>

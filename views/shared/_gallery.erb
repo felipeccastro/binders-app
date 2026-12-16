@@ -5,7 +5,7 @@
 <div class="gallery">
   <% records.each do |r| %>
     <% cover = binder.has?("attachments") ? r.attachments.find { _1.image? && !_1.private? } : nil %>
-    <a class="gallery-card<%= " fresh" if fresh?(r) %>"<%== %( href="#{r.link}") unless locals[:preview] %> data-kind="<%= binder.kind %>">
+    <a class="gallery-card<%= " fresh" if fresh?(r) %>" href="<%= locals[:preview] ? "#{locals[:base]}/r/#{r.slug}" : r.link %>" data-kind="<%= binder.kind %>">
       <span class="gallery-cover">
         <% if cover %>
           <img src="<%= cover.url %>" alt="" loading="lazy">

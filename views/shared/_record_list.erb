@@ -8,7 +8,7 @@
       <% if locals[:select] %>
         <label class="row-pick"><input type="checkbox" name="ids[]" value="<%= r.id %>"><span class="visually-hidden">Select <%= r.to_label %></span></label>
       <% end %>
-      <a class="row-main"<%== %( href="#{r.link}") unless locals[:preview] %>>
+      <a class="row-main" href="<%= locals[:preview] ? "#{locals[:base]}/r/#{r.slug}" : r.link %>">
         <strong><%= r.to_label %><% if fresh?(r) %> <span class="fresh-tag">Assigned to you</span><% end %></strong>
         <span class="row-meta">
           <% if r.is_a?(::Record) %>
