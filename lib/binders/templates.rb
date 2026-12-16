@@ -14,8 +14,9 @@ module Binders
       def view = binder[:view]
     end
 
-    # `in:` is an offset in days from the first of this month, so a calendar
-    # preview always has something in the month it opens on.
+    # `in:` is an offset in days from the first of this month — negative for
+    # something already past — so a calendar preview always has something in the
+    # month it opens on.
     ALL = [
       Template.new(
         key: "crm", name: "CRM", tagline: "Relationships, linked records, a pipeline and views.",
@@ -65,75 +66,78 @@ module Binders
         ]
       ),
       Template.new(
-        key: "second-brain", name: "Second Brain", tagline: "Markdown notes, the links between them, and full-text search.",
-        shows: ["Markdown", "Backlinks", "Search", "Tags"],
-        binder: { name: "Notes", kind: "docs", view: "markdown",
-                  description: "Things worth keeping, in the words I wrote them in.",
-                  statuses: "", tag_options: "idea, reference, question",
-                  capabilities: "attachments" },
+        key: "invoices", name: "Invoices", tagline: "What you billed, what is paid, and what is late.",
+        shows: ["Table", "Due dates", "Date ranges", "Export"],
+        binder: { name: "Invoices", kind: "general", view: "table",
+                  description: "Every invoice we have sent, and whether the money has arrived.",
+                  statuses: "draft, sent, paid, overdue", tag_options: "retainer, project, expenses",
+                  capabilities: "comments, attachments, scheduling" },
         records: [
-          { title: "Writing is thinking, twice", tags: "idea",
-            body: "A note you can't write down you don't understand yet. The second pass is where the\nthinking actually happens — the first one is just collection.\n\n> “I write to find out what I think.”" },
-          { title: "How compound interest actually feels", tags: "reference",
-            body: "Nothing, nothing, nothing, then everything at once. The curve is boring for the first\nthird of its life, which is exactly the part most people quit in." },
-          { title: "What makes a tool feel fast?", tags: "question",
-            body: "Not milliseconds — **predictability**. A consistent 200 ms beats a jumpy 50–400 ms.\nWorth testing on the record list." },
-          { title: "Kitchen notes: salt, fat, acid", tags: "reference",
-            body: "Season in layers. Acid at the end, never only at the start. Fat carries flavour; it is\nnot the flavour." },
-          { title: "The two-list problem", tags: "idea",
-            body: "Everyone keeps two lists: the one they show people and the one they actually work\nfrom. Tools that only model the first one get abandoned by Thursday." }
+          { title: "#2041 — Harbor Coffee Co.", status: "paid", tags: "retainer", in: 1,
+            body: "**£2,400** · March retainer.\n\nPaid on the nail, as usual." },
+          { title: "#2042 — Fieldnote Legal", status: "paid", tags: "project", in: 3,
+            body: "**£6,800** · Intake form rebuild, second of three stages." },
+          { title: "#2043 — Lumen Studio", status: "sent", tags: "project", in: 9,
+            body: "**£3,150** · Kickoff and discovery. Net 30 from the 2nd." },
+          { title: "#2044 — Copperline Bikes", status: "overdue", tags: "retainer", priority: "urgent", in: -6,
+            body: "**£1,200** · February retainer. Two reminders sent; worth a phone call." },
+          { title: "#2045 — Juniper Clinics", status: "draft", tags: "project", in: 16,
+            body: "**£9,400** · Waiting on the signed proposal before this goes out." },
+          { title: "#2046 — Atlas Outdoor", status: "sent", tags: "expenses", in: 12,
+            body: "**£380** · Travel for the trade show, rebilled at cost." },
+          { title: "#2047 — Harbor Coffee Co.", status: "draft", tags: "retainer", in: 22,
+            body: "**£2,400** · April retainer. Goes out on the first." }
         ]
       ),
       Template.new(
-        key: "travel", name: "Travel Planner", tagline: "Destinations, bookings, due dates and a calendar.",
-        shows: ["Calendar", "Checklists", "Files", "Workflow"],
-        binder: { name: "Japan, spring", kind: "general", view: "calendar",
-                  description: "Flights, stays and the things worth leaving the hotel for.",
-                  statuses: "idea, booked, done", tag_options: "flight, stay, activity, food",
-                  capabilities: "checklist, comments, attachments, scheduling" },
+        key: "calendar", name: "Content Calendar", tagline: "Campaigns, posts and launches, on the month they land.",
+        shows: ["Calendar", "Scheduling", "Workflow", "Assignment"],
+        binder: { name: "Marketing", kind: "work", view: "calendar",
+                  description: "What goes out, when, and who is writing it.",
+                  statuses: "idea, drafting, scheduled, published",
+                  tag_options: "blog, email, social, launch",
+                  capabilities: "assignment, checklist, comments, attachments, scheduling" },
         records: [
-          { title: "Flight out — 11:40, Terminal 2", status: "booked", tags: "flight", in: 2,
-            body: "Aisle seats booked. Passports checked and in the front pocket." },
-          { title: "Ryokan in Hakone, two nights", status: "booked", tags: "stay", in: 4,
-            body: "Dinner included both nights. Tattoos: private bath reserved for 19:00." },
-          { title: "Day trip to Nikko", status: "idea", tags: "activity", in: 7,
-            body: "Early train, shrines before the coaches arrive, back for dinner in Tokyo." },
-          { title: "Tsukiji breakfast", status: "idea", tags: "food", in: 9,
-            body: "Outer market only. Go hungry, go early, bring cash." },
-          { title: "Apartment in Kyoto, four nights", status: "booked", tags: "stay", in: 12,
-            body: "Self check-in, code arrives the morning of. Laundry in the building." },
-          { title: "Fushimi Inari at sunrise", status: "idea", tags: "activity", in: 14,
-            body: "The gates are empty before seven. Two hours up and back down." },
-          { title: "Flight home — 18:05", status: "booked", tags: "flight", in: 18,
-            body: "Leave Kyoto by 13:00 at the latest. Train tickets printed." }
+          { title: "Subscriptions launch announcement", status: "scheduled", tags: "launch", priority: "high", in: 11,
+            body: "Goes out the morning the feature ships. Email first, social an hour later." },
+          { title: "March customer newsletter", status: "published", tags: "email", in: 1,
+            body: "Three customer stories and the roadmap. 38% open rate — the best one yet." },
+          { title: "“How Harbor runs three cafés on one binder”", status: "drafting", tags: "blog", in: 6,
+            body: "Interview done, 1,200 words drafted. Needs Priya's sign-off before it goes up." },
+          { title: "Pricing page rewrite", status: "drafting", tags: "launch", in: 8,
+            body: "Shorter, three plans, no table. Copy with the designer." },
+          { title: "Webinar: getting started in an hour", status: "idea", tags: "social", in: 19,
+            body: "Live walkthrough, questions at the end, recording on the site afterwards." },
+          { title: "Case study — Fieldnote Legal", status: "idea", tags: "blog", in: 24,
+            body: "Intake forms cut their admin in half. Ask Dan for the numbers." }
         ]
       ),
       Template.new(
-        key: "cookbook", name: "Cookbook", tagline: "Rich Markdown, photos, tags and a gallery.",
-        shows: ["Gallery", "Markdown", "Files", "Tags"],
-        binder: { name: "Recipes", kind: "general", view: "gallery",
-                  description: "The ones that worked, written down before I forget them.",
-                  statuses: "", tag_options: "weeknight, baking, vegetarian, celebration",
+        key: "catalogue", name: "Product Catalogue", tagline: "Photos, specs and prices, as a gallery.",
+        shows: ["Gallery", "Files", "Markdown", "Tags"],
+        binder: { name: "Catalogue", kind: "general", view: "gallery",
+                  description: "Everything we sell, with the words and pictures we sell it in.",
+                  statuses: "", tag_options: "beans, equipment, merch",
                   capabilities: "comments, attachments" },
         records: [
-          { title: "Miso butter pasta", tags: "weeknight, vegetarian",
-            body: "Twelve minutes, one pan.\n\n- 200 g spaghetti\n- 2 tbsp butter\n- 1 tbsp white miso\n\nLoosen the miso with pasta water before it meets the butter, or it clumps." },
-          { title: "Overnight focaccia", tags: "baking, vegetarian",
-            body: "Mix at nine, bake at noon the next day.\n\n1. 500 g flour, 400 g water, 10 g salt, 2 g yeast\n2. Fold four times, an hour apart\n3. Cold overnight, then dimple and bake at 230 °C" },
-          { title: "Roast chicken, buttered leeks", tags: "celebration",
-            body: "Dry-brine the bird a day ahead. Leeks go under it halfway through and take the fat." },
-          { title: "Black dal", tags: "vegetarian, celebration",
-            body: "Four hours, mostly unattended. Butter at the end, then more butter." },
-          { title: "Tomato salad worth making", tags: "weeknight, vegetarian",
-            body: "Salt the tomatoes first and wait ten minutes. That is the whole recipe." },
-          { title: "Brown butter banana bread", tags: "baking",
-            body: "Brown the butter, cool it, then treat it like melted butter. Bananas blacker than\nyou think is right." }
+          { title: "Harbor House Blend, 1 kg", tags: "beans",
+            body: "**£24.00** · Brazil and Ethiopia, medium roast.\n\nChocolate and orange. Roasted Tuesdays, shipped Wednesdays." },
+          { title: "Single Origin — Yirgacheffe", tags: "beans",
+            body: "**£32.00** · Washed, 400 g.\n\nJasmine, bergamot, a long finish. Filter, not espresso." },
+          { title: "Decaf, Swiss Water", tags: "beans",
+            body: "**£26.00** · 1 kg. Good enough that nobody asks whether it is decaf." },
+          { title: "Pour-over kit", tags: "equipment",
+            body: "**£58.00** · Dripper, carafe, 100 filters, and a card with the recipe on it." },
+          { title: "Burr grinder, hand", tags: "equipment",
+            body: "**£95.00** · Stainless burrs, 40 clicks. The one we use in the roastery." },
+          { title: "Enamel mug", tags: "merch",
+            body: "**£14.00** · 350 ml, navy, with the harbour mark. Survives being dropped." }
         ]
       ),
       Template.new(
         key: "wiki", name: "Company Wiki", tagline: "Documents, tags, full-text search and public sharing.",
-        shows: ["Documents", "Publishing", "Search", "Workflow"],
-        binder: { name: "Handbook", kind: "docs", view: "list",
+        shows: ["Markdown", "Publishing", "Search", "Workflow"],
+        binder: { name: "Handbook", kind: "docs", view: "markdown",
                   description: "How we do things here. Published, so new people can read it on day one.",
                   statuses: "draft, review, published", tag_options: "policy, how_to, onboarding",
                   capabilities: "comments, attachments" },

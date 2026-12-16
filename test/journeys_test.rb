@@ -880,15 +880,19 @@ class TemplateGalleryTest < JourneyTest
     assert_equal 0, ::Record.count, "nothing is written to show a template"
     assert_equal 0, ::Binder.count
 
-    # Every presentation the template's binder can draw is switchable.
+    # Every presentation the template's binder can draw is switchable, and each
+    # template opens on the one that suits what it holds.
     get "/t/product?view=table"
     assert_includes_text %(<table class="records-table")
-    get "/t/travel"
+    get "/t/invoices"
+    assert_includes_text %(<table class="records-table")
+    assert_includes_text "Copperline Bikes"
+    get "/t/calendar"
     assert_includes_text %(class="calendar")
-    assert_includes_text "Ryokan in Hakone"
-    get "/t/cookbook"
+    assert_includes_text "March customer newsletter"
+    get "/t/catalogue"
     assert_includes_text %(<div class="gallery">)
-    get "/t/second-brain"
+    get "/t/wiki"
     assert_includes_text "document-record"
     get "/t/crm"
     assert_includes_text "<record-list"
