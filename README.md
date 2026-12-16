@@ -77,6 +77,7 @@ Every seeded account uses the password `password123`:
 - **Binders remember you.** Each binder keeps the filters and view you last used, and `/` opens the last binder you were in. The tile dashboard is always at `/dashboard`, linked from the logo.
 - **Team is a platform concept, not a binder.** Admins invite people by email as Admin or Team under `/settings`. Deactivating someone turns off their sign-in, takes their records off their plate and removes them from assignment pickers; reactivating restores access.
 - **Examples you can click around in.** The landing page shows a sample of what the same handful of parts makes — CRM, Product Management, Invoices, Content Calendar, Product Catalogue, Company Wiki — and each opens as a working preview at `/t/:key`, on the presentation that suits what it holds. They are samples, not starter kits: nothing in the app is created from them. A preview builds the binder and its records in memory and renders them through the *real* presentations, so you can switch between board, calendar, gallery and the rest — and click any record through to its own page, with its facts, its Markdown, its checklist and the workflow it sits in. Nothing is written, nothing is read, and no session is involved. Templates are a showcase, not a thing the app creates from: a new workspace still starts with the example binders.
+- **A form anyone can fill in.** Open a binder's form and it takes one record from anyone with the link at `/f/:binder` — a customer reporting something, a prospect asking to be called, an employee filing a request. The form asks for a title, the details, a tag from the binder's own vocabulary and a contact address if the binder emails; never a status, a priority or an assignee. Submissions land at the top of the workflow, stamped `public form` in their provenance, and the team gets an email. The page reads nothing the binder holds — publishing and taking submissions are separate switches. A honeypot and a signed, time-stamped form token keep the obvious robots out.
 - **Published pages, private by default.** Publish one record and it gets a standalone page at `/p/r/…`; publish a binder and it becomes a navigable collection whose records are public with it. A visitor needs no account, and what they get is the content — title, status, tags, due date, Markdown, files, and links to other published records. Not the assignee, not the contact's email address, not the discussion, not the history. Taking a binder back takes its records with it, except the ones published in their own right. Published pages carry `noindex`, so a link you hand out is not a page search engines crawl.
 - **Guests, not a second product.** Invite someone from a record in a binder marked *shared* and they sign in to the same application. They see that record, the records linked to it, and nothing else — ordinary visibility rules rather than a separate client portal.
 - **Detail pages** are a single scrolling page. A section nav sits on the left on desktop (along the top on phones) and highlights the section you're reading.
@@ -94,7 +95,7 @@ Every seeded account uses the password `password123`:
 ## How it's built
 
 ```
-app.rb                     routes: thin, fragment-aware. /b/:binder, /r/:record, /p/… , /t/… , /settings
+app.rb                     routes: thin, fragment-aware. /b/:binder, /r/:record, /p/… , /f/… , /t/… , /settings
 lib/binders/models.rb      Binder and Record, `field` declarations, `visible_to` scopes
 lib/binders/actions.rb     the verbs: one registry for forms, omnibar, AI and console
 lib/binders/demo.rb        the example binders a new workspace starts with
@@ -104,6 +105,7 @@ lib/binders/ai.rb          OpenAI tool loop: read tools + render blocks
 lib/binders/charts.rb      distributions behind `chart` blocks (donut geometry + palette slots)
 lib/binders/search.rb      FTS5 / tsvector behind one interface
 lib/binders/csv_io.rb      import/export, per binder
+lib/binders/forms.rb       public intake: what a stranger may send, and what is refused
 lib/binders/message_filter.rb
 lib/binders/mailer.rb      SMTP or local outbox
 views/                     ERB with escape-by-default (<%= %> escapes, <%== %> is raw)
@@ -126,7 +128,7 @@ ruby -Itest test/journeys_test.rb
 DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ```
 
-The 31 journeys cover:
+The 33 journeys cover:
 
 - an admin setting up a workspace and working a record end to end: a binder from the omnibar, a record with an embedded upload, tags checked against the binder's vocabulary, status history, a checklist, a link read from both ends, filtered export and a round-trip import
 - a binder with no workflow behaving as a plain collection, and becoming a board when statuses are added
@@ -142,6 +144,7 @@ The 31 journeys cover:
 - a guest seeing their record and what's linked to it and nothing else, raising something new, and writing back
 - the template gallery on the landing page, and a preview rendering real presentations over records that are never saved
 - a record inside a preview opening on its own page, with its checklist and its place in the workflow
+- a binder taking a record from a stranger through its public form, and refusing a robot, a stale token and an invented tag
 - a record and a binder being private until they are published, and going private again
 - a published page carrying its own files but none of the team's business
 - outgoing email held by the communications filter and released

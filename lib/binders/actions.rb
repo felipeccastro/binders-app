@@ -267,6 +267,19 @@ module Binders
       Result.ok(on ? "#{b.name} is public at #{Mailer.url(b.public_link)}" : "#{b.name} is private again", record: b)
     end
 
+    define :open_form, title: "Open the public form", roles: %w[admin],
+                       description: "Let anyone with the link submit a record into this binder, or close it again",
+                       params: -> {
+                         [field(:id, :ref, to: "Binder", label: "Binder", required: true),
+                          field(:open, :select, options: %w[true false], required: true,
+                                                hint: "true opens the form, false closes it")]
+                       } do |m, p|
+      b = ::Binder.visible_to(m).find(p[:id])
+      on = truthy?(p[:open])
+      b.update!(form_at: on ? Time.current : nil)
+      Result.ok(on ? "#{b.name} takes submissions at #{Mailer.url(b.form_link)}" : "#{b.name}'s form is closed", record: b)
+    end
+
     define :publish_record, title: "Publish record", roles: %w[admin],
                             description: "Make one record readable by anyone with the link, or take it back",
                             params: -> {

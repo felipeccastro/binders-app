@@ -246,6 +246,9 @@ class Binder < ApplicationRecord
   # Publishing is a separate act from sharing with a guest: a published binder
   # is readable by anyone with the link, signed in or not.
   scope :published, -> { where.not(published_at: nil) }
+  # An open form is the other direction: anyone with the link can write one
+  # record into the binder, and read nothing at all.
+  scope :form_open, -> { where.not(form_at: nil) }
 
   def workflow? = status_list.any?
   def scheduling? = has?("scheduling")
@@ -256,6 +259,8 @@ class Binder < ApplicationRecord
   def link = "/b/#{slug}"
   def published? = published_at.present?
   def public_link = "/p/b/#{id}-#{slug}"
+  def form_open? = form_at.present?
+  def form_link = "/f/#{id}-#{slug}"
   # What one of these is called. A plural name ("Clients") gives a good
   # singular; a name that is already singular ("Support", "Documentation")
   # doesn't, so those fall back to "record".

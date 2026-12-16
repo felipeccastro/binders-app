@@ -1023,3 +1023,10 @@ main.published-wide { max-width: 1080px; }
 .preview-foot { display: grid; gap: 14px; padding-top: 18px; border-top: 1px solid var(--line); }
 .preview-foot p { margin: 0; color: var(--muted); font-size: var(--fs-sm); max-width: 64ch; }
 .preview-cta { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ── A public form: the only page a stranger can write from ──────────── */
+
+.form-page { max-width: 560px; }
+.form-intro { margin: 10px 0 0; color: var(--muted); font-size: var(--fs-sm); max-width: 60ch; }
+.form-page .field-grid { margin-top: 4px; }
+.honeypot { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }

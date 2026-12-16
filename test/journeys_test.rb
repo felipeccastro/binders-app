@@ -931,3 +931,104 @@ class TemplateGalleryTest < JourneyTest
     assert_equal 404, last_response.status
   end
 end
+
+class PublicFormTest < JourneyTest
+  # Fills the form in the way a visitor does: the session's token from the page,
+  # and a form token drawn a moment ago — anything filled in faster than a person
+  # can read is refused, and a test shouldn't sleep to prove it.
+  def submit(binder, params = {}, drawn: 30)
+    get binder.form_link
+    token = Binders::Forms.verifier.generate({ "binder" => binder.id, "at" => (Time.current - drawn).to_i })
+    post binder.form_link, params.merge("form_token" => token, "authenticity_token" => page_token)
+  end
+
+  def page_token = html[/name="authenticity_token" value="([^"]+)"/, 1]
+
+  def test_a_binder_can_take_a_record_from_anyone_with_the_link
+    sign_up
+    support = binder("support")
+
+    # Closed until an admin opens it.
+    sign_out
+    get support.form_link
+    assert_equal 404, last_response.status
+
+    sign_in "morgan@example.com"
+    post_form "/actions/open_form", id: support.id, open: "true"
+    follow_redirect! while last_response.redirect?
+    assert support.reload.form_open?
+    assert_includes_text support.form_link, "the binder page shows where submissions come in"
+
+    sign_out
+    get support.form_link
+    assert last_response.ok?
+    assert_includes_text "Send us"
+    assert_includes_text %(name="title")
+    assert_includes_text %(name="email"), "support takes an email, so the form asks for one"
+    refute_includes_text %(name="priority"), "a stranger doesn't set the priority"
+    refute_includes_text %(name="status"), "or the status"
+    refute_includes_text "<omni-bar"
+    refute_includes_text "Checkout fails", "and reads nothing the binder holds"
+
+    submit(support, { "title" => "The card reader is offline", "body" => "Since **this morning**.",
+                      "email" => "priya@harbor.test", "tags" => ["", "bug"] })
+    assert last_response.ok?, html[0, 300]
+    assert_includes_text "Thank you"
+
+    sent = ::Record.find_by!(title: "The card reader is offline")
+    assert_equal support.id, sent.binder_id
+    assert_equal "triage", sent.status, "it lands at the top of the binder's workflow"
+    assert_equal "public form", sent.source
+    assert_equal "bug", sent.tags
+    assert_equal "priya@harbor.test", sent.email
+    assert_includes Binders::Mailer.deliveries.last.body, "this morning", "the team hears about it"
+
+    # The team sees it like any other record.
+    sign_in "morgan@example.com"
+    visit support.link
+    assert_includes_text "The card reader is offline"
+  end
+
+  def test_a_form_refuses_what_a_person_would_not_send
+    sign_up
+    docs = binder("documentation")
+    post_form "/actions/open_form", id: docs.id, open: "true"
+    follow_redirect! while last_response.redirect?
+    sign_out
+
+    # A robot filling the honeypot is thanked and ignored.
+    submit(docs, { "title" => "Cheap pills", Binders::Forms::HONEYPOT => "http://spam.test" })
+    assert last_response.ok?
+    assert_includes_text "Thank you"
+    refute ::Record.exists?(title: "Cheap pills")
+
+    # A token this server didn't sign, and a form filled in faster than it can
+    # be read, are both refused.
+    get docs.form_link
+    post docs.form_link, "title" => "No token", "form_token" => "made-up", "authenticity_token" => page_token
+    assert_equal 422, last_response.status
+    assert_includes_text "expired"
+    refute ::Record.exists?(title: "No token")
+
+    submit(docs, { "title" => "Too fast" }, drawn: 0)
+    assert_equal 422, last_response.status
+    assert_includes_text "take another moment"
+
+    # And the binder's own vocabulary still decides what a tag may be.
+    submit(docs, { "title" => "Tagged wrong", "tags" => ["", "nonsense"] })
+    assert_equal 422, last_response.status
+    assert_includes_text "can only be"
+
+    submit(docs, { "title" => "" })
+    assert_equal 422, last_response.status
+    assert_includes_text "title is required"
+
+    # Closing it takes the page down.
+    sign_in "morgan@example.com"
+    post_form "/actions/open_form", id: docs.id, open: "false"
+    follow_redirect! while last_response.redirect?
+    sign_out
+    get docs.form_link
+    assert_equal 404, last_response.status
+  end
+end

@@ -219,6 +219,9 @@ module Binders
         # Publishing: null means private, which is how everything starts.
         add_column :binders, :published_at, :datetime unless column_exists?(:binders, :published_at)
         add_column :records, :published_at, :datetime unless column_exists?(:records, :published_at)
+
+        # A public intake form, open on a binder. Null means closed.
+        add_column :binders, :form_at, :datetime unless column_exists?(:binders, :form_at)
       end
 
       # Roles were renamed with the pivot: agents became members of the team,

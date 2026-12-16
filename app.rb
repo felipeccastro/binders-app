@@ -548,6 +548,32 @@ class App < Sinatra::Base
     erb :"binders/show"
   end
 
+  # ── Public forms ────────────────────────────────────────────────────────────
+  # A binder with its form open takes one record from anyone with the link. The
+  # form reads nothing the binder holds, and a submission goes through
+  # Binders::Forms rather than an action, because there is no membership to
+  # check a role against.
+
+  get %r{/f/(\d+)(?:-[\w-]*)?} do |id|
+    @binder = ::Binder.form_open.find_by(id:) or halt 404, erb(:not_found, layout: :layout_public)
+    @title = @binder.name
+    erb :"public/form", layout: :layout_public
+  end
+
+  post %r{/f/(\d+)(?:-[\w-]*)?} do |id|
+    @binder = ::Binder.form_open.find_by(id:) or halt 404, erb(:not_found, layout: :layout_public)
+    Binders::Forms.binder_for(params[:form_token]) == @binder or raise Binders::Forms::Rejected, "This form is closed."
+    # A filled honeypot gets the same thank-you as a person, and no record.
+    Binders::Forms.submit(@binder, params)
+    @title = @binder.name
+    erb :"public/form_done", layout: :layout_public
+  rescue Binders::Forms::Rejected, ActiveRecord::RecordInvalid => e
+    status 422
+    @error = e.respond_to?(:record) ? e.record.errors.full_messages.to_sentence : e.message
+    @title = @binder.name
+    erb :"public/form", layout: :layout_public
+  end
+
   # ── Template previews ───────────────────────────────────────────────────────
   # The gallery on the landing page, previewed as the product rather than as a
   # picture of it: the template's binder and records are built in memory and

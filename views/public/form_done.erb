@@ -1,0 +1,9 @@
+<%# The thank-you. Identical whether a person or a robot filled it in. %>
+<article class="published form-page" data-kind="<%= @binder.kind %>">
+  <header>
+    <p class="eyebrow"><%= @binder.name %></p>
+    <h1>Thank you — we have it.</h1>
+  </header>
+  <p class="form-intro">Someone on the team will pick it up from here. If you left an email address, that is where you will hear back.</p>
+  <p class="preview-cta"><a class="btn ghost" href="<%= @binder.form_link %>">Send another</a></p>
+</article>

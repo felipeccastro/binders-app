@@ -26,6 +26,15 @@
           <%= binder.published? ? "Published" : "Publish" %>
         </button>
       </form>
+      <form method="post" action="/actions/open_form" class="inline-form">
+        <%== csrf_field %>
+        <input type="hidden" name="id" value="<%= binder.id %>">
+        <input type="hidden" name="open" value="<%= binder.form_open? ? "false" : "true" %>">
+        <button class="btn ghost small<%= " is-on" if binder.form_open? %>" aria-pressed="<%= binder.form_open? %>"
+                title="<%= binder.form_open? ? "Anyone with the link can send you one of these" : "Let anyone with the link send you one of these" %>">
+          <%= binder.form_open? ? "Form open" : "Open form" %>
+        </button>
+      </form>
       <% if binder.tag_vocabulary.any? %><a class="btn ghost small" href="<%= path %>/templates">Templates</a><% end %>
       <%== dialog_link "#{path}/edit", "Configure" %>
     <% end %>
@@ -41,6 +50,10 @@
 
 <% if binder.published? %>
   <p class="binder-note public-note">Public at <a href="<%= binder.public_link %>"><%= Binders::Mailer.url(binder.public_link) %></a> — anyone with the link can read this binder and its records.</p>
+<% end %>
+
+<% if binder.form_open? %>
+  <p class="binder-note public-note">Taking submissions at <a href="<%= binder.form_link %>"><%= Binders::Mailer.url(binder.form_link) %></a> — anyone with the link can send you one <%= binder.unit %>, and read nothing.</p>
 <% end %>
 
 <form class="filters" method="get" action="<%= path %>" role="search">

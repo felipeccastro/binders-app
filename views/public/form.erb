@@ -1,0 +1,35 @@
+<%# A public intake form: the binder's name, what it is for, and the few fields
+    a stranger may fill in. It shows nothing the binder holds. %>
+<article class="published form-page" data-kind="<%= @binder.kind %>">
+  <header>
+    <p class="eyebrow"><%= @binder.name %></p>
+    <h1>Send us <%= @binder.unit == "record" ? "something" : "a #{@binder.unit}" %></h1>
+    <% if @binder.description.present? %>
+      <p class="form-intro"><%= Binders::Markdown.plain(@binder.description) %></p>
+    <% end %>
+  </header>
+
+  <% if @error %><p class="form-error" role="alert"><%= @error %></p><% end %>
+
+  <form class="record-form" method="post" action="<%= @binder.form_link %>">
+    <%== csrf_field %>
+    <%# Two tokens, two jobs: the session's, against posting from somewhere
+        else, and the form's, which names the binder and says when it was
+        drawn. %>
+    <input type="hidden" name="form_token" value="<%= Binders::Forms.token(@binder) %>">
+    <%# Left for the robots: a field a person never sees and never fills. %>
+    <div class="honeypot" aria-hidden="true">
+      <label>Website <input type="text" name="<%= Binders::Forms::HONEYPOT %>" tabindex="-1" autocomplete="off"></label>
+    </div>
+    <div class="field-grid">
+      <% Binders::Forms.fields(@binder).each do |f| %>
+        <%== partial :field, f:, value: params[f.name.to_s] %>
+      <% end %>
+    </div>
+    <footer class="form-actions">
+      <button class="btn primary" type="submit">Send</button>
+    </footer>
+  </form>
+
+  <p class="published-stamp">What you send goes straight to the team. You won't be able to read it back here.</p>
+</article>
