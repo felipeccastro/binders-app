@@ -1060,3 +1060,13 @@ main.published-wide { max-width: 1080px; }
   box-shadow: 0 0 8px var(--neon-c); animation: pulse 2s ease-in-out infinite;
 }
 .tile-attention:hover { border-color: color-mix(in oklab, var(--neon-c) 60%, var(--line)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--neon-c) 25%, transparent), 0 20px 40px -24px color-mix(in oklab, var(--neon-c) 60%, transparent); }
+
+/* ── An import proposal: what a file would become ─────────────────────── */
+
+.intake { display: grid; gap: 12px; }
+.intake-head { display: grid; gap: 4px; }
+.intake-head .hint { margin: 0; }
+.intake-head .hint a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); }
+.intake .records-table td.muted { white-space: normal; max-width: 42ch; }
+.intake-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.intake-actions .hint { margin: 0; }

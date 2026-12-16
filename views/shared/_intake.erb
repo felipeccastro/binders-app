@@ -1,0 +1,49 @@
+<%# An import proposal: what the file would become, before anything is written.
+    The plan is signed, so this page can't add to it. %>
+<section class="intake">
+  <header class="intake-head">
+    <h2 class="block-title"><%= block[:title] %> <small><%= block[:records].size %></small></h2>
+    <% if block[:binder] %>
+      <p class="hint">Into <a href="<%= block[:binder].link %>"><%= block[:binder].name %></a>.
+        <%= block[:note] %></p>
+    <% else %>
+      <p class="hint">Into a new binder, <strong><%= block[:new_binder]["name"] %></strong>
+        (<%= block[:new_binder]["kind"] || "general" %><%= ", #{block[:new_binder]["statuses"].split(",").map(&:strip).map(&:humanize).join(" → ")}" if block[:new_binder]["statuses"].present? %>).
+        <%= block[:note] %></p>
+    <% end %>
+  </header>
+
+  <div class="table-wrap">
+    <table class="records-table">
+      <thead>
+        <tr>
+          <th scope="col">Title</th>
+          <th scope="col">Details</th>
+          <th scope="col">Tags</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% block[:records].first(50).each do |r| %>
+          <tr>
+            <th scope="row"><%= r["title"] %></th>
+            <td class="muted"><%= Binders::Markdown.plain(r["body"]).truncate(90) %></td>
+            <td>
+              <% Listed.split(r["tags"]).each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+              <% if r["status"].present? %><%== status_pill(r["status"], binder: block[:binder]) %><% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <% if block[:records].size > 50 %>
+    <p class="hint">Showing the first 50 of <%= block[:records].size %>.</p>
+  <% end %>
+
+  <form method="post" action="/intake" data-inline class="intake-actions">
+    <%== csrf_field %>
+    <input type="hidden" name="token" value="<%= block[:token] %>">
+    <button class="btn primary">Create <%= block[:records].size %> <%= "record".pluralize(block[:records].size) %></button>
+    <span class="hint">Nothing is saved until you do. Rows the binder refuses are reported, not forced.</span>
+  </form>
+</section>

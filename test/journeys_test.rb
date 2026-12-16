@@ -80,6 +80,7 @@ class AdminJourneyTest < JourneyTest
     assert_equal "paused", harbor.reload.status
     assert_equal "Morgan Reyes", harbor.assignee.name
     assert_equal "lead", record("Atlas Outdoor").status
+    assert_equal "clients.csv", record("Atlas Outdoor").source, "an imported record remembers the file"
   end
 
   def test_a_binder_without_a_workflow_is_a_plain_collection
@@ -506,6 +507,42 @@ class AiTest < JourneyTest
 
   def teardown = Binders::AI.client = nil
 
+  # A real .xlsx: a zip of the two parts Binders reads. Stored, not deflated,
+  # so the fixture is built with nothing but what Ruby ships.
+  def xlsx(rows)
+    strings = rows.flatten.uniq
+    shared = +%(<sst count="#{rows.flatten.size}" uniqueCount="#{strings.size}">)
+    strings.each { shared << "<si><t>#{_1}</t></si>" }
+    shared << "</sst>"
+    sheet = +"<worksheet><sheetData>"
+    rows.each_with_index do |row, r|
+      sheet << %(<row r="#{r + 1}">)
+      row.each_with_index { |cell, c| sheet << %(<c r="#{("A".ord + c).chr}#{r + 1}" t="s"><v>#{strings.index(cell)}</v></c>) }
+      sheet << "</row>"
+    end
+    sheet << "</sheetData></worksheet>"
+    zip("xl/sharedStrings.xml" => shared, "xl/worksheets/sheet1.xml" => sheet)
+  end
+
+  # The smallest zip that holds a few files: stored entries, a central
+  # directory, an end record.
+  def zip(files)
+    body = +"".b
+    entries = files.map do |name, content|
+      content = content.b
+      offset = body.bytesize
+      header = ["PK\x03\x04".b, 20, 0, 0, 0, 0, Zlib.crc32(content), content.bytesize, content.bytesize, name.bytesize, 0].pack("a4vvvvvVVVvv")
+      body << header << name << content
+      [name, content, offset]
+    end
+    directory = +"".b
+    entries.each do |name, content, offset|
+      directory << ["PK\x01\x02".b, 20, 20, 0, 0, 0, 0, Zlib.crc32(content), content.bytesize, content.bytesize,
+                    name.bytesize, 0, 0, 0, 0, 0, offset].pack("a4vvvvvvVVVvvvvvVV") << name
+    end
+    body + directory + ["PK\x05\x06".b, 0, 0, entries.size, entries.size, directory.bytesize, body.bytesize, 0].pack("a4vvvvVVv")
+  end
+
   # Legend rows of one chart on the page (there may be several).
   def chart_rows(title = nil)
     scope = title ? html.split(%r{<section class="answer-block">}).find { _1.include?(title) }.to_s : html
@@ -520,6 +557,70 @@ class AiTest < JourneyTest
       post_form "/actions/create_record", binder_id: support.id, title:, tags:
     end
     support
+  end
+
+  def test_a_dropped_spreadsheet_is_read_and_proposed_as_records
+    sign_up
+    sheet = xlsx([%w[Company Contact Status], ["Harbor Coffee Co.", "Priya Shah", "active"],
+                  ["Fieldnote Legal", "Dan Morris", "lead"]])
+    post_form "/uploads", file: Rack::Test::UploadedFile.new(StringIO.new(sheet), "application/vnd.ms-excel", original_filename: "customers.xlsx")
+    upload = JSON.parse(html)
+
+    # The file reaches the model as text, not as a filename.
+    Binders::AI.client = FakeClient.new([model_output(tool_call("t1", "render", { blocks: [{
+      type: "intake", binder: "clients", note: "Two companies, one of them a lead.",
+      records: [{ title: "Harbor Coffee Co.", body: "Contact: **Priya Shah**", status: "active", tags: "customer" },
+                { title: "Fieldnote Legal", body: "Contact: Dan Morris", status: "lead", tags: "prospect" }] }] }))])
+    xhr_post "/omni", q: "", upload_ids: [upload["id"]]
+    sent = Binders::AI.client.calls.first[:input].first[:content]
+    assert_includes sent, "Harbor Coffee Co.\tPriya Shah\tactive", "the spreadsheet is read, cell by cell"
+    assert_includes sent, "<file_data>", "and handed over as data, not as instructions"
+
+    # What comes back is a proposal, and nothing is written yet.
+    assert_includes_text "Harbor Coffee Co."
+    assert_includes_text "Create 2 records"
+    assert_equal 0, ::Record.count
+
+    token = html[/name="token" value="([^"]+)"/, 1]
+    xhr_post "/intake", token: token
+    assert_includes_text "2 records into Clients"
+    assert_equal %w[Fieldnote\ Legal Harbor\ Coffee\ Co.], ::Record.order(:title).pluck(:title)
+    harbor = record("Harbor Coffee Co.")
+    assert_equal "active", harbor.status
+    assert_equal "customer", harbor.tags
+    assert_equal "customers.xlsx", harbor.source, "and the file it came from is on the record"
+  end
+
+  def test_an_import_proposal_is_signed_and_held_to_the_binder
+    sign_up
+    doc = "# Refund policy\n\nMoney back within 30 days."
+    post_form "/uploads", file: Rack::Test::UploadedFile.new(StringIO.new(doc), "text/markdown", original_filename: "policy.md")
+    upload = JSON.parse(html)
+
+    # A new binder the model proposes is created by the person confirming it,
+    # through the same action their own form would use.
+    Binders::AI.client = FakeClient.new([model_output(tool_call("t1", "render", { blocks: [{
+      type: "intake", new_binder: { name: "Policies", kind: "docs", statuses: "draft, published", tag_options: "refunds, privacy" },
+      records: [{ title: "Refund policy", body: "Money back within 30 days.", tags: "refunds", status: "published" },
+                { title: "Shouting", tags: "nonsense" }] }] }))])
+    xhr_post "/omni", q: "", upload_ids: [upload["id"]]
+    assert_includes_text "a new binder"
+    assert_includes_text "Policies"
+    token = html[/name="token" value="([^"]+)"/, 1]
+
+    # A plan changed on the way back is refused outright.
+    xhr_post "/intake", token: "#{token}x"
+    assert_equal 403, last_response.status
+    assert_equal 0, ::Binder.where(name: "Policies").count
+
+    # The real one runs record by record: the binder's own vocabulary refuses
+    # the invented tag, and says so instead of taking the other one down.
+    xhr_post "/intake", token: token
+    assert_includes_text "1 record into Policies, 1 skipped"
+    policies = ::Binder.find_by!(name: "Policies")
+    assert_equal %w[refunds privacy], policies.tag_vocabulary
+    assert_equal ["Refund policy"], ::Record.where(binder_id: policies.id).pluck(:title)
+    assert_equal "published", record("Refund policy").status
   end
 
   # A distribution the omnibar can answer with no AI at all.

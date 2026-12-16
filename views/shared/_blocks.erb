@@ -38,6 +38,10 @@
     <section class="answer-block">
       <%== partial :custom_form, block: b %>
     </section>
+  <% when "intake" %>
+    <section class="answer-block">
+      <%== partial :intake, block: b %>
+    </section>
   <% when "import" %>
     <section class="answer-block">
       <h2 class="block-title"><%= b[:title] %></h2>

@@ -97,7 +97,8 @@ Every seeded account uses the password `password123`:
 - **Filters that include time.** Every list takes a date range: which date (due, created, updated), a `from`, a `to`, either side on its own. A binder that schedules reads a bare range as due dates, anything else as when the record was created. A calendar is the same filter with a month's worth of range, navigated a month at a time.
 - **Search narrows, then widens.** Every word has to match, so two words search narrower. When no record matches them all — a pile of near-synonyms, the shape a model reaches for — it falls back to matching any of them rather than reporting nothing.
 - **Discussion with a filter.** Comments are internal; email goes out through a communications filter that holds card numbers, SSNs and credentials for a second look. Replies from a guest are triaged, and urgent ones email the team loudly.
-- **Also:** Markdown descriptions with image drop and paste; CSV, JSON and Markdown export of any filtered binder, and CSV import matched by id, slug or title; imported records keep their provenance; and `bin/console`, a REPL with the whole domain loaded (`as "email"`, `visible(Record)`, `run :create_record, …`).
+- **Drop a file and it reads it.** A spreadsheet, a PDF, a Markdown document or a text file dropped on the command bar is read — an `.xlsx` cell by cell, a PDF through its text, no gems and no service — and comes back as a proposal: these records, in this binder, or in a new binder it suggests when nothing fits. Nothing is written until you confirm it, the plan is signed so the page can't add to it, and each record goes in through the same action your own form would use, so a row the binder refuses is reported rather than forced. A CSV whose columns are a binder's columns still takes the deterministic path: matched by id, slug or title, no model involved.
+- **Also:** Markdown descriptions with image drop and paste; CSV, JSON and Markdown export of any filtered binder, and CSV import matched by id, slug or title; imported records keep the name of the file they came from; and `bin/console`, a REPL with the whole domain loaded (`as "email"`, `visible(Record)`, `run :create_record, …`).
 
 ## How it's built
 
@@ -113,6 +114,7 @@ lib/binders/charts.rb      distributions behind `chart` blocks (donut geometry +
 lib/binders/search.rb      FTS5 / tsvector behind one interface
 lib/binders/csv_io.rb      import/export, per binder
 lib/binders/forms.rb       public intake: what a stranger may send, and what is refused
+lib/binders/extract.rb     spreadsheets, PDFs and documents, read with nothing but stdlib
 lib/binders/mentions.rb    who was named, who hears about it, and what keeps glowing
 lib/binders/message_filter.rb
 lib/binders/mailer.rb      SMTP or local outbox
@@ -136,7 +138,7 @@ ruby -Itest test/journeys_test.rb
 DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ```
 
-The 35 journeys cover:
+The 37 journeys cover:
 
 - an admin setting up a workspace and working a record end to end: a binder from the omnibar, a record with an embedded upload, tags checked against the binder's vocabulary, status history, a checklist, a link read from both ends, filtered export and a round-trip import
 - a binder with no workflow behaving as a plain collection, and becoming a board when statuses are added
@@ -165,4 +167,6 @@ The 35 journeys cover:
 - an AI list block spanning binders and dropping what's out of scope
 - an AI chart block tallied by the server, with invented groupings dropped
 - an AI-generated custom form, including a tampered plan being rejected
+- a dropped spreadsheet read cell by cell, proposed as records, and confirmed into a binder
+- an import proposal creating the binder it asked for, refusing a tampered plan, and reporting the row the vocabulary wouldn't take
 - refinements narrowing whatever list is on screen

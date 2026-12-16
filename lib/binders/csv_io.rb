@@ -54,7 +54,7 @@ module Binders
       "#{out.join("\n\n")}\n"
     end
 
-    def import(m, binder, io)
+    def import(m, binder, io, source: nil)
       created = updated = 0
       errors = []
       # An upload arrives as bytes; read it as UTF-8 (dropping a BOM) so titles
@@ -75,7 +75,8 @@ module Binders
           Actions.run(:update_record, m, clean.merge("id" => existing.id))
           updated += 1
         else
-          Actions.run(:create_record, m, clean.merge("binder_id" => binder.id))
+          result = Actions.run(:create_record, m, clean.merge("binder_id" => binder.id))
+          result.record.update_column(:source, source) if source.present?
           created += 1
         end
       rescue ActiveRecord::RecordInvalid, ArgumentError, Actions::Denied => e

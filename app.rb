@@ -328,6 +328,14 @@ class App < Sinatra::Base
       headers["X-Omni-Target"] = "document"
       return fragment? ? erb(:"shared/_results", layout: false) : erb(:omni_page)
     end
+    # An import proposal is a page's worth of records to read before saying yes,
+    # so it prints into the page like a list rather than crowding the bar.
+    if (intake = @blocks.find { _1[:type].to_s == "intake" })
+      @open_label = "#{intake[:records].size} #{"record".pluralize(intake[:records].size)} to confirm"
+      @open_back = m.pref("home").presence || "/dashboard"
+      headers["X-Omni-Target"] = "document"
+      return fragment? ? erb(:"shared/_results", layout: false) : erb(:omni_page)
+    end
     fragment? ? erb(:"shared/_answer", layout: false) : erb(:omni_page)
   end
 
@@ -398,6 +406,20 @@ class App < Sinatra::Base
     fragment? ? partial(:action_form, action: @action, prefill: @prefill, binder: @binder, error: @error, inline: true) : erb(:action_page)
   end
 
+  # A confirmed import proposal: the binder if there is one to make, then the
+  # records, each through the same action a person's form would use.
+  post "/intake" do
+    require_login!
+    binder, created, errors = Binders::AI.run_intake(m, params[:token].to_s)
+    @message = "#{created} #{"record".pluralize(created)} into #{binder.name}#{", #{errors.size} skipped" if errors.any?}"
+    @link = binder.link
+    fragment? ? erb(:"shared/_done", layout: false) : (notice!([@message, *errors.first(5)].join(" — ")); redirect(@link))
+  rescue ActiveRecord::RecordInvalid, ArgumentError => e
+    @message = e.respond_to?(:record) ? e.record.errors.full_messages.to_sentence : e.message
+    status 422
+    erb(:"shared/_error", layout: false)
+  end
+
   post "/custom" do
     require_login!
     results = Binders::AI.run_custom(m, params[:token].to_s, params[:values] || {})
@@ -453,7 +475,8 @@ class App < Sinatra::Base
       io = File.open(upload.path)
     end
     halt 422, "Choose a CSV file to import" unless io
-    @report = Binders::CsvIO.import(m, binder, io)
+    name = upload&.filename || params.dig(:file, :filename)
+    @report = Binders::CsvIO.import(m, binder, io, source: name)
     upload&.destroy
     @message = "Imported into #{binder.name}: #{@report.created} created, #{@report.updated} updated#{", #{@report.errors.size} skipped" if @report.errors.any?}"
     @link = binder.link

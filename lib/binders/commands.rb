@@ -21,9 +21,20 @@ module Binders
 
     module_function
 
+    READ_IT = /\b(import|organi[sz]e|read|records?|turn)\b/i
+
     def answer(m, q, uploads: [], open: nil)
       q = q.to_s.strip
-      return import_blocks(m, uploads, open) if uploads.any?(&:csv?) && (q.empty? || q.match?(/import/i))
+      # A CSV whose columns are a binder's columns is a job for the importer,
+      # which matches rows by id, slug or title and needs no model at all.
+      return import_blocks(m, uploads, open) if uploads.any?(&:csv?) && (q.empty? || q.match?(/import/i)) && !q.match?(/organi[sz]e/i)
+      # Anything else that can be read — a spreadsheet, a PDF, a document — is
+      # read, and what it should become comes back as a proposal to confirm.
+      if uploads.any? { Extract.readable?(_1.filename) } && (q.empty? || q.match?(READ_IT))
+        proposal = AI.interpret(m, q.presence || "Read the attached file and propose the records it should become.",
+                                uploads:, open:)
+        return proposal if proposal.present?
+      end
       return attach_blocks(m, uploads, q) if uploads.any? && (q.empty? || q.match?(/\battach\b/i))
       interpret(m, q, open:) || AI.interpret(m, q, uploads:, open:) || fallback(m, q)
     end
