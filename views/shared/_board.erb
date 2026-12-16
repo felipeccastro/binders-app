@@ -1,21 +1,22 @@
 <%# Kanban: one column per status in the binder's workflow. Cards drag between
     columns (changes status) and within a column (manual priority). Without JS
     each card is a link. %>
-<kanban-board<%== %( data-reorder="#{binder.link}/reorder") if m.staff? %> aria-label="<%= binder.name %> board">
+<% live = !locals[:preview] %>
+<kanban-board<%== %( data-reorder="#{binder.link}/reorder") if live && m.staff? %> aria-label="<%= binder.name %> board">
   <% columns.each do |status| %>
     <% cards = records.select { _1.status == status } %>
     <section class="column" data-status="<%= status %>" aria-label="<%= status.humanize %>">
       <header class="column-head">
         <%== status_pill(status, binder:) %>
         <span class="count"><%= cards.size %></span>
-        <% if Binders::Actions[:create_record].allowed?(m) %>
+        <% if live && Binders::Actions[:create_record].allowed?(m) %>
           <a class="column-add" href="<%= binder.link %>/new?status=<%= status %>" data-dialog aria-label="New <%= binder.unit %> in <%= status.humanize.downcase %>">+</a>
         <% end %>
       </header>
       <ol class="cards" data-drop>
         <% cards.each do |r| %>
           <li class="card<%= " fresh" if fresh?(r) %>" data-id="<%= r.id %>" data-kind="<%= binder.kind %>">
-            <a href="<%= r.link %>" class="card-link">
+            <a<%== %( href="#{r.link}") if live %> class="card-link">
               <% if fresh?(r) %><span class="fresh-tag">Assigned to you</span><% end %>
               <strong><%= r.to_label %></strong>
               <% if fresh?(r) && r.assignment_note.present? %><span class="card-note">“<%= r.assignment_note.truncate(90) %>”</span><% end %>

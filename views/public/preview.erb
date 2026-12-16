@@ -1,0 +1,58 @@
+<%# A template, previewed: the same partials the application renders, over
+    records that live for one request. Every presentation the binder can draw
+    is switchable, and nothing in it goes anywhere. %>
+<article class="preview" data-kind="<%= @binder.kind %>">
+  <header class="preview-head">
+    <p class="eyebrow"><a href="/#templates">Templates</a> · preview</p>
+    <h1><%= @template.name %></h1>
+    <p class="preview-tagline"><%= @template.tagline %></p>
+    <ul class="preview-shows">
+      <% @template.shows.each do |feature| %><li><%= feature %></li><% end %>
+    </ul>
+  </header>
+
+  <section class="preview-stage">
+    <header class="preview-bar">
+      <div>
+        <strong><%= @binder.name %></strong>
+        <small class="muted"><%= @records.size %> <%= @binder.units(@records.size) %></small>
+      </div>
+      <nav class="segmented" aria-label="View">
+        <% @binder.views.each do |v| %>
+          <a href="<%= @template.path %>?view=<%= v %>" <%== 'aria-current="page"' if @view == v %>><%= v.humanize %></a>
+        <% end %>
+      </nav>
+    </header>
+
+    <% if @binder.description.present? %>
+      <p class="binder-note"><%= Binders::Markdown.plain(@binder.description) %></p>
+    <% end %>
+
+    <% common = { binder: @binder, records: @records, preview: true, base: @template.path } %>
+    <% case @view %>
+    <% when "board" %>
+      <%== partial :board, **common, columns: @binder.status_list %>
+    <% when "table" %>
+      <%== partial :table, **common %>
+    <% when "calendar" %>
+      <%== partial :calendar, **common %>
+    <% when "gallery" %>
+      <%== partial :gallery, **common %>
+    <% when "markdown" %>
+      <%== partial :document, **common %>
+    <% else %>
+      <%== partial :record_list, **common %>
+    <% end %>
+  </section>
+
+  <footer class="preview-foot">
+    <%# The CTA is deliberately plain: a new workspace isn't built from a
+        template, so it can't promise this one. %>
+    <p>This is a preview — the records are made up and nothing here is saved. A new workspace arrives with a few
+      example binders, and you shape it from there: a name, a workflow when you want one, capabilities where they help.</p>
+    <p class="preview-cta">
+      <a class="btn primary" href="/signup">Get started</a>
+      <a class="btn ghost" href="/#templates">Other templates</a>
+    </p>
+  </footer>
+</article>

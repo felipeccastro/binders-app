@@ -188,11 +188,37 @@
           <p>Automate repetitive actions and scheduled tasks.</p>
         </article>
         <article class="lp-block">
-          <h3 class="lp-tab">Templates</h3>
+          <h3 class="lp-tab">Tag templates</h3>
           <p>Give a tag a Markdown template, and every record with it starts from the same shape.</p>
         </article>
       </div>
       <p class="lp-blocks-note lp-reveal">Use what you need. Ignore what you don't.</p>
+    </div>
+  </section>
+
+  <section class="lp-section" id="templates">
+    <div class="lp-wrap">
+      <div class="lp-reveal">
+        <p class="lp-eyebrow">Where to start</p>
+        <h2>Six binders, already thought through.</h2>
+        <div class="lp-section-intro">
+          <p>A template is a binder with its own vocabulary, its workflow and the views that suit what it holds.</p>
+          <p>Open one as a working preview: made-up records, real software.</p>
+        </div>
+      </div>
+
+      <div class="lp-templates lp-reveal">
+        <% Binders::Templates.all.each do |t| %>
+          <a class="lp-template" href="<%= t.path %>">
+            <span class="lp-tab"><%= t.name %></span>
+            <span class="lp-template-line"><%= t.tagline %></span>
+            <span class="lp-shows">
+              <% t.shows.each do |feature| %><span><%= feature %></span><% end %>
+            </span>
+            <span class="lp-template-go">Preview <span class="lp-arrow" aria-hidden="true">→</span></span>
+          </a>
+        <% end %>
+      </div>
     </div>
   </section>
 

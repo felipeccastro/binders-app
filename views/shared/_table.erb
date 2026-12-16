@@ -1,7 +1,9 @@
 <%# The table presentation: the same records, denser, sortable by column. %>
+<% base = locals[:base] || binder.link %>
 <% sort = ->(key, label) {
+     next label if locals[:preview]
      current = @filters["order"] == key
-     href = "#{binder.link}?#{Rack::Utils.build_query(@filters.merge("order" => key))}"
+     href = "#{base}?#{Rack::Utils.build_query(@filters.merge("order" => key))}"
      %(<a href="#{href}"#{' aria-current="true"' if current}>#{label}</a>)
    } %>
 <% if records.empty? %>
@@ -27,7 +29,7 @@
           <% if locals[:select] %>
             <td class="pick"><label><input type="checkbox" name="ids[]" value="<%= r.id %>"><span class="visually-hidden">Select <%= r.title %></span></label></td>
           <% end %>
-          <th scope="row"><a href="<%= r.link %>"><%= r.title %></a></th>
+          <th scope="row"><a<%== %( href="#{r.link}") unless locals[:preview] %>><%= r.title %></a></th>
           <% if binder.workflow? %><td><%== status_pill(r.status, binder:) %></td><% end %>
           <td><%== status_pill(r.priority, "priority") %></td>
           <% if binder.tag_vocabulary.any? %>

@@ -860,3 +860,40 @@ class PublishingJourneyTest < JourneyTest
     refute last_response.ok?, "and goes private again with it — a visitor is asked to sign in instead"
   end
 end
+
+class TemplateGalleryTest < JourneyTest
+  def test_the_landing_page_shows_the_templates_and_previews_them
+    get "/"
+    assert last_response.ok?
+    assert_includes_text "Six binders"
+    Binders::Templates.all.each { assert_includes_text %(href="#{_1.path}") }
+
+    # A preview is the real presentations over records that live for one
+    # request: no session, no database, nothing that clicks into the app.
+    get "/t/product"
+    assert last_response.ok?
+    assert_includes_text "<kanban-board"
+    assert_includes_text "Checkout fails on Safari 17"
+    assert_includes_text %(data-status="shipped")
+    refute_includes_text %(href="/r/), "a preview's records don't go anywhere"
+    refute_includes_text "<omni-bar", "and a preview isn't the application"
+    assert_equal 0, ::Record.count, "nothing is written to show a template"
+    assert_equal 0, ::Binder.count
+
+    # Every presentation the template's binder can draw is switchable.
+    get "/t/product?view=table"
+    assert_includes_text %(<table class="records-table")
+    get "/t/travel"
+    assert_includes_text %(class="calendar")
+    assert_includes_text "Ryokan in Hakone"
+    get "/t/cookbook"
+    assert_includes_text %(<div class="gallery">)
+    get "/t/second-brain"
+    assert_includes_text "document-record"
+    get "/t/crm"
+    assert_includes_text "<record-list"
+
+    get "/t/nope"
+    assert_equal 404, last_response.status
+  end
+end

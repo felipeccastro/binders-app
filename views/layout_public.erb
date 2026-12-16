@@ -14,7 +14,9 @@
   <link rel="stylesheet" href="<%= asset "lib.css" %>">
 </head>
 <body>
-  <main id="main" class="published">
+  <%# A preview needs room for a board or a month; a published page reads
+      better narrow. %>
+  <main id="main" class="published<%= " published-wide" if @template %>">
     <%== yield %>
     <footer class="published-foot">
       <a href="/">Published with <brand-mark aria-hidden="true"></brand-mark> Binders</a>

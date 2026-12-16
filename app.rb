@@ -548,6 +548,22 @@ class App < Sinatra::Base
     erb :"binders/show"
   end
 
+  # ── Template previews ───────────────────────────────────────────────────────
+  # The gallery on the landing page, previewed as the product rather than as a
+  # picture of it: the template's binder and records are built in memory and
+  # rendered through the real presentations. Nothing is written, nothing is
+  # read, and no session is involved.
+
+  get "/t/:key" do
+    @template = Binders::Templates[params[:key]] or halt 404, erb(:not_found, layout: :layout_public)
+    @binder, @records = Binders::Templates.preview(@template)
+    @filters = {}
+    @view = @binder.views.include?(params[:view]) ? params[:view] : @binder.presentation
+    @month = month_from(params[:month])
+    @title = "#{@template.name} — a Binders template"
+    erb :"public/preview", layout: :layout_public
+  end
+
   # ── Published pages ─────────────────────────────────────────────────────────
   # Everything is private until an admin publishes it: one record on its own, or
   # a binder and the records in it. These are the only routes that serve a
