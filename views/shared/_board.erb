@@ -17,9 +17,9 @@
         <% cards.each do |r| %>
           <li class="card<%= " fresh" if fresh?(r) %>" data-id="<%= r.id %>" data-kind="<%= binder.kind %>">
             <a href="<%= live ? r.link : "#{locals[:base]}/r/#{r.slug}" %>" class="card-link">
-              <% if fresh?(r) %><span class="fresh-tag">Assigned to you</span><% end %>
+              <% if fresh?(r) %><span class="fresh-tag"><%= attention(r) %></span><% end %>
               <strong><%= r.to_label %></strong>
-              <% if fresh?(r) && r.assignment_note.present? %><span class="card-note">“<%= r.assignment_note.truncate(90) %>”</span><% end %>
+              <% if assigned_to_me?(r) && r.assignment_note.present? %><span class="card-note">“<%= r.assignment_note.truncate(90) %>”</span><% end %>
               <span class="card-meta">
                 <% if r.priority != "normal" %><%== status_pill(r.priority, "priority") %><% end %>
                 <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>

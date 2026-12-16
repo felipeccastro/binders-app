@@ -1030,3 +1030,33 @@ main.published-wide { max-width: 1080px; }
 .form-intro { margin: 10px 0 0; color: var(--muted); font-size: var(--fs-sm); max-width: 60ch; }
 .form-page .field-grid { margin-top: 4px; }
 .honeypot { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* ── Mentions, and the binders as the notification tray ──────────────── */
+
+/* A named person reads as named, in a description or a comment. */
+.mention {
+  font-weight: 500; color: var(--neon-c);
+  background: color-mix(in oklab, var(--neon-c) 12%, transparent);
+  padding: 0 .25em; border-radius: 5px;
+}
+
+/* A binder with something waiting on you says so from the dashboard: the count
+   sits where the arrow does, and the tile picks up the same glow a record gets
+   in a list. */
+.tile-attention { border-color: color-mix(in oklab, var(--neon-c) 45%, var(--line)); }
+.tile-attention::before {
+  opacity: 1;
+  background: radial-gradient(110% 90% at 100% 0%, color-mix(in oklab, var(--neon-c) 22%, transparent), transparent 62%);
+}
+.tile-badge {
+  position: absolute; top: 14px; right: 52px;
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px;
+  border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--neon-c); background: color-mix(in oklab, var(--neon-c) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--neon-c) 45%, transparent), 0 0 16px -6px var(--neon-c);
+}
+.tile-badge::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--neon-c);
+  box-shadow: 0 0 8px var(--neon-c); animation: pulse 2s ease-in-out infinite;
+}
+.tile-attention:hover { border-color: color-mix(in oklab, var(--neon-c) 60%, var(--line)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--neon-c) 25%, transparent), 0 20px 40px -24px color-mix(in oklab, var(--neon-c) 60%, transparent); }

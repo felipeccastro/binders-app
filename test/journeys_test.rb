@@ -1032,3 +1032,80 @@ class PublicFormTest < JourneyTest
     assert_equal 404, last_response.status
   end
 end
+
+class MentionJourneyTest < JourneyTest
+  def test_naming_someone_puts_the_record_on_their_lists
+    sign_up
+    support = binder("support")
+    token = invite_member("Ana Lima", "ana@example.com")
+    accept_invite(token)
+
+    sign_in "morgan@example.com"
+    post_form "/actions/create_record", binder_id: support.id, title: "Checkout fails on Safari", tags: "bug"
+    bug = record("Checkout fails on Safari")
+    post_form "#{bug.link}/comments", body: "@ana have you seen this one? It only happens on Safari."
+    follow_redirect! while last_response.redirect?
+    assert_includes_text %(<span class="mention">@ana</span>), "a named person reads as named"
+
+    ana = User.find_by!(email: "ana@example.com")
+    mention = Mention.find_by!(record_id: bug.id, user_id: ana.id)
+    assert_nil mention.seen_at
+    assert_includes mails_to("ana@example.com").last.subject, "mentioned you in Checkout fails on Safari"
+    assert_includes bug.reload.subscribers.map(&:email), "ana@example.com", "and is subscribed from then on"
+
+    # The binder is the notification: the record glows on her lists, and the
+    # dashboard tile says how many are waiting.
+    sign_in "ana@example.com"
+    get "/dashboard"
+    assert_includes_text "tile-attention"
+    assert_includes_text %(<span class="tile-badge">1)
+    assert_includes_text "You were mentioned"
+    visit support.link
+    assert_includes_text "Mentioned you"
+
+    # Opening the record is what clears it.
+    get bug.link
+    assert mention.reload.seen_at
+    get "/dashboard"
+    refute_includes_text "tile-attention"
+    visit support.link
+    refute_includes_text "Mentioned you"
+
+    # Assignment is the louder of the two when both are true.
+    sign_in "morgan@example.com"
+    post_form "/actions/assign_record", record_id: bug.id, assignee_id: ana.id, comment: "Over to you"
+    post_form "#{bug.link}/comments", body: "One more thing @ana-lima — the card reader too."
+    follow_redirect! while last_response.redirect?
+    sign_in "ana@example.com"
+    visit support.link
+    assert_includes_text "Assigned to you"
+    refute_includes_text "Mentioned you"
+    get "/dashboard"
+    assert_includes_text %(<span class="tile-badge">1), "and it is one thing waiting, not two"
+  end
+
+  def test_a_mention_only_reaches_the_team_and_never_the_writer
+    sign_up
+    token = invite_member("Ana Lima", "ana@example.com")
+    accept_invite(token)
+    sign_in "morgan@example.com"
+    post_form "/actions/create_record", binder_id: binder("clients").id, title: "Harbor Coffee Co.",
+                                        body: "Ask @morgan about the roaster, and email priya@harbor.test."
+    harbor = record("Harbor Coffee Co.")
+
+    assert_empty Mention.where(record_id: harbor.id), "you can't mention yourself into your own inbox"
+    assert_empty mails_to("morgan@example.com")
+
+    # An address is not a mention, and neither is a name nobody answers to.
+    post_form "#{harbor.link}/comments", body: "Chasing @nobody, cc priya@harbor.test"
+    follow_redirect! while last_response.redirect?
+    assert_empty Mention.where(record_id: harbor.id)
+
+    # A description mentions as surely as a comment does.
+    post_form "/actions/update_record", id: harbor.id, body: "Handing the roaster to @ana."
+    follow_redirect! while last_response.redirect?
+    ana = User.find_by!(email: "ana@example.com")
+    assert Mention.exists?(record_id: harbor.id, user_id: ana.id)
+    assert_includes mails_to("ana@example.com").last.body, "Handing the roaster"
+  end
+end

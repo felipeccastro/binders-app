@@ -351,6 +351,7 @@ class Record < ApplicationRecord
   has_many :attachments, -> { order(created_at: :desc) }, as: :owner, dependent: :destroy
   has_many :subscriptions, dependent: :delete_all
   has_many :subscribers, through: :subscriptions, source: :user
+  has_many :mentions, dependent: :delete_all
   has_many :memberships, dependent: :nullify
   before_destroy { RecordLink.where(record_id: id).or(RecordLink.where(linked_record_id: id)).delete_all }
 
@@ -367,6 +368,7 @@ class Record < ApplicationRecord
   end
   after_create_commit { subscribe(Current.user) }
   after_save_commit :claim_embedded_uploads
+  after_save_commit :record_mentions
 
   scope :unresolved, -> { where(status: nil).or(where.not(status: CLOSED)) }
   scope :published, -> { where.not(published_at: nil) }
@@ -425,7 +427,22 @@ class Record < ApplicationRecord
       (assignee_seen_at.nil? || assignee_seen_at < assigned_at)
   end
 
-  def seen_by!(m) = (update_column(:assignee_seen_at, Time.current) if fresh_for?(m))
+  # Named in the description or the discussion, and not looked at since.
+  def mentioned?(m) = m&.user_id.present? && mentions.unseen.exists?(user_id: m.user_id)
+
+  # The one thing a list says about a record on someone's behalf. Assignment is
+  # the louder of the two, so it wins when both are true.
+  def attention_for(m)
+    return "Assigned to you" if fresh_for?(m)
+    return "Mentioned you" if mentioned?(m)
+    nil
+  end
+
+  # Looking at the record is what clears both.
+  def seen_by!(m)
+    update_column(:assignee_seen_at, Time.current) if fresh_for?(m)
+    mentions.unseen.where(user_id: m.user_id).update_all(seen_at: Time.current) if m&.user_id
+  end
   def subscribed?(user) = user && subscriptions.exists?(user_id: user.id)
   def subscribe(user) = (subscriptions.find_or_create_by!(user_id: user.id) if user)
   def unsubscribe(user) = subscriptions.where(user_id: user.id).delete_all
@@ -444,6 +461,11 @@ class Record < ApplicationRecord
   end
 
   private
+
+  # Someone named in a description hears about it, the same as in a comment.
+  def record_mentions
+    Binders::Mentions.record!(self, body, by: Current.user) if saved_change_to_body? && body.present?
+  end
 
   # An image dropped into a description belongs to the record it was dropped
   # into. Until it is claimed it is only visible to whoever uploaded it, which
@@ -583,6 +605,17 @@ class Event < ApplicationRecord
     else note.presence || kind.humanize
     end
   end
+end
+
+# Someone named in a record. Unseen mentions are what make a record glow on
+# the lists of the person named, and what the dashboard counts per binder.
+class Mention < ApplicationRecord
+  belongs_to :org
+  belongs_to :record
+  belongs_to :user
+  belongs_to :comment, optional: true
+
+  scope :unseen, -> { where(seen_at: nil).where(created_at: ::Record::FRESH_FOR.ago..) }
 end
 
 class Subscription < ApplicationRecord

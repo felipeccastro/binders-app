@@ -182,7 +182,23 @@ class App < Sinatra::Base
     def nav_active?(path) = request.path_info == path || request.path_info.start_with?("#{path}/")
     def query_string(overrides = {}) = Rack::Utils.build_query(params.slice(*Binders::Actions::FILTER_KEYS).merge(overrides).compact_blank)
     def dialog_link(href, label, klass = "btn ghost small") = %(<a class="#{klass}" href="#{Rack::Utils.escape_html(href)}" data-dialog>#{Rack::Utils.escape_html(label)}</a>)
-    def fresh?(record) = record.is_a?(::Record) && record.fresh_for?(m)
+    # What a list says about a record on your behalf — "Assigned to you" or
+    # "Mentioned you" — and nothing else. The glow and the tag both come from
+    # here, so the binders are the notification tray.
+    def attention(record) = record.is_a?(::Record) ? record.attention_for(m) : nil
+    def fresh?(record) = attention(record).present?
+    def assigned_to_me?(record) = record.is_a?(::Record) && record.fresh_for?(m)
+
+    # How many records in each binder are waiting on you. A record that is both
+    # freshly assigned and a mention counts once.
+    def attention_counts
+      return {} unless m&.user_id
+      rel = ::Record.visible_to(m)
+      assigned = rel.where(assignee_id: m.user_id).where(assigned_at: ::Record::FRESH_FOR.ago..)
+                    .where("assignee_seen_at IS NULL OR assignee_seen_at < assigned_at").pluck(:id, :binder_id)
+      named = rel.joins(:mentions).merge(::Mention.unseen.where(user_id: m.user_id)).pluck(:id, :binder_id)
+      (assigned | named).group_by(&:last).transform_values(&:size)
+    end
 
     # `?month=2026-01` for the calendar; anything else means this month.
     def month_from(value)
@@ -282,7 +298,12 @@ class App < Sinatra::Base
   get "/dashboard" do
     require_login!
     @home = true
-    @mine = ::Record.visible_to(m).where(assignee_id: m.user_id).unresolved.order(updated_at: :desc).limit(6).to_a if m.staff?
+    @attention = attention_counts
+    if m.staff?
+      @mine = ::Record.visible_to(m).where(assignee_id: m.user_id).unresolved.order(updated_at: :desc).limit(6).to_a
+      @mentioned = ::Record.visible_to(m).joins(:mentions).merge(::Mention.unseen.where(user_id: m.user_id))
+                           .order(updated_at: :desc).limit(6).to_a
+    end
     erb :home
   end
 

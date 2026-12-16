@@ -62,6 +62,9 @@ Every seeded account uses the password `password123`:
 - **Publishing** is a switch on a binder or a record, off until an admin turns
   it on. It is not the same as sharing with a guest: a published page needs no
   account at all.
+- **A mention** is someone's name in a description or a comment. It emails
+  them, subscribes them, and leaves the record glowing on their lists until
+  they have looked at it.
 - **A template** is the Markdown a tag starts a record from: one per tag, per
   binder. A binder's vocabulary carries the *shape* of what it collects as
   well as the name of it.
@@ -73,6 +76,7 @@ Every seeded account uses the password `password123`:
 - **Templates that belong to a tag.** Give the *bug* tag the questions a bug should answer, and every bug starts with them. The template is applied when the record is created — through the form, the omnibar, a CSV import or the AI — and the new-record dialog fills itself in as soon as you pick the tag, so you can see what you are getting. Admins write them at `/b/:binder/templates`, one per tag in the binder's vocabulary.
 - **A selection is a list, not a mode.** On a list or a table every row carries a checkbox and the whole presentation is one form: tick some (or all), then set a status, add a tag, assign them or move them to another binder in one go. A move is governed by the binder the records land in — a status or a tag it doesn't use is left behind — and a batch is all or nothing, so a record the change doesn't suit takes the whole thing down rather than leaving half of it applied.
 - **Assignment with a comment.** *Assign* opens a dialog where you pick a team member and add a note. They get an email with the note and are subscribed to the record. Until they open it, the record glows on their board and list with "Assigned to you" and the comment. That highlight replaces in-app notifications.
+- **The binders are the notification tray.** Name someone — `@ana`, `@ana-lima` or `@ana.lima` all reach Ana Lima — and they get an email, a subscription to the record, and the record glowing on every list and board they see it on, tagged "Mentioned you", until they open it. The dashboard tile for each binder carries a count of what is waiting on them there, assignments and mentions together, so "where do I need to be?" is answered by the binders themselves rather than by a bell with a number on it. An email address is not a mention, and you can't mention yourself.
 - **Subscriptions.** Anyone can subscribe to a record and gets an email when its status changes, unless they made the change themselves. Creators and assignees are subscribed automatically.
 - **Binders remember you.** Each binder keeps the filters and view you last used, and `/` opens the last binder you were in. The tile dashboard is always at `/dashboard`, linked from the logo.
 - **Team is a platform concept, not a binder.** Admins invite people by email as Admin or Team under `/settings`. Deactivating someone turns off their sign-in, takes their records off their plate and removes them from assignment pickers; reactivating restores access.
@@ -106,6 +110,7 @@ lib/binders/charts.rb      distributions behind `chart` blocks (donut geometry +
 lib/binders/search.rb      FTS5 / tsvector behind one interface
 lib/binders/csv_io.rb      import/export, per binder
 lib/binders/forms.rb       public intake: what a stranger may send, and what is refused
+lib/binders/mentions.rb    who was named, who hears about it, and what keeps glowing
 lib/binders/message_filter.rb
 lib/binders/mailer.rb      SMTP or local outbox
 views/                     ERB with escape-by-default (<%= %> escapes, <%== %> is raw)
@@ -128,7 +133,7 @@ ruby -Itest test/journeys_test.rb
 DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ```
 
-The 33 journeys cover:
+The 35 journeys cover:
 
 - an admin setting up a workspace and working a record end to end: a binder from the omnibar, a record with an embedded upload, tags checked against the binder's vocabulary, status history, a checklist, a link read from both ends, filtered export and a round-trip import
 - a binder with no workflow behaving as a plain collection, and becoming a board when statuses are added
@@ -141,6 +146,8 @@ The 33 journeys cover:
 - a selection tagged, moved to another binder and refused when the change doesn't suit it
 - drag-and-drop reordering and moving cards between columns
 - invites by email with roles, assignment with a comment, the "assigned to you" highlight, subscription emails, and deactivating and reactivating a team member
+- a mention reaching the person named, glowing on their lists and counting on their dashboard until they look
+- an email address not being a mention, a name nobody answers to reaching nobody, and nobody mentioning themselves
 - a guest seeing their record and what's linked to it and nothing else, raising something new, and writing back
 - the template gallery on the landing page, and a preview rendering real presentations over records that are never saved
 - a record inside a preview opening on its own page, with its checklist and its place in the workflow

@@ -14,7 +14,7 @@
 
 <section id="overview" class="sheet">
   <% if r.assignment_note.present? && r.assignee %>
-    <aside class="assignment<%= " fresh" if fresh?(r) %>">
+    <aside class="assignment<%= " fresh" if assigned_to_me?(r) %>">
       <span class="avatar mini"><%= r.assignee.initials %></span>
       <p><strong><%= r.assignee_id == m.user_id ? "Assigned to you" : "Assigned to #{r.assignee.name}" %></strong> <span class="muted"><%== ago(r.assigned_at) %></span><br>“<%= r.assignment_note %>”</p>
     </aside>

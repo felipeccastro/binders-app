@@ -14,9 +14,13 @@
   <% else %>
     <nav class="tiles" aria-label="Binders">
       <% binders.each do |b| %>
-        <a class="tile<%= " tile-main" if b.workflow? %>" href="<%= b.link %>" data-kind="<%= b.kind %>">
+        <% waiting = @attention.to_h[b.id].to_i %>
+        <a class="tile<%= " tile-main" if b.workflow? %><%= " tile-attention" if waiting.positive? %>" href="<%= b.link %>" data-kind="<%= b.kind %>">
           <span class="tile-label"><%= b.name %></span>
           <span class="tile-note"><%= b.description.presence&.then { Binders::Markdown.plain(_1).truncate(80) } || "#{b.records.size} #{b.units(b.records.size)}" %></span>
+          <% if waiting.positive? %>
+            <span class="tile-badge"><%= waiting %><span class="visually-hidden"> waiting on you</span></span>
+          <% end %>
           <span class="tile-go" aria-hidden="true">→</span>
         </a>
       <% end %>
@@ -28,6 +32,13 @@
         </a>
       <% end %>
     </nav>
+  <% end %>
+
+  <% if @mentioned&.any? %>
+    <section class="home-mine">
+      <h2 class="block-title">You were mentioned <small><%= @mentioned.size %></small></h2>
+      <%== partial :record_list, binder: nil, records: @mentioned %>
+    </section>
   <% end %>
 
   <% if @mine&.any? %>

@@ -198,6 +198,18 @@ module Binders
           t.timestamps
         end
 
+        # Who has been named in a record's description or discussion, and
+        # whether they have looked since. One row per person per record.
+        create_table :mentions, if_not_exists: true do |t|
+          t.references :org, null: false, foreign_key: { on_delete: :cascade }
+          t.references :record, null: false, foreign_key: { on_delete: :cascade }
+          t.references :user, null: false, foreign_key: { on_delete: :cascade }
+          t.bigint :comment_id
+          t.datetime :seen_at
+          t.timestamps
+          t.index %i[record_id user_id], unique: true
+        end
+
         create_table :subscriptions, if_not_exists: true do |t|
           t.references :user, null: false, foreign_key: { on_delete: :cascade }
           t.references :record, null: false, foreign_key: { on_delete: :cascade }

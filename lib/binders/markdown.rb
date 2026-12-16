@@ -70,6 +70,10 @@ module Binders
       s = s.gsub(%r{(?<![="'>])\bhttps?://[^\s<]+}) { |u| %(<a href="#{u}" rel="noopener nofollow">#{u}</a>) }
       s = s.gsub(/\*\*(.+?)\*\*/, '<strong>\1</strong>').gsub(/(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])/, '<em>\1</em>')
       s = s.gsub(/~~(.+?)~~/, '<del>\1</del>')
+      # A named person reads as one, whether or not the name matches anybody:
+      # who actually gets told is Binders::Mentions' business, not the
+      # renderer's. Its HANDLE pattern is this one — keep the two in step.
+      s = s.gsub(/(?<![\w@])@([a-z0-9](?:[\w.-]{0,38}[a-z0-9])?)/i) { %(<span class="mention">@#{Regexp.last_match(1)}</span>) }
       s.gsub(/\u0000(\d+)\u0000/) { "<code>#{esc(codes[Regexp.last_match(1).to_i])}</code>" }
     end
 

@@ -436,8 +436,12 @@ module Binders
                          params: -> { [field(:record_id, :ref, to: "Record", label: "Record", required: true), field(:body, :text, label: "Comment", required: true)] } do |m, p|
       r = ::Record.visible_to(m).find(p[:record_id])
       raise Denied, "#{r.binder.name} doesn't use comments" unless r.binder.has?("comments")
-      r.comments.create!(org_id: r.org_id, user: m.user, kind: "comment", body: p[:body])
-      Mailer.notify(r.subscribers.where.not(id: m.user_id).to_a, subject: "New comment on #{r.title}",
+      comment = r.comments.create!(org_id: r.org_id, user: m.user, kind: "comment", body: p[:body])
+      # Whoever was named hears about it by name; everyone subscribed hears that
+      # there is a new comment, once.
+      Mentions.record!(r, p[:body], by: m.user, comment:)
+      named = r.mentions.where(comment_id: comment.id).pluck(:user_id)
+      Mailer.notify(r.subscribers.where.not(id: [m.user_id, *named]).to_a, subject: "New comment on #{r.title}",
                     body: "#{m.user.name} commented:\n\n“#{p[:body]}”", link: r.link)
       Result.ok("Comment added", record: r, link: "#{r.link}#comments")
     end
