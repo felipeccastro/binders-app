@@ -146,11 +146,11 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* ── Hero ─────────────────────────────────────────────────────────────── */
 
-/* The shot leads, so the hero starts close under the header and the type
-   sits at statement scale rather than billboard scale. */
-.lp-hero { padding: clamp(24px, 4vh, 44px) 0 clamp(56px, 8vh, 96px); }
+/* The claim leads and the shot sits under it, so the type opens the page at
+   statement scale. */
+.lp-hero { padding: clamp(36px, 6vh, 72px) 0 clamp(56px, 8vh, 96px); }
 .lp-hero h1 {
-  font-size: clamp(2rem, 1.4rem + 2.6vw, 3.5rem);
+  font-size: clamp(2.125rem, 1.4rem + 3vw, 3.75rem);
   font-weight: 700;
   letter-spacing: -.03em;
   margin: 16px 0 0;
@@ -167,7 +167,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* A miniature of the app itself: the binders across the top, a board in the
    middle, and the command bar docked at the bottom where it really sits. */
 .lp-shot {
-  margin: 0;
+  margin: clamp(40px, 6vw, 68px) 0 0;
   border: 1px solid transparent; border-radius: 15px; overflow: hidden;
   background: linear-gradient(var(--card), var(--card)) padding-box,
               linear-gradient(135deg, color-mix(in oklab, var(--cy) 44%, var(--rule)), var(--rule) 48%, color-mix(in oklab, var(--pk) 44%, var(--rule))) border-box;
@@ -237,7 +237,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px;
   color: #fff; background: linear-gradient(135deg, var(--cy) -30%, var(--vi) 50%, var(--pk) 140%);
 }
-.lp-demo-note { margin: 14px 2px clamp(36px, 5vw, 56px); font: 400 .75rem/1.5 var(--mono); color: var(--faint); }
+.lp-demo-note { margin: 14px 2px 0; font: 400 .75rem/1.5 var(--mono); color: var(--faint); }
 
 /* ── Section scaffolding ──────────────────────────────────────────────── */
 
@@ -260,27 +260,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .lp-area:nth-child(3) { --area: var(--pk); }
 .lp-area:nth-child(4) { --area: #f5c451; }
 
-/* ── Blocks: stacked sheets, each with its divider tab ───────────────── */
-
-.lp-blocks { margin: clamp(40px, 6vw, 64px) 0 0; border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); }
-.lp-block { display: grid; gap: 9px; padding: 20px clamp(20px, 3vw, 30px); position: relative; }
-.lp-block + .lp-block { border-top: 1px solid var(--rule); }
-.lp-block p { color: var(--muted); font-size: .9375rem; max-width: 52ch; }
-.lp-block .lp-tab { justify-self: start; margin: 0; }
-
-/* Wide enough to hang the tabs off the sheet's edge, the way they sit in the
-   object itself; the stack gives back the width they need. */
-@media (min-width: 1040px) {
-  .lp-blocks { margin-left: 196px; }
-  .lp-block { min-height: 78px; align-content: center; }
-  .lp-block p { font-size: 1rem; max-width: 58ch; }
-  .lp-block .lp-tab {
-    position: absolute; top: 50%; right: calc(100% - 7px); translate: 0 -50%;
-    justify-content: flex-end; border-radius: 5px 0 0 5px; padding: 9px 11px 9px 15px;
-    box-shadow: -2px 1px 0 rgb(0 0 0 / .3);
-  }
-}
-.lp-blocks-note { margin: 22px 0 0; color: var(--faint); font-size: .9375rem; }
+.lp-section-note { margin: 22px 0 0; max-width: 72ch; color: var(--faint); font-size: .9375rem; }
 
 /* ── Import ───────────────────────────────────────────────────────────── */
 
@@ -381,8 +361,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 @media (prefers-color-scheme: light) {
   .lp-bar { box-shadow: 0 22px 46px -30px rgb(18 18 30 / .5), 0 1px 2px rgb(18 18 30 / .07); }
   .lp-bar:hover { box-shadow: 0 26px 54px -28px rgb(18 18 30 / .55), 0 1px 2px rgb(18 18 30 / .07); }
-  .lp-tab, .lp-block .lp-tab { box-shadow: 0 1px 0 rgb(54 46 24 / .22); }
-  .lp-blocks { box-shadow: 0 1px 2px rgb(18 18 30 / .05); }
+  .lp-tab { box-shadow: 0 1px 0 rgb(54 46 24 / .22); }
+  .lp-template { box-shadow: 0 1px 2px rgb(18 18 30 / .05); }
 }
 
 /* ── Reveal on scroll, and the quality floor ─────────────────────────── */
