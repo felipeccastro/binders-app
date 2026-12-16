@@ -865,7 +865,7 @@ class TemplateGalleryTest < JourneyTest
   def test_the_landing_page_shows_the_templates_and_previews_them
     get "/"
     assert last_response.ok?
-    assert_includes_text "Six binders"
+    assert_includes_text "A sample of what you can build."
     Binders::Templates.all.each { assert_includes_text %(href="#{_1.path}") }
 
     # A preview is the real presentations over records that live for one

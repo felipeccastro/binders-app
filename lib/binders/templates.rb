@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 module Binders
-  # The template gallery on the landing page: what a binder can be, shown as
-  # six of them. A template is a binder's configuration plus enough records to
-  # make the shape legible — it is *not* something the app creates from, and
-  # nothing here is ever written to the database. `/t/:key` builds the binder
+  # The examples on the landing page: what a binder can be, shown as six of
+  # them. Each is a binder's configuration plus enough records to make the shape
+  # legible — a sample of what the parts make, not a starter kit the app creates
+  # from, and nothing here is ever written to the database. `/t/:key` builds the binder
   # and its records in memory and renders them through the real presentations,
   # so the preview is the product rather than a picture of it.
   module Templates
