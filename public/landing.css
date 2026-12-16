@@ -447,10 +447,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* ── Six presentations, shown rather than described ───────────────────── */
 
-.lp-views {
-  margin: clamp(40px, 6vw, 64px) 0 0;
-  display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-}
+/* Three and three, not however many happen to fit. */
+.lp-views { margin: clamp(40px, 6vw, 64px) 0 0; display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 620px) { .lp-views { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 940px) { .lp-views { grid-template-columns: repeat(3, 1fr); } }
 .lp-view {
   display: grid; gap: 10px; align-content: start; padding: 14px 14px 18px;
   border: 1px solid var(--rule); border-radius: var(--r); background: var(--card);
