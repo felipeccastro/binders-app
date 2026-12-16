@@ -170,8 +170,11 @@
 
       <div class="lp-templates lp-reveal">
         <% Binders::Templates.all.each do |t| %>
-          <a class="lp-template" href="<%= t.path %>">
-            <span class="lp-tab"><%= t.name %></span>
+          <a class="lp-template" href="<%= t.path %>" data-accent="<%= t.accent %>">
+            <span class="lp-template-head">
+              <h3 class="lp-template-name"><%= t.name %></h3>
+              <span class="lp-template-view"><%= t.opens_on %></span>
+            </span>
             <span class="lp-template-line"><%= t.tagline %></span>
             <span class="lp-shows">
               <% t.shows.each do |feature| %><span><%= feature %></span><% end %>

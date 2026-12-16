@@ -902,6 +902,11 @@ class TemplateGalleryTest < JourneyTest
   end
 
   def test_a_record_in_a_preview_opens_on_its_own_page
+    get "/"
+    assert_includes_text %(<h3 class="lp-template-name">CRM</h3>), "the name carries the card, at heading scale"
+    assert_includes_text %(data-accent="violet"), "and each template has a colour of its own"
+    assert_includes_text %(<span class="lp-template-view">Board</span>), "with the presentation it opens on"
+
     get "/t/product"
     assert_includes_text %(href="/t/product/r/checkout-fails-on-safari-17")
 

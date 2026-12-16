@@ -4,8 +4,9 @@
    Direction: the product is named after the physical object, so the page is
    built out of one — stacked sheets, hairline rules, and manila index tabs.
    The app's cool ground and neon trio carry over for continuity; the manila
-   label stock (--paper) is the single warm note and appears only on tabs and
-   the closing band. */
+   label stock (--paper) is the single warm note and closes the page. Each
+   template in the gallery carries one of six accents, so the row of them reads
+   as six different things rather than one list. */
 
 :root {
   --ink: #07070a;
@@ -28,6 +29,9 @@
   --cy: #3cf0ff;
   --vi: #8b7bff;
   --pk: #ff6bd6;
+  --am: #f5c451;
+  --mi: #4ee0a6;
+  --co: #ff8a5c;
   --neon: linear-gradient(90deg, var(--cy), var(--vi) 52%, var(--pk));
   --accent: var(--vi);
 
@@ -59,6 +63,9 @@
     --cy: #0097b2;
     --vi: #5b47f5;
     --pk: #d1338f;
+    --am: #a06c00;
+    --mi: #0a8f5e;
+    --co: #c2451a;
     color-scheme: light;
   }
 }
@@ -113,18 +120,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 .lp-btn-quiet:hover { color: var(--text); border-color: transparent; }
 .lp-btn-quiet .lp-arrow { transition: transform .18s; }
 .lp-btn-quiet:hover .lp-arrow { transform: translateX(3px); }
-
-/* The one warm element, used everywhere a divider tab appears. */
-.lp-tab {
-  display: inline-flex; align-items: center; align-self: start;
-  font: 500 .625rem/1 var(--mono); font-variation-settings: normal;
-  letter-spacing: .13em; text-transform: uppercase; white-space: nowrap;
-  padding: 6px 11px 5px;
-  color: var(--paper-ink);
-  background: linear-gradient(180deg, var(--paper), var(--paper-2));
-  border-radius: 4px 4px 2px 2px;
-  box-shadow: 0 1px 0 rgb(0 0 0 / .35);
-}
 
 /* ── Header ───────────────────────────────────────────────────────────── */
 
@@ -361,7 +356,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 @media (prefers-color-scheme: light) {
   .lp-bar { box-shadow: 0 22px 46px -30px rgb(18 18 30 / .5), 0 1px 2px rgb(18 18 30 / .07); }
   .lp-bar:hover { box-shadow: 0 26px 54px -28px rgb(18 18 30 / .55), 0 1px 2px rgb(18 18 30 / .07); }
-  .lp-tab { box-shadow: 0 1px 0 rgb(54 46 24 / .22); }
   .lp-template { box-shadow: 0 1px 2px rgb(18 18 30 / .05); }
 }
 
@@ -387,24 +381,48 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .lp-template {
   position: relative; overflow: hidden;
-  display: grid; align-content: start; gap: 12px; padding: 16px 18px 18px;
+  display: grid; align-content: start; gap: 11px; padding: 18px 20px 20px;
   border: 1px solid var(--rule); border-radius: var(--r); background: var(--card);
   transition: border-color .18s, translate .18s, box-shadow .18s;
 }
-.lp-template::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--edge); opacity: .45; }
-.lp-template:nth-child(3n+1) { --edge: var(--cy); }
-.lp-template:nth-child(3n+2) { --edge: var(--vi); }
-.lp-template:nth-child(3n+3) { --edge: var(--pk); }
-.lp-template:hover { border-color: var(--rule-strong); translate: 0 -2px; box-shadow: 0 20px 44px -28px #000; }
+.lp-template::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--edge); opacity: .55; }
+.lp-template[data-accent="cyan"] { --edge: var(--cy); }
+.lp-template[data-accent="violet"] { --edge: var(--vi); }
+.lp-template[data-accent="pink"] { --edge: var(--pk); }
+.lp-template[data-accent="amber"] { --edge: var(--am); }
+.lp-template[data-accent="mint"] { --edge: var(--mi); }
+.lp-template[data-accent="coral"] { --edge: var(--co); }
+.lp-template:hover {
+  border-color: color-mix(in oklab, var(--edge) 38%, var(--rule-strong));
+  translate: 0 -2px;
+  box-shadow: 0 20px 44px -28px #000, 0 0 0 1px color-mix(in oklab, var(--edge) 22%, transparent);
+}
 .lp-template:hover::before { opacity: 1; }
-.lp-template:focus-visible { outline: 2px solid var(--vi); outline-offset: 3px; }
-.lp-template-line { font: 500 1rem/1.4 var(--body); letter-spacing: -.012em; }
-.lp-shows { display: flex; flex-wrap: wrap; gap: 6px; }
+.lp-template:focus-visible { outline: 2px solid var(--edge); outline-offset: 3px; }
+
+/* The name carries the card, at heading scale with its colour beside it. */
+.lp-template-head { display: flex; align-items: center; gap: 10px; }
+.lp-template-name {
+  display: inline-flex; align-items: center; gap: 10px; margin-right: auto;
+  font-size: 1.1875rem; letter-spacing: -.022em; line-height: 1.15;
+}
+.lp-template-name::before {
+  content: ""; width: 9px; height: 9px; border-radius: 50%; flex: none;
+  background: var(--edge); box-shadow: 0 0 11px -1px var(--edge);
+}
+.lp-template-view {
+  flex: none; font: 500 .6875rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+  padding: 6px 10px; border-radius: 999px; white-space: nowrap;
+  color: var(--edge); background: color-mix(in oklab, var(--edge) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--edge) 32%, transparent);
+}
+.lp-template-line { color: var(--muted); font-size: .9375rem; line-height: 1.5; max-width: 42ch; }
+.lp-shows { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .lp-shows span {
   font: 400 .6875rem/1 var(--mono); padding: 6px 9px; border-radius: 999px;
-  border: 1px solid var(--rule); color: var(--muted);
+  border: 1px solid color-mix(in oklab, var(--edge) 20%, var(--rule)); color: var(--muted);
 }
-.lp-template-go { display: inline-flex; align-items: center; gap: 6px; font: 500 .8125rem/1 var(--body); color: var(--muted); }
+.lp-template-go { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; font: 500 .8125rem/1 var(--body); color: var(--muted); }
 .lp-template-go .lp-arrow { transition: transform .18s; }
 .lp-template:hover .lp-template-go { color: var(--text); }
 .lp-template:hover .lp-arrow { transform: translateX(3px); }
