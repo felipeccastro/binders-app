@@ -9,6 +9,9 @@ It's Sinatra with server-rendered ERB, ActiveRecord on SQLite or Postgres, one
 `lib.css` and one `lib.js`. It's meant to stay small enough that you can read
 the whole thing and build your own business on top of it.
 
+This file is the tour. [`DOCS.md`](DOCS.md) is the manual: every model, scope,
+verb, route and switch, and an honest list of what isn't built.
+
 ## Run it
 
 ```sh
