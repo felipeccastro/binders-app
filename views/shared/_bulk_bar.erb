@@ -1,5 +1,6 @@
 <%# Bulk operations: whatever is ticked in the list below, changed in one go.
-    Without JavaScript it is a plain form — tick, pick, Apply. %>
+    Hidden until the rail's select icon asks for it. Without JavaScript it is a
+    plain form reached at ?select=1 — tick, pick, Apply. %>
 <bulk-bar class="bulk-bar">
   <label class="bulk-all"><input type="checkbox" data-select-all><span>All</span></label>
   <output class="bulk-count" aria-live="polite">Nothing selected</output>
@@ -37,4 +38,7 @@
     </label>
   <% end %>
   <button class="btn primary small" data-apply>Apply</button>
+  <a class="bulk-done" data-select-toggle href="<%= list_link(binder, select: nil) %>" aria-label="Stop picking records">
+    <%== icon :close, size: 13 %>
+  </a>
 </bulk-bar>

@@ -181,7 +181,43 @@ class App < Sinatra::Base
 
     def nav_active?(path) = request.path_info == path || request.path_info.start_with?("#{path}/")
     def query_string(overrides = {}) = Rack::Utils.build_query(params.slice(*Binders::Actions::FILTER_KEYS).merge(overrides).compact_blank)
+    # A link back to the list you are already looking at, with one thing
+    # changed. Ticking rows isn't a filter, but it should survive the trip.
+    def list_link(binder, **overrides)
+      q = query_string(overrides.transform_keys(&:to_s)).presence
+      q = [q, "select=1"].compact.join("&") if @select && !overrides.key?(:select)
+      "#{binder.link}?#{q.presence || "all"}"
+    end
     def dialog_link(href, label, klass = "btn ghost small") = %(<a class="#{klass}" href="#{Rack::Utils.escape_html(href)}" data-dialog>#{Rack::Utils.escape_html(label)}</a>)
+
+    # ── Icons ──────────────────────────────────────────────────────────────
+    # One grammar for every glyph: a 16×16 box, a 1.4 hairline, round ends.
+    # The view icons are literal — a list is lines, a board is columns, a
+    # calendar is a month — so the rail can be read without opening anything.
+    ICONS = {
+      list: %(<path d="M3 4.5h10M3 8h10M3 11.5h6"/>),
+      board: %(<path d="M3.4 3.25v9.5M8 3.25v6.25M12.6 3.25v8" stroke-width="2.2"/>),
+      table: %(<rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><path d="M2.5 7h11M7 7v5.5"/>),
+      calendar: %(<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.75h11M5.5 2.25v2.5M10.5 2.25v2.5"/>),
+      gallery: %(<rect x="2.5" y="2.5" width="5" height="5" rx="1.2"/><rect x="8.5" y="2.5" width="5" height="5" rx="1.2"/>) +
+               %(<rect x="2.5" y="8.5" width="5" height="5" rx="1.2"/><rect x="8.5" y="8.5" width="5" height="5" rx="1.2"/>),
+      document: %(<path d="M4.5 2.25h4.25L12 5.5v8.25H4.5Z"/><path d="M8.5 2.4V5.75H11.9M6.6 9h3.4M6.6 11.25h2.2"/>),
+      filter: %(<path d="M2.75 3.5h10.5L9.1 8.3v4.2l-2.2-1.3V8.3Z"/>),
+      select: %(<rect x="2.75" y="2.75" width="10.5" height="10.5" rx="2"/><path d="m5.6 8 1.8 1.8 3-3.6"/>),
+      plus: %(<path d="M8 3.25v9.5M3.25 8h9.5"/>),
+      publish: %(<circle cx="8" cy="8" r="5.25"/><path d="M2.9 8h10.2M8 2.75c1.35 1.5 2.05 3.3 2.05 5.25S9.35 11.75 8 13.25C6.65 11.75 5.95 9.95 5.95 8S6.65 4.25 8 2.75Z"/>),
+      transfer: %(<path d="M4.75 13.1V3.4m0 0L2.6 5.7m2.15-2.3L6.9 5.7M11.25 2.9v9.7m0 0 2.15-2.3m-2.15 2.3L9.1 10.3"/>),
+      settings: %(<path d="M2.75 4.75h1.35M7.9 4.75h5.35M2.75 11.25h5.35M12.1 11.25h1.15"/>) +
+                %(<circle cx="6" cy="4.75" r="1.85"/><circle cx="10.25" cy="11.25" r="1.85"/>),
+      close: %(<path d="m4.5 4.5 7 7m0-7-7 7"/>),
+      chevron: %(<path d="m4 6 4 4 4-4"/>),
+      trash: %(<path d="M3.5 4.5h9M6.4 4.5V3.1h3.2v1.4M4.9 4.5l.6 8.4h5l.6-8.4"/>)
+    }.freeze
+
+    def icon(name, size: 16)
+      %(<svg class="icon" viewBox="0 0 16 16" width="#{size}" height="#{size}" aria-hidden="true" fill="none" ) +
+        %(stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">#{ICONS.fetch(name.to_sym)}</svg>)
+    end
     # What a list says about a record on your behalf — "Assigned to you" or
     # "Mentioned you" — and nothing else. The glow and the tag both come from
     # here, so the binders are the notification tray.
@@ -492,12 +528,18 @@ class App < Sinatra::Base
     fragment? ? partial(:action_form, action: @action, prefill: @prefill, binder: @binder, inline: true, title: "New #{@binder.unit}") : erb(:action_page)
   end
 
+  # Everything about a binder that isn't its records: the vocabulary and
+  # workflow it runs on, the Markdown its tags start from, and the way out.
+  # A page rather than a dialog, because configuring one is its own sitting.
   get "/b/:slug/edit" do
     require_admin!
     @binder = ::Binder.visible_to(m).find_by!(slug: params[:slug])
     @action = Binders::Actions[:update_binder]
     @prefill = @binder.attributes.slice(*::Binder.field_names.map(&:to_s)).merge("id" => @binder.id)
-    fragment? ? partial(:action_form, action: @action, prefill: @prefill, inline: true, title: "Edit #{@binder.name}") : erb(:action_page)
+    return partial(:action_form, action: @action, prefill: @prefill, inline: true, title: "Edit #{@binder.name}") if fragment?
+    @templates = @binder.templates.index_by(&:tag)
+    @title = "#{@binder.name} settings"
+    erb :"binders/settings"
   end
 
   post "/b/:slug/delete" do
@@ -509,15 +551,13 @@ class App < Sinatra::Base
   end
 
   # ── Tag templates ───────────────────────────────────────────────────────────
-  # A tag can carry the Markdown a new record with that tag starts from. One
-  # page per binder: its vocabulary, with the template each tag has.
+  # A tag can carry the Markdown a new record with that tag starts from. They
+  # live on the settings page, alongside the vocabulary they hang off.
 
   get "/b/:slug/templates" do
     require_admin!
-    @binder = ::Binder.visible_to(m).find_by!(slug: params[:slug])
-    @templates = @binder.templates.index_by(&:tag)
-    @title = "#{@binder.name} templates"
-    erb :"binders/templates"
+    binder = ::Binder.visible_to(m).find_by!(slug: params[:slug])
+    redirect "#{binder.link}/edit#templates"
   end
 
   get "/b/:slug/templates/:tag/edit" do
@@ -565,6 +605,7 @@ class App < Sinatra::Base
       saved = m.pref("filters", @binder.slug).presence
       redirect "#{@binder.link}?#{saved}" if saved.present? && saved != "all"
     end
+    @filters["view"] = ::Binder.view_key(@filters["view"]) if @filters["view"].present?
     @view = @filters["view"].presence
     @view = nil unless @binder.views.include?(@view)
     @view ||= @binder.presentation
@@ -584,8 +625,11 @@ class App < Sinatra::Base
     rel = rel.includes(:attachments) if @view == "gallery" # covers
     @records = rel.to_a
     # Bulk operations ride on the presentations that are already one row per
-    # record; the rest are for reading.
+    # record; the rest are for reading. The rows are always built with their
+    # checkbox, and `select` is what reveals it — so turning picking on and off
+    # is a class, not a round trip, and the URL still says which it was.
     @bulk = m.staff? && @records.any? && %w[list table].include?(@view)
+    @select = @bulk && params.key?("select")
     remember_list!(title: list_title(@binder, @filters), entity: "records",
                    filters: filters.merge("binder" => @binder.slug),
                    count: @records.size, link: request.fullpath)

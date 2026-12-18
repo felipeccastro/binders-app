@@ -196,8 +196,13 @@ class Binder < ApplicationRecord
   KINDS = %w[general people work docs].freeze
   # How a binder presents its records. Some need something to work with: a board
   # needs a workflow to draw columns from, a calendar needs due dates.
-  VIEWS = %w[list board table calendar gallery markdown].freeze
+  VIEWS = %w[list board table calendar gallery document].freeze
   VIEW_NEEDS = { "board" => :workflow?, "calendar" => :scheduling? }.freeze
+  # The one long read-only page of a binder's records was called "markdown"
+  # after the thing it is written in rather than the thing it is. Saved
+  # filters, bookmarks and rows that still say so are read as what they meant.
+  VIEW_ALIASES = { "markdown" => "document" }.freeze
+  def self.view_key(v) = VIEW_ALIASES.fetch(v.to_s, v.to_s)
   # Reusable features, switched on per binder (see spec §4).
   CAPABILITIES = %w[assignment checklist comments email attachments scheduling].freeze
   DEFAULT_CAPABILITIES = {
@@ -254,7 +259,7 @@ class Binder < ApplicationRecord
   def scheduling? = has?("scheduling")
   def has?(capability) = capability_list.include?(capability.to_s)
   # A view the binder can't draw falls back to a list.
-  def presentation = views.include?(view) ? view : "list"
+  def presentation = views.include?(k = ::Binder.view_key(view)) ? k : "list"
   def views = VIEWS.select { |v| (need = VIEW_NEEDS[v]).nil? || public_send(need) }
   def link = "/b/#{slug}"
   def published? = published_at.present?

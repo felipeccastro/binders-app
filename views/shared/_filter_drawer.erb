@@ -1,0 +1,99 @@
+<%# Every way to narrow this binder, off to the side until it is asked for. A
+    <details> underneath, so the panel opens whether or not the script loaded,
+    and a plain GET form inside, so applying one is a normal page. %>
+<details class="pop drawer-wrap">
+  <summary class="rail-btn<%= " is-on" if applied.positive? %>" aria-haspopup="dialog"
+           title="<%= applied.positive? ? "#{applied} #{"filter".pluralize(applied)} applied" : "Filter #{binder.name.downcase}" %>">
+    <%== icon :filter %><span class="visually-hidden">Filters</span>
+    <% if applied.positive? %><span class="rail-count" aria-hidden="true"><%= applied %></span><% end %>
+  </summary>
+
+  <span class="drawer-scrim" data-pop-close aria-hidden="true"></span>
+
+  <div class="drawer" data-kind="<%= binder.kind %>">
+    <form class="drawer-form" method="get" action="<%= binder.link %>" role="search">
+      <% if @filters["view"] %><input type="hidden" name="view" value="<%= @filters["view"] %>"><% end %>
+      <% if @filters["month"] %><input type="hidden" name="month" value="<%= @filters["month"] %>"><% end %>
+      <% if @select %><input type="hidden" name="select" value="1"><% end %>
+
+      <header class="drawer-head">
+        <h2>Filter <%= binder.name.downcase %></h2>
+        <button type="button" class="rail-btn" data-pop-close aria-label="Close filters"><%== icon :close %></button>
+      </header>
+
+      <div class="drawer-body">
+        <label class="drawer-field">
+          <span>Text</span>
+          <input type="search" name="q" value="<%= params[:q] %>" placeholder="Words in a title or body…">
+        </label>
+
+        <% if binder.has?("assignment") && m.staff? %>
+          <label class="toggle-chip drawer-toggle">
+            <input type="checkbox" name="mine" value="1" <%== "checked" if @filters["mine"] %>><span>Assigned to me</span>
+          </label>
+        <% end %>
+
+        <% if binder.workflow? && @view != "board" %>
+          <label class="drawer-field"><span>Status</span>
+            <select name="status">
+              <option value="">Any status</option>
+              <% binder.status_list.each do |s| %><option value="<%= s %>" <%== "selected" if params[:status] == s %>><%= s.humanize %></option><% end %>
+            </select>
+          </label>
+        <% end %>
+
+        <label class="drawer-field"><span>Priority</span>
+          <select name="priority">
+            <option value="">Any priority</option>
+            <% ::Record::PRIORITIES.each do |s| %><option value="<%= s %>" <%== "selected" if params[:priority] == s %>><%= s.humanize %></option><% end %>
+          </select>
+        </label>
+
+        <% if binder.tag_vocabulary.any? %>
+          <label class="drawer-field"><span>Tag</span>
+            <select name="tag">
+              <option value="">Any tag</option>
+              <% binder.tag_vocabulary.each do |t| %><option value="<%= t %>" <%== "selected" if params[:tag] == t %>><%= t.humanize %></option><% end %>
+            </select>
+          </label>
+        <% end %>
+
+        <% if assignees.any? %>
+          <label class="drawer-field"><span>Assignee</span>
+            <select name="assignee_id">
+              <option value="">Anyone</option>
+              <% assignees.each do |u| %><option value="<%= u.id %>" <%== "selected" if params[:assignee_id] == u.id.to_s %>><%= u.name %></option><% end %>
+            </select>
+          </label>
+        <% end %>
+
+        <%# A calendar already *is* a date range, navigated by month, so it says
+            so itself rather than offering a second one. %>
+        <% if @view != "calendar" %>
+          <fieldset class="drawer-dates">
+            <legend>Dates</legend>
+            <label class="drawer-field"><span>Which date</span>
+              <select name="date">
+                <% Binders::Actions::DATE_FIELDS.each_key do |d| %>
+                  <% next if d == "due" && !binder.scheduling? %>
+                  <option value="<%= d %>" <%== "selected" if @filters["date"] == d %>><%= { "due" => "Due", "created" => "Created", "updated" => "Updated" }[d] %></option>
+                <% end %>
+              </select>
+            </label>
+            <div class="drawer-range">
+              <label class="drawer-field"><span>From</span><input type="date" name="from" value="<%= @filters["from"] %>"></label>
+              <label class="drawer-field"><span>To</span><input type="date" name="to" value="<%= @filters["to"] %>"></label>
+            </div>
+          </fieldset>
+        <% end %>
+      </div>
+
+      <footer class="drawer-foot">
+        <button class="btn primary block">Show <%= binder.units %></button>
+        <% if applied.positive? %>
+          <a class="btn ghost block" href="<%= list_link(binder, **@filters.except("view").keys.to_h { [_1.to_sym, nil] }) %>">Clear filters</a>
+        <% end %>
+      </footer>
+    </form>
+  </div>
+</details>

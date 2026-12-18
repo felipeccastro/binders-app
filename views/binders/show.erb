@@ -1,8 +1,10 @@
 <%== partial :list_tools, binder: @binder %>
 <%# A list or a table can be worked on in bulk: the rows carry a checkbox and
-    the whole thing is one form. The other presentations are for reading. %>
+    the whole thing is one form. The checkboxes are built either way and the
+    form says whether they are showing, so the select toggle costs no reload.
+    The other presentations are for reading. %>
 <% if @bulk %>
-  <form method="post" action="/actions/bulk_update" class="bulk-form">
+  <form method="post" action="/actions/bulk_update" class="bulk-form" <%== "data-select" if @select %>>
     <%== csrf_field %>
     <%== partial :bulk_bar, binder: @binder %>
     <% if @view == "table" %>
@@ -21,7 +23,7 @@
     <%== partial :calendar, binder: @binder, records: @records %>
   <% when "gallery" %>
     <%== partial :gallery, binder: @binder, records: @records %>
-  <% when "markdown" %>
+  <% when "document" %>
     <%== partial :document, binder: @binder, records: @records %>
   <% else %>
     <%== partial :record_list, binder: @binder, records: @records, sortable: m.staff? %>

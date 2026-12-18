@@ -1,136 +1,151 @@
+<%# The rail: every tool this binder has, as one row of glyphs under its name.
+    Read it left to right — what you are looking at, what you own, what you add
+    — with a hairline where the group changes. Anything with a state carries a
+    dot rather than a colour wash, so the row stays quiet until something is on. %>
 <% path = binder.link %>
 <% assignees = m.admin? && binder.has?("assignment") ? ::User.visible_to(m).order(:name).to_a : [] %>
+<% applied = @filters.except("view", "month").size %>
+<%# Import and export ride on the presentations that are one row per record,
+    so on the others a member sees nothing in this group and it needs no rule. %>
+<% exchange = m.staff? && %w[list table document].include?(@view) %>
+<% owner = m.admin? || exchange %>
 <header class="page-head" data-kind="<%= binder.kind %>">
   <div class="page-title">
     <h1><%= binder.name %> <small class="count"><%= @records.size %></small></h1>
+  </div>
+
+  <nav class="rail" aria-label="<%= binder.name %> tools">
     <% if binder.views.size > 1 %>
-      <form class="view-pick" method="get" action="<%= path %>">
-        <% @filters.except("view").each do |k, v| %><input type="hidden" name="<%= k %>" value="<%= v %>"><% end %>
-        <label><span class="visually-hidden">View</span>
-          <select name="view" data-autosubmit>
-            <% binder.views.each do |v| %><option value="<%= v %>" <%== "selected" if @view == v %>><%= v.humanize %></option><% end %>
-          </select>
-        </label>
-        <noscript><button class="btn ghost">Show</button></noscript>
-      </form>
+      <details class="pop">
+        <summary class="rail-btn" aria-haspopup="menu" title="Showing as <%= @view.humanize.downcase %>">
+          <%== icon @view %><span class="visually-hidden">View: <%= @view.humanize %></span>
+        </summary>
+        <div class="pop-panel" role="menu">
+          <p class="pop-label">Show as</p>
+          <% binder.views.each do |v| %>
+            <a class="pop-item" role="menuitem" href="<%= list_link(binder, view: v) %>"
+               <%== 'aria-current="true"' if @view == v %>><%== icon v %><%= v.humanize %></a>
+          <% end %>
+        </div>
+      </details>
     <% end %>
-  </div>
-  <div class="head-actions">
+
+    <%== partial :filter_drawer, binder: binder, applied: applied, assignees: assignees %>
+
+    <% if @bulk %>
+      <a class="rail-btn<%= " is-on" if @select %>" data-select-toggle
+         href="<%= list_link(binder, select: @select ? nil : "1") %>" aria-pressed="<%= !!@select %>"
+         title="<%= @select ? "Stop picking records" : "Pick records to change together" %>">
+        <%== icon :select %><span class="visually-hidden">Select records</span>
+      </a>
+    <% end %>
+
+    <% if owner %><span class="rail-split" aria-hidden="true"></span><% end %>
+
     <% if m.admin? %>
-      <form method="post" action="/actions/publish_binder" class="inline-form">
-        <%== csrf_field %>
-        <input type="hidden" name="id" value="<%= binder.id %>">
-        <input type="hidden" name="public" value="<%= binder.published? ? "false" : "true" %>">
-        <button class="btn ghost small<%= " is-on" if binder.published? %>" aria-pressed="<%= binder.published? %>"
-                title="<%= binder.published? ? "Readable by anyone with the link" : "Publish this binder and its records" %>">
-          <%= binder.published? ? "Published" : "Publish" %>
-        </button>
-      </form>
-      <form method="post" action="/actions/open_form" class="inline-form">
-        <%== csrf_field %>
-        <input type="hidden" name="id" value="<%= binder.id %>">
-        <input type="hidden" name="open" value="<%= binder.form_open? ? "false" : "true" %>">
-        <button class="btn ghost small<%= " is-on" if binder.form_open? %>" aria-pressed="<%= binder.form_open? %>"
-                title="<%= binder.form_open? ? "Anyone with the link can send you one of these" : "Let anyone with the link send you one of these" %>">
-          <%= binder.form_open? ? "Form open" : "Open form" %>
-        </button>
-      </form>
-      <% if binder.tag_vocabulary.any? %><a class="btn ghost small" href="<%= path %>/templates">Templates</a><% end %>
-      <%== dialog_link "#{path}/edit", "Configure" %>
+      <details class="pop">
+        <summary class="rail-btn<%= " is-on" if binder.published? || binder.form_open? %>" aria-haspopup="menu"
+                 title="<%= binder.published? || binder.form_open? ? "Open to people outside the team" : "Share this binder" %>">
+          <%== icon :publish %><span class="visually-hidden">Sharing</span>
+        </summary>
+        <div class="pop-panel wide" role="menu">
+          <p class="pop-label">Outside the team</p>
+          <form method="post" action="/actions/publish_binder" class="pop-switch">
+            <%== csrf_field %>
+            <input type="hidden" name="id" value="<%= binder.id %>">
+            <input type="hidden" name="public" value="<%= binder.published? ? "false" : "true" %>">
+            <button role="menuitem" aria-pressed="<%= binder.published? %>">
+              <span class="switch" data-on="<%= binder.published? %>" aria-hidden="true"></span>
+              <span>
+                <strong><%= binder.published? ? "Published" : "Publish" %></strong>
+                <small><%= binder.published? ? "Anyone with the link can read it" : "Let anyone with the link read it" %></small>
+              </span>
+            </button>
+          </form>
+          <% if binder.published? %>
+            <a class="pop-link" href="<%= binder.public_link %>"><%= Binders::Mailer.url(binder.public_link) %></a>
+          <% end %>
+          <form method="post" action="/actions/open_form" class="pop-switch">
+            <%== csrf_field %>
+            <input type="hidden" name="id" value="<%= binder.id %>">
+            <input type="hidden" name="open" value="<%= binder.form_open? ? "false" : "true" %>">
+            <button role="menuitem" aria-pressed="<%= binder.form_open? %>">
+              <span class="switch" data-on="<%= binder.form_open? %>" aria-hidden="true"></span>
+              <span>
+                <strong><%= binder.form_open? ? "Taking submissions" : "Take submissions" %></strong>
+                <small><%= binder.form_open? ? "Anyone with the link can send one in" : "Let anyone with the link send one in" %></small>
+              </span>
+            </button>
+          </form>
+          <% if binder.form_open? %>
+            <a class="pop-link" href="<%= binder.form_link %>"><%= Binders::Mailer.url(binder.form_link) %></a>
+          <% end %>
+        </div>
+      </details>
     <% end %>
+
+    <% if exchange %>
+      <details class="pop">
+        <summary class="rail-btn" aria-haspopup="menu" title="Import or export">
+          <%== icon :transfer %><span class="visually-hidden">Import and export</span>
+        </summary>
+        <div class="pop-panel wide" role="menu">
+          <p class="pop-label">Export <%= applied.positive? ? "these #{@records.size}" : "all #{@records.size}" %></p>
+          <div class="pop-row">
+            <a class="pop-chip" role="menuitem" href="<%= path %>.csv?<%= query_string %>">CSV</a>
+            <a class="pop-chip" role="menuitem" href="<%= path %>.json?<%= query_string %>">JSON</a>
+            <a class="pop-chip" role="menuitem" href="<%= path %>.md?<%= query_string %>">Markdown</a>
+          </div>
+          <p class="pop-label">Import</p>
+          <form method="post" action="<%= path %>/import" enctype="multipart/form-data" class="pop-import">
+            <%== csrf_field %>
+            <label><span class="visually-hidden">CSV file</span>
+              <input type="file" name="file" accept=".csv,text/csv" required></label>
+            <button class="btn ghost small">Import CSV</button>
+          </form>
+          <p class="pop-hint">Columns: <code><%= Binders::CsvIO.columns(binder).join(", ") %></code>.
+            Rows match by id, then slug, then title.</p>
+        </div>
+      </details>
+    <% end %>
+
+    <% if m.admin? %>
+      <a class="rail-btn" href="<%= path %>/edit" title="Configure <%= binder.name %>">
+        <%== icon :settings %><span class="visually-hidden">Settings</span>
+      </a>
+    <% end %>
+
     <% if Binders::Actions[:create_record].allowed?(m) %>
-      <a class="btn primary" href="<%= path %>/new" data-dialog><span aria-hidden="true">+</span> New <%= binder.unit %></a>
+      <span class="rail-split" aria-hidden="true"></span>
+      <a class="rail-btn accent" href="<%= path %>/new" data-dialog title="New <%= binder.unit %>">
+        <%== icon :plus %><span class="visually-hidden">New <%= binder.unit %></span>
+      </a>
     <% end %>
-  </div>
+  </nav>
 </header>
 
-<% if binder.description.present? && @filters.except("view").empty? %>
+<% if binder.description.present? && applied.zero? %>
   <p class="binder-note"><%= Binders::Markdown.plain(binder.description) %></p>
 <% end %>
 
-<% if binder.published? %>
-  <p class="binder-note public-note">Public at <a href="<%= binder.public_link %>"><%= Binders::Mailer.url(binder.public_link) %></a> — anyone with the link can read this binder and its records.</p>
-<% end %>
-
-<% if binder.form_open? %>
-  <p class="binder-note public-note">Taking submissions at <a href="<%= binder.form_link %>"><%= Binders::Mailer.url(binder.form_link) %></a> — anyone with the link can send you one <%= binder.unit %>, and read nothing.</p>
-<% end %>
-
-<form class="filters" method="get" action="<%= path %>" role="search">
-  <% if @filters["view"] %><input type="hidden" name="view" value="<%= @filters["view"] %>"><% end %>
-  <% if @filters["month"] %><input type="hidden" name="month" value="<%= @filters["month"] %>"><% end %>
-  <label class="grow"><span class="visually-hidden">Text</span><input type="search" name="q" value="<%= params[:q] %>" placeholder="Filter <%= binder.name.downcase %>…"></label>
-  <% if binder.has?("assignment") && m.staff? %>
-    <label class="toggle-chip"><input type="checkbox" name="mine" value="1" data-autosubmit <%== "checked" if @filters["mine"] %>><span>Assigned to me</span></label>
-  <% end %>
-  <% if binder.workflow? && @view != "board" %>
-    <label><span class="visually-hidden">Status</span>
-      <select name="status" data-autosubmit>
-        <option value="">Any status</option>
-        <% binder.status_list.each do |s| %><option value="<%= s %>" <%== "selected" if params[:status] == s %>><%= s.humanize %></option><% end %>
-      </select>
-    </label>
-  <% end %>
-  <label><span class="visually-hidden">Priority</span>
-    <select name="priority" data-autosubmit>
-      <option value="">Any priority</option>
-      <% ::Record::PRIORITIES.each do |s| %><option value="<%= s %>" <%== "selected" if params[:priority] == s %>><%= s.humanize %></option><% end %>
-    </select>
-  </label>
-  <% if binder.tag_vocabulary.any? %>
-    <label><span class="visually-hidden">Tag</span>
-      <select name="tag" data-autosubmit>
-        <option value="">Any tag</option>
-        <% binder.tag_vocabulary.each do |t| %><option value="<%= t %>" <%== "selected" if params[:tag] == t %>><%= t.humanize %></option><% end %>
-      </select>
-    </label>
-  <% end %>
-  <% if assignees.any? %>
-    <label><span class="visually-hidden">Assignee</span>
-      <select name="assignee_id" data-autosubmit>
-        <option value="">Any assignee</option>
-        <% assignees.each do |u| %><option value="<%= u.id %>" <%== "selected" if params[:assignee_id] == u.id.to_s %>><%= u.name %></option><% end %>
-      </select>
-    </label>
-  <% end %>
-  <%# A calendar already *is* a date range, navigated by month, so it says so
-      itself rather than offering a second one. %>
-  <% dated = @filters.values_at("from", "to").any?(&:present?) %>
-  <% if @view != "calendar" %>
-  <details class="more-filters" <%== "open" if dated %>>
-    <summary>Dates<%= " · #{[@filters["from"], @filters["to"]].compact_blank.join(" → ")}" if dated %></summary>
-    <div class="more-body">
-      <label><span class="visually-hidden">Which date</span>
-        <select name="date" data-autosubmit>
-          <% Binders::Actions::DATE_FIELDS.each_key do |d| %>
-            <% next if d == "due" && !binder.scheduling? %>
-            <option value="<%= d %>" <%== "selected" if @filters["date"] == d %>><%= { "due" => "Due", "created" => "Created", "updated" => "Updated" }[d] %></option>
-          <% end %>
-        </select>
-      </label>
-      <label>From <input type="date" name="from" value="<%= @filters["from"] %>" data-autosubmit></label>
-      <label>To <input type="date" name="to" value="<%= @filters["to"] %>" data-autosubmit></label>
-    </div>
-  </details>
-  <% end %>
-  <noscript><button class="btn ghost">Filter</button></noscript>
-  <% if @filters.except("view").any? %><a class="btn ghost" href="<%= path %>?<%= @filters["view"] ? "view=#{@filters["view"]}" : "all" %>">Clear</a><% end %>
-</form>
-
-<% if m.staff? && %w[list table markdown].include?(@view) %>
-<details class="io">
-  <summary>Import / export</summary>
-  <div class="io-body">
-    <p>Export <%= @filters.except("view").any? ? "this filtered view" : "everything" %>:
-      <a href="<%= path %>.csv?<%= query_string %>">CSV</a> ·
-      <a href="<%= path %>.json?<%= query_string %>">JSON</a> ·
-      <a href="<%= path %>.md?<%= query_string %>">Markdown</a></p>
-    <form method="post" action="<%= path %>/import" enctype="multipart/form-data" class="inline-form">
-      <%== csrf_field %>
-      <label>Import CSV <input type="file" name="file" accept=".csv,text/csv" required></label>
-      <button class="btn ghost">Import</button>
-    </form>
-    <p class="hint">Columns: <code><%= Binders::CsvIO.columns(binder).join(", ") %></code>. Rows match by id, then slug, then title.</p>
+<%# What is filtered, said in words, so the drawer never has to be opened to
+    find out why the list is short. %>
+<% if applied.positive? %>
+  <div class="applied" aria-label="Filters applied">
+    <% @filters.except("view", "month").each do |k, v| %>
+      <% label = case k
+                 when "q" then %(“#{v}”)
+                 when "mine" then "Assigned to me"
+                 when "assignee_id" then ::User.visible_to(m).find_by(id: v)&.name || "Someone"
+                 when "from" then "From #{v}"
+                 when "to" then "To #{v}"
+                 when "date" then "By #{v} date"
+                 else v.to_s.humanize
+                 end %>
+      <a class="applied-chip" href="<%= list_link(binder, k.to_sym => nil) %>" title="Remove this filter">
+        <%= label %><%== icon :close, size: 11 %>
+      </a>
+    <% end %>
+    <a class="applied-clear" href="<%= list_link(binder, **@filters.except("view").keys.to_h { [_1.to_sym, nil] }) %>">Clear all</a>
   </div>
-</details>
 <% end %>

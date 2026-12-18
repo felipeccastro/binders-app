@@ -494,6 +494,53 @@ class BulkBar extends HTMLElement {
 }
 customElements.define("bulk-bar", BulkBar);
 
+// ── The rail: menus, the filter drawer, and picking rows ──────────────────
+//    Every menu and the filter drawer are <details>, so they open on their own
+//    without this file. All that is added here is the manners: one open at a
+//    time, Escape and a click outside close them, and focus goes back to the
+//    glyph that opened it.
+
+const closePop = (d) => { d.open = false; d.querySelector("summary").focus(); };
+
+document.addEventListener("click", (e) => {
+  const inside = e.target.closest("details.pop");
+  document.querySelectorAll("details.pop[open]").forEach((d) => { if (d !== inside) d.open = false; });
+  const close = e.target.closest("[data-pop-close]");
+  if (close) { e.preventDefault(); closePop(close.closest("details.pop")); }
+});
+
+document.addEventListener("keydown", (e) => {
+  const open = e.key === "Escape" && document.querySelector("details.pop[open]");
+  if (open) closePop(open);
+});
+
+// The drawer covers the page, so the page behind it stops scrolling and the
+// first thing you would type into is already focused. `toggle` doesn't bubble.
+document.addEventListener("toggle", (e) => {
+  if (!e.target.matches?.("details.drawer-wrap")) return;
+  document.body.classList.toggle("drawer-open", e.target.open);
+  if (e.target.open) e.target.querySelector('input[type="search"]')?.focus();
+}, true);
+
+// Picking rows is a class on the form, not a round trip: the checkboxes are
+// already in the page. The link still carries ?select, so a reload remembers.
+
+document.addEventListener("click", (e) => {
+  const toggle = e.target.closest("[data-select-toggle]");
+  if (!toggle || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const form = document.querySelector(".bulk-form");
+  if (!form) return;
+  e.preventDefault();
+  const on = form.toggleAttribute("data-select");
+  document.querySelectorAll("[data-select-toggle]").forEach((t) => {
+    t.setAttribute("aria-pressed", String(on));
+    t.classList.toggle("is-on", on && t.classList.contains("rail-btn"));
+  });
+  if (!on) form.querySelectorAll('input[name="ids[]"]:checked').forEach((b) => { b.checked = false; });
+  form.querySelector("bulk-bar")?.sync();
+  history.replaceState(null, "", toggle.href);
+});
+
 // ── Drop zones for file inputs ────────────────────────────────────────────
 
 class DropZone extends HTMLElement {

@@ -1,0 +1,50 @@
+<%# Everything about a binder except its records: the vocabulary and workflow
+    it runs on, the Markdown its tags start from, and the way out. %>
+<div class="narrow settings-page" data-kind="<%= @binder.kind %>">
+  <a class="crumb" href="<%= @binder.link %>">← <%= @binder.name %></a>
+  <header class="settings-head">
+    <h1><%= @binder.name %></h1>
+    <p class="muted"><%= @binder.records.size %> <%= @binder.units(@binder.records.size) %> ·
+      <%= @binder.workflow? ? "#{@binder.status_list.size}-step workflow" : "no workflow" %> ·
+      <%= @binder.visibility == "shared" ? "shared with guests" : "team only" %></p>
+  </header>
+
+  <section class="setting-block">
+    <h2 class="setting-label">Shape</h2>
+    <p class="setting-note">What this binder is called, what it keeps, and the words its records are allowed to use.</p>
+    <%== partial :action_form, action: @action, prefill: @prefill, inline: true, title: "Save changes" %>
+  </section>
+
+  <section class="setting-block" id="templates">
+    <h2 class="setting-label">Templates</h2>
+    <p class="setting-note">A tag can carry the Markdown a new <%= @binder.unit %> with that tag starts from — the questions
+      it should answer, the sections it should have. Whoever writes the record can change any of it.</p>
+    <% if @binder.tag_vocabulary.empty? %>
+      <p class="empty">Give <%= @binder.name %> some tags above, then come back and write what each one starts from.</p>
+    <% else %>
+      <div class="template-grid">
+        <% @binder.tag_vocabulary.each do |tag| %>
+          <% t = @templates[tag] %>
+          <a class="template" href="<%= @binder.link %>/templates/<%= tag %>/edit" data-dialog data-kind="<%= @binder.kind %>">
+            <strong><tag-chip data-tag="<%= tag %>"><%= tag.humanize %></tag-chip></strong>
+            <small><%= t ? t.summary : "No template yet — records with this tag start empty." %></small>
+            <span class="template-meta"><%= t ? "Edit" : "Write one" %></span>
+          </a>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="setting-block">
+    <h2 class="setting-label">Delete</h2>
+    <p class="setting-note">Deleting <%= @binder.name %> takes its
+      <%= @binder.records.size %> <%= @binder.units(@binder.records.size) %> with it. There is no undo.</p>
+    <details class="danger-zone">
+      <summary>Delete this binder</summary>
+      <form method="post" action="<%= @binder.link %>/delete" class="inline-form">
+        <%== csrf_field %>
+        <button class="btn danger-solid"><%== icon :trash, size: 14 %> Delete <%= @binder.name %> and its records</button>
+      </form>
+    </details>
+  </section>
+</div>

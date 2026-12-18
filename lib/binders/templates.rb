@@ -9,15 +9,12 @@ module Binders
   # so the preview is the product rather than a picture of it.
   module Templates
     # `accent` is the card's own colour on the landing page; `view` is the
-    # presentation it opens on, named the way a reader would name it.
-    VIEW_LABELS = { "list" => "List", "board" => "Board", "table" => "Table",
-                    "calendar" => "Calendar", "gallery" => "Gallery", "markdown" => "Document" }.freeze
-
+    # presentation it opens on, which is already named the way a reader would.
     Template = Data.define(:key, :name, :tagline, :accent, :shows, :binder, :records) do
       def path = "/t/#{key}"
       def kind = binder[:kind]
       def view = binder[:view]
-      def opens_on = VIEW_LABELS.fetch(view, view.capitalize)
+      def opens_on = view.capitalize
       def record(slug) = records.find { _1[:title].parameterize == slug }
     end
 
@@ -130,7 +127,7 @@ module Binders
       Template.new(
         key: "catalogue", name: "Product Catalogue", tagline: "Photos, specs and prices, as a gallery.",
         accent: "pink",
-        shows: ["Gallery", "Files", "Markdown", "Tags"],
+        shows: ["Gallery", "Files", "Document", "Tags"],
         binder: { name: "Catalogue", kind: "general", view: "gallery",
                   description: "Everything we sell, with the words and pictures we sell it in.",
                   statuses: "", tag_options: "beans, equipment, merch",
@@ -153,8 +150,8 @@ module Binders
       Template.new(
         key: "wiki", name: "Company Wiki", tagline: "Documents, tags, full-text search and public sharing.",
         accent: "coral",
-        shows: ["Markdown", "Publishing", "Search", "Workflow"],
-        binder: { name: "Handbook", kind: "docs", view: "markdown",
+        shows: ["Document", "Publishing", "Search", "Workflow"],
+        binder: { name: "Handbook", kind: "docs", view: "document",
                   description: "How we do things here. Published, so new people can read it on day one.",
                   statuses: "draft, review, published", tag_options: "policy, how_to, onboarding",
                   capabilities: "comments, attachments" },

@@ -89,7 +89,7 @@ class AdminJourneyTest < JourneyTest
                                         capabilities: "comments, attachments"
     docs = binder("documentation")
     refute docs.workflow?
-    assert_equal %w[list table gallery markdown], docs.views, "no workflow, no board to draw; no scheduling, no calendar"
+    assert_equal %w[list table gallery document], docs.views, "no workflow, no board to draw; no scheduling, no calendar"
 
     post_form "/actions/create_record", binder_id: docs.id, title: "Changing your hours", status: "in_progress", tags: "guide"
     follow_redirect!
@@ -204,16 +204,24 @@ class BinderViewsTest < JourneyTest
 
   def test_the_view_picker_offers_every_view_the_binder_can_draw
     visit @support.link
-    assert_includes_text %(<select name="view")
-    assert_equal %w[list board table calendar gallery markdown], @support.views, "everything this binder can draw"
+    assert_equal %w[list board table calendar gallery document], @support.views, "everything this binder can draw"
+    # The rail shows a glyph; opening it names every presentation in words.
+    @support.views.each { assert_includes_text %(href="/b/support?view=#{_1}") }
+    assert_includes_text %(aria-current="true")
 
     visit "#{@support.link}?view=gallery"
     assert_includes_text %(<div class="gallery">)
     assert_includes_text "Open bug"
 
-    visit "#{@support.link}?view=markdown"
+    visit "#{@support.link}?view=document"
     assert_includes_text "document-record"
     assert_includes_text "Open bug"
+
+    # The presentation used to be called after the thing it is written in.
+    # Links and saved filters that still say so land in the same place.
+    visit "#{@support.link}?view=markdown"
+    assert_includes_text "document-record"
+    assert_equal "document", ::Binder.view_key("markdown")
 
     # A binder that schedules gets a calendar, navigated a month at a time.
     post_form "/actions/create_binder", name: "Invoices", kind: "general", capabilities: "scheduling, comments", view: "calendar"
@@ -832,10 +840,13 @@ class TemplateJourneyTest < JourneyTest
     sign_up
     support = binder("support")
 
-    # The example workspace ships a couple, one per tag.
+    # Templates live on the binder's settings page, beside the tags they hang
+    # off; the old address still takes you there.
     get "#{support.link}/templates"
+    follow_redirect!
     assert_includes_text "What happens"
     assert_includes_text "No template yet", "a tag without one says so"
+    assert_includes_text "Delete this binder", "settings is the whole page, not a dialog"
 
     # A new record with that tag starts from the template…
     post_form "/actions/create_record", binder_id: support.id, title: "Checkout fails", tags: ["", "bug"]
