@@ -1,18 +1,23 @@
-<%# Everything about a binder except its records: the vocabulary and workflow
-    it runs on, the Markdown its tags start from, and the way out. %>
+<%# A binder's constitution: the words its records may use, the stages they move
+    through, and what they can carry. The type isn't here — that is chosen once,
+    when the binder is made, and nothing about it can be changed afterwards. %>
 <div class="narrow settings-page" data-kind="<%= @binder.kind %>">
-  <a class="crumb" href="<%= @binder.link %>">← <%= @binder.name %></a>
+  <a class="crumb" href="<%= @binder.link %>">← Back to the <%= @binder.units %></a>
   <header class="settings-head">
-    <h1><%= @binder.name %></h1>
+    <h1><%= @binder.name %> settings</h1>
     <p class="muted"><%= @binder.records.size %> <%= @binder.units(@binder.records.size) %> ·
       <%= @binder.workflow? ? "#{@binder.status_list.size}-step workflow" : "no workflow" %> ·
       <%= @binder.visibility == "shared" ? "shared with guests" : "team only" %></p>
   </header>
 
   <section class="setting-block">
-    <h2 class="setting-label">Shape</h2>
-    <p class="setting-note">What this binder is called, what it keeps, and the words its records are allowed to use.</p>
-    <%== partial :action_form, action: @action, prefill: @prefill, inline: true, title: "Save changes" %>
+    <%== partial :action_form, action: @action, prefill: @prefill, inline: true, title: "Save changes",
+                 except: %i[kind],
+                 groups: [["What it is", %i[name description]],
+                          ["Tags", %i[tag_options]],
+                          ["Workflow", %i[statuses]],
+                          ["Capabilities", %i[capabilities]],
+                          ["How it opens", %i[view visibility]]] %>
   </section>
 
   <section class="setting-block" id="templates">
@@ -35,15 +40,19 @@
     <% end %>
   </section>
 
-  <section class="setting-block">
-    <h2 class="setting-label">Delete</h2>
-    <p class="setting-note">Deleting <%= @binder.name %> takes its
-      <%= @binder.records.size %> <%= @binder.units(@binder.records.size) %> with it. There is no undo.</p>
+  <section class="setting-block danger-block">
+    <h2 class="setting-label">Delete this binder</h2>
+    <p class="setting-note"><%= @binder.name %> and its
+      <%= @binder.records.size %> <%= @binder.units(@binder.records.size) %> go at once, and they don't come back.</p>
     <details class="danger-zone">
-      <summary>Delete this binder</summary>
-      <form method="post" action="<%= @binder.link %>/delete" class="inline-form">
+      <summary><%== icon :trash, size: 14 %> Delete <%= @binder.name %></summary>
+      <form method="post" action="<%= @binder.link %>/delete" class="danger-confirm">
         <%== csrf_field %>
-        <button class="btn danger-solid"><%== icon :trash, size: 14 %> Delete <%= @binder.name %> and its records</button>
+        <p>Deleting takes <strong><%= @binder.records.size %> <%= @binder.units(@binder.records.size) %></strong> with it.</p>
+        <div class="danger-actions">
+          <button class="btn danger-solid"><%== icon :trash, size: 14 %> Yes, delete it all</button>
+          <a class="btn ghost" href="<%= @binder.link %>">Keep it</a>
+        </div>
       </form>
     </details>
   </section>

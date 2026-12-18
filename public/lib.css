@@ -168,15 +168,17 @@ brand-mark::after { content: ""; position: absolute; inset: 4px; border-radius: 
 html[data-page="home"] brand-mark::after, html[data-page="auth"] brand-mark::after,
 html[data-page="public"] brand-mark::after { background: var(--bg-home); }
 
-.primary { display: flex; gap: 2px; margin-left: 8px; overflow-x: auto; scrollbar-width: none; }
-.primary a {
+/* The binder nav, not the button modifier — `.btn.primary` shares the word, so
+   this stays nailed to the bar it belongs to. */
+.topbar .primary { display: flex; gap: 2px; margin-left: 8px; overflow-x: auto; scrollbar-width: none; }
+.topbar .primary a {
   padding: 5px 10px; border-radius: 6px; color: var(--muted); font-weight: 500; font-size: var(--fs-sm); white-space: nowrap;
   display: inline-flex; align-items: center; gap: 7px;
 }
-.primary a::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--entity); opacity: .55; }
-.primary a:hover { color: var(--text); background: var(--surface-2); }
-.primary a[aria-current="page"] { color: var(--text); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
-.primary a[aria-current="page"]::before { opacity: 1; box-shadow: 0 0 8px var(--entity); }
+.topbar .primary a::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--entity); opacity: .55; }
+.topbar .primary a:hover { color: var(--text); background: var(--surface-2); }
+.topbar .primary a[aria-current="page"] { color: var(--text); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.topbar .primary a[aria-current="page"]::before { opacity: 1; box-shadow: 0 0 8px var(--entity); }
 
 .topbar-end { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .avatar {
@@ -840,8 +842,8 @@ results-view .answer-block:first-of-type { margin-top: 0; padding-top: 0; border
 .head-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 .page-head .page-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .binder-note { margin: -6px 0 12px; color: var(--muted); font-size: var(--fs-sm); max-width: 70ch; }
-.primary .more-link { color: var(--muted); }
-.primary .more-link::before { opacity: .3; }
+.topbar .primary .more-link { color: var(--muted); }
+.topbar .primary .more-link::before { opacity: .3; }
 
 /* An empty workspace, and the tile that starts one. */
 .empty-state { text-align: left; max-width: 48ch; }
@@ -1176,26 +1178,105 @@ body.drawer-open { overflow: hidden; }
 .applied-clear { font-size: var(--fs-xs); color: var(--faint); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .2em; }
 .applied-clear:hover { color: var(--text); }
 
+/* ── Token fields ────────────────────────────────────────────────────── */
+/*    Two lists of words that are not the same kind of list. A vocabulary is
+      a set, so its words sit in a loose cluster, each with the colour it
+      wears everywhere else. A workflow runs start to finish, so its stages
+      form a chain with the arrows drawn between them — the order is the
+      point, and dragging one past its neighbours is how it gets changed. */
+
+token-field { display: block; min-width: 0; }
+.tokens {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 8px; cursor: text;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r);
+  transition: border-color .12s, box-shadow .12s;
+}
+.tokens:focus-within { border-color: var(--entity); box-shadow: 0 0 0 3px color-mix(in oklab, var(--entity) 16%, transparent); }
+.token {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 9px;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2);
+  font-size: var(--fs-sm); color: var(--text); white-space: nowrap;
+}
+.token::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--tag, var(--entity)); }
+.token-x {
+  display: grid; place-items: center; width: 18px; height: 18px; padding: 0; cursor: pointer;
+  border: 0; border-radius: 50%; background: none; color: var(--faint);
+}
+.token-x:hover { background: color-mix(in oklab, var(--danger) 20%, transparent); color: var(--danger); }
+.token-add {
+  flex: 1 1 7rem; min-width: 7rem; height: 26px; padding: 0 4px;
+  border: 0; background: none; color: var(--text); font: inherit;
+}
+.token-add:focus { outline: none; }
+.token-add::placeholder { color: var(--faint); }
+token-field[data-empty] .token-add { flex-basis: 100%; }
+
+/* The chain: an arrow before every stage but the first, and a grip on each. */
+token-field[data-ordered] .token { cursor: grab; padding-left: 7px; }
+token-field[data-ordered] .token::before {
+  width: auto; height: auto; border-radius: 0; background: none;
+  content: "⠿"; color: var(--faint); font-size: .8rem; line-height: 1; letter-spacing: -.1em;
+}
+token-field[data-ordered] .token + .token { margin-left: 16px; }
+token-field[data-ordered] .token + .token::after {
+  content: ""; position: absolute; margin-left: -28px; width: 10px; height: 6px;
+  background: var(--line-strong);
+  clip-path: polygon(0 40%, 60% 40%, 60% 0, 100% 50%, 60% 100%, 60% 60%, 0 60%);
+}
+token-field[data-ordered] .token { position: relative; }
+.token.dragging { opacity: .4; }
+.token.drop-here { border-color: var(--entity); box-shadow: 0 0 0 2px color-mix(in oklab, var(--entity) 30%, transparent); }
+
 /* ── A binder's settings: a page, because configuring one is a sitting ── */
+/*    One column throughout: every setting here is a sentence about the
+      binder, and sentences read down, not across. */
+
+.settings-page .field-grid { grid-template-columns: minmax(0, 1fr); }
+.settings-page .field.wide { grid-column: auto; }
+/* Every section of this page is headed the same way, whether it came out of
+   the form or not, so the whole thing reads as one list of settings. */
+.field-group { margin: 0 0 24px; padding: 0; border: 0; }
+.field-group + .field-group { padding-top: 24px; border-top: 1px solid var(--line); }
+/* When a section holds one control the heading is already its label. */
+.field-group .field-grid > .field:only-child > label { display: none; }
+.setting-block .record-form > header { display: none; }
+.setting-block .form-actions { margin-top: 2px; }
+.settings-page .field[data-type="markdown"] textarea { min-height: 0; height: 88px; }
 
 .settings-head { margin: 12px 0 4px; }
 .settings-head h1 { display: flex; align-items: center; gap: 10px; }
 .settings-head h1::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--entity); box-shadow: 0 0 10px var(--entity); }
 .settings-head p { margin: 6px 0 0; font-size: var(--fs-sm); }
 .setting-block { padding: 24px 0; border-top: 1px solid var(--line); }
-.setting-block:first-of-type { border-top: 0; }
-.setting-label { font: 500 var(--fs-xs)/1 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.setting-block:first-of-type { border-top: 0; padding-top: 14px; }
+.setting-label, .field-group > legend {
+  display: block; float: none; padding: 0; margin: 0 0 14px;
+  font: 500 var(--fs-xs)/1 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--faint);
+}
+.setting-label { margin-bottom: 0; }
 .setting-note { margin: 8px 0 16px; max-width: 62ch; color: var(--muted); font-size: var(--fs-sm); }
-.setting-block .record-form > header { display: none; }
 
+/* Deleting a binder takes every record in it, so the block says so in the one
+   colour the rest of this page never uses, and asks twice before it happens. */
+.danger-block { --entity: var(--danger); }
+.danger-block .setting-label { color: var(--danger); }
 .danger-zone > summary {
-  display: inline-flex; align-items: center; height: 32px; padding: 0 12px; width: max-content; cursor: pointer;
-  border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface);
-  color: var(--muted); font-size: var(--fs-sm); list-style: none;
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; width: max-content; cursor: pointer;
+  border: 1px solid color-mix(in oklab, var(--danger) 40%, var(--line-strong)); border-radius: var(--r);
+  background: color-mix(in oklab, var(--danger) 7%, var(--surface));
+  color: var(--danger); font-size: var(--fs-sm); font-weight: 500; list-style: none;
+  transition: background .12s, border-color .12s;
 }
 .danger-zone > summary::-webkit-details-marker { display: none; }
-.danger-zone > summary:hover { color: var(--danger); border-color: color-mix(in oklab, var(--danger) 50%, var(--line-strong)); }
+.danger-zone > summary:hover { background: color-mix(in oklab, var(--danger) 14%, var(--surface)); border-color: var(--danger); }
 .danger-zone[open] > summary { display: none; }
+.danger-confirm {
+  padding: 14px 16px; border-radius: var(--r-lg); animation: rise .18s ease-out;
+  border: 1px solid color-mix(in oklab, var(--danger) 45%, transparent);
+  background: color-mix(in oklab, var(--danger) 8%, var(--surface));
+}
+.danger-confirm p { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--text); }
+.danger-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn.danger-solid { background: var(--danger); color: #fff; }
 .btn.danger-solid:hover { filter: brightness(1.08); }
 

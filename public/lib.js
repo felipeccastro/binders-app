@@ -541,6 +541,134 @@ document.addEventListener("click", (e) => {
   history.replaceState(null, "", toggle.href);
 });
 
+// ── Token fields ──────────────────────────────────────────────────────────
+//    A binder's vocabulary and its workflow are both lists of words, and
+//    typing them as "a, b, c" hides that they are not the same kind of list:
+//    a vocabulary is a set, a workflow runs start to finish. So tags come out
+//    as a loose cluster and statuses as an ordered chain you can drag.
+//
+//    The input that was always there keeps the value and the name; everything
+//    here is drawn on top of it. Without this file it is still a text box.
+
+class TokenField extends HTMLElement {
+  connectedCallback() {
+    this.input = this.querySelector("input");
+    if (!this.input || this.box) return;
+    this.ordered = this.hasAttribute("data-ordered");
+    this.input.hidden = true;
+    const id = this.input.id;
+    this.input.removeAttribute("id");
+
+    this.box = document.createElement("div");
+    this.box.className = "tokens";
+    this.add = document.createElement("input");
+    this.add.className = "token-add";
+    this.add.type = "text";
+    this.add.autocomplete = "off";
+    if (id) this.add.id = id;
+    this.add.placeholder = this.dataset.placeholder || "Add…";
+    this.append(this.box);
+    this.box.append(this.add);
+
+    this.add.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === ",") { e.preventDefault(); this.commit(); }
+      else if (e.key === "Backspace" && !this.add.value) this.drop(this.values().length - 1);
+    });
+    this.add.addEventListener("blur", () => this.commit());
+    this.box.addEventListener("click", (e) => {
+      const x = e.target.closest("[data-drop]");
+      if (x) { e.preventDefault(); this.drop(Number(x.dataset.drop)); }
+      else if (e.target === this.box) this.add.focus();
+    });
+    if (this.ordered) this.draggable_();
+    this.render();
+  }
+
+  // Lower case, spaces to underscores: the same shape the server stores, so
+  // what you typed is what the records will be checked against.
+  clean(s) { return s.trim().toLowerCase().replace(/[\s-]+/g, "_").replace(/[^a-z0-9_]/g, ""); }
+  values() { return this.input.value.split(",").map((s) => s.trim()).filter(Boolean); }
+
+  write(list) {
+    this.input.value = list.join(", ");
+    this.input.dispatchEvent(new Event("change", { bubbles: true }));
+    this.render();
+  }
+
+  commit() {
+    const words = this.add.value.split(",").map((s) => this.clean(s)).filter(Boolean);
+    if (!words.length) { this.add.value = ""; return; }
+    const list = this.values();
+    words.forEach((w) => { if (!list.includes(w)) list.push(w); });
+    this.add.value = "";
+    this.write(list);
+  }
+
+  drop(i) {
+    const list = this.values();
+    if (i < 0 || i >= list.length) return;
+    list.splice(i, 1);
+    this.write(list);
+    this.add.focus();
+  }
+
+  render() {
+    const list = this.values();
+    this.box.querySelectorAll(".token").forEach((t) => t.remove());
+    list.forEach((v, i) => {
+      const chip = document.createElement("span");
+      chip.className = "token";
+      chip.dataset.tag = v;
+      if (this.ordered) chip.draggable = true;
+      chip.innerHTML = `<span class="token-word"></span>` +
+        `<button type="button" class="token-x" data-drop="${i}" tabindex="-1">` +
+        `<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="m4.5 4.5 7 7m0-7-7 7" ` +
+        `fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>` +
+        `<span class="visually-hidden">Remove ${v}</span></button>`;
+      chip.querySelector(".token-word").textContent = v.replace(/_/g, " ");
+      this.box.insertBefore(chip, this.add);
+    });
+    this.toggleAttribute("data-empty", !list.length);
+  }
+
+  // Dragging a stage past its neighbours is how a workflow gets reordered —
+  // the order is the whole point of the list, so it has to be editable.
+  draggable_() {
+    let from = null;
+    const chips = () => [...this.box.querySelectorAll(".token")];
+    this.box.addEventListener("dragstart", (e) => {
+      const chip = e.target.closest(".token");
+      if (!chip) return;
+      from = chips().indexOf(chip);
+      chip.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", chip.dataset.tag);
+    });
+    this.box.addEventListener("dragover", (e) => {
+      if (from === null) return;
+      e.preventDefault();
+      const over = e.target.closest(".token");
+      chips().forEach((c, i) => c.classList.toggle("drop-here", c === over && i !== from));
+    });
+    this.box.addEventListener("drop", (e) => {
+      if (from === null) return;
+      e.preventDefault();
+      const to = chips().indexOf(e.target.closest(".token"));
+      if (to >= 0 && to !== from) {
+        const list = this.values();
+        list.splice(to, 0, list.splice(from, 1)[0]);
+        this.write(list);
+      }
+      from = null;
+    });
+    this.box.addEventListener("dragend", () => {
+      from = null;
+      chips().forEach((c) => c.classList.remove("dragging", "drop-here"));
+    });
+  }
+}
+customElements.define("token-field", TokenField);
+
 // ── Drop zones for file inputs ────────────────────────────────────────────
 
 class DropZone extends HTMLElement {

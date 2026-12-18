@@ -218,8 +218,9 @@ class Binder < ApplicationRecord
 
   field :name, required: true
   field :kind, :select, options: KINDS, label: "Type", hint: "what this binder is for; its records inherit it"
-  field :tag_options, :tags, label: "Tags", hint: "this binder's own vocabulary, comma separated"
-  field :statuses, :tags, label: "Workflow", hint: "leave blank for a plain collection; statuses in order give you a board"
+  field :tag_options, :tags, label: "Tags", hint: "the only words records here may be tagged with"
+  field :statuses, :tags, label: "Workflow", ordered: true,
+                          hint: "the stages a record moves through, in order — leave it empty for a plain collection"
   field :capabilities, :tags, options: CAPABILITIES, label: "Capabilities"
   field :view, :select, options: VIEWS, label: "Default view"
   field :visibility, :select, options: %w[team shared], hint: "shared binders are visible to external people too"

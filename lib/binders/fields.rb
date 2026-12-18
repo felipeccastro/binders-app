@@ -13,14 +13,17 @@ module Binders
   # Options can depend on context (a record's statuses come from its binder),
   # so a declared field is copied with `field.with(options: ...)` where needed.
   module Fields
-    Field = Data.define(:name, :type, :label, :options, :required, :to, :hint, :client_editable) do
+    Field = Data.define(:name, :type, :label, :options, :required, :to, :hint, :client_editable, :ordered) do
+      # Most fields are built positionally and don't care about order, so it
+      # is the one member with a default.
+      def initialize(ordered: false, **rest) = super
       def ref? = type == :ref
       def ref_class = to.constantize
 
       def json_schema
         base = case type
                when :select then options.present? ? { type: "string", enum: options } : { type: "string" }
-               when :tags then { type: "string", description: ["comma-separated", options.presence&.then { "one or more of #{_1.join(", ")}" }].compact.join("; ") }
+               when :tags then { type: "string", description: ["comma-separated", ("in order" if ordered), options.presence&.then { "one or more of #{_1.join(", ")}" }].compact.join("; ") }
                when :ref then { type: "integer", description: "id of a #{to}" }
                when :date then { type: "string", description: "YYYY-MM-DD" }
                else { type: "string" }
@@ -36,9 +39,12 @@ module Binders
     end
 
     class_methods do
-      def field(name, type = :string, label: nil, options: nil, required: false, to: nil, hint: nil, client_editable: false)
+      # `ordered:` marks a list whose order carries meaning — a workflow runs
+      # start to finish, a vocabulary is just a set — so the form can edit the
+      # two differently.
+      def field(name, type = :string, label: nil, options: nil, required: false, to: nil, hint: nil, client_editable: false, ordered: false)
         self.fields = fields + [Field.new(name.to_sym, type, label || name.to_s.delete_suffix("_id").humanize,
-                                          options, required, to, hint, client_editable)]
+                                          options, required, to, hint, client_editable, ordered)]
       end
 
       def field_named(name) = fields.find { _1.name == name.to_sym }

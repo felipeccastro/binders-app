@@ -3,6 +3,9 @@
 <% fields = action.fields(binder) %>
 <%# A guest fills in what a guest may set; everything else comes from defaults. %>
 <% fields = fields.select { |f| %i[binder_id title body priority tags].include?(f.name) } if m.guest? %>
+<%# A caller can leave a field off the form; the action still takes it, so what
+    isn't asked for simply stays as it was. %>
+<% fields = fields.reject { |f| locals[:except].map(&:to_sym).include?(f.name) } if locals[:except] %>
 <% hidden = %w[id] + (prefill["binder_id"].present? ? %w[binder_id] : []) %>
 <%# Picking a tag on a new record fills an empty description from that tag's
     template. The server applies it again on create, so this is a preview of
@@ -16,15 +19,30 @@
     <% if locals[:note].present? %><p class="hint"><%= note %></p><% end %>
   </header>
   <% if locals[:error] %><p class="form-error" role="alert"><%= error %></p><% end %>
-  <div class="field-grid">
-    <% fields.each do |f| %>
-      <% if hidden.include?(f.name.to_s) && prefill[f.name.to_s].present? %>
-        <input type="hidden" name="<%= f.name %>" value="<%= prefill[f.name.to_s] %>">
-      <% else %>
-        <%== partial :field, f:, value: prefill[f.name.to_s] %>
-      <% end %>
-    <% end %>
-  </div>
+  <% fields.select { |f| hidden.include?(f.name.to_s) && prefill[f.name.to_s].present? }.each do |f| %>
+    <input type="hidden" name="<%= f.name %>" value="<%= prefill[f.name.to_s] %>">
+  <% end %>
+  <% shown = fields.reject { |f| hidden.include?(f.name.to_s) && prefill[f.name.to_s].present? } %>
+  <%# A long form reads better in named parts, so a caller can hand over the
+      groups to draw it in. Anything it doesn't name follows at the end, which
+      is also the whole form when nobody asked for groups. %>
+  <% blocks = Array(locals[:groups]).filter_map { |heading, names|
+       g = names.filter_map { |n| shown.find { _1.name == n.to_sym } }
+       [heading, g] unless g.empty? } %>
+  <% blocks.each do |heading, group| %>
+    <fieldset class="field-group">
+      <legend><%= heading %></legend>
+      <div class="field-grid">
+        <% group.each do |f| %><%== partial :field, f:, value: prefill[f.name.to_s] %><% end %>
+      </div>
+    </fieldset>
+  <% end %>
+  <% rest = shown - blocks.flat_map(&:last) %>
+  <% if rest.any? %>
+    <div class="field-grid">
+      <% rest.each do |f| %><%== partial :field, f:, value: prefill[f.name.to_s] %><% end %>
+    </div>
+  <% end %>
   <footer class="form-actions">
     <button class="btn primary" type="submit"><%= locals[:title] || action.title %></button>
     <% unless locals[:inline] %><a class="btn ghost" href="javascript:history.back()">Cancel</a><% end %>

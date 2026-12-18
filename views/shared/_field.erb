@@ -31,7 +31,11 @@
         <% end %>
       </fieldset>
     <% else %>
-      <input id="<%= fid %>" name="<%= name %>" value="<%= value %>" placeholder="comma, separated">
+      <%# A vocabulary the binder writes for itself. The input carries the value
+          it always did — token-field turns it into chips on top of it. %>
+      <token-field<%== " data-ordered" if f.ordered %> data-placeholder="<%= f.ordered ? "Add a stage…" : "Add a tag…" %>">
+        <input id="<%= fid %>" name="<%= name %>" value="<%= value %>" placeholder="comma, separated">
+      </token-field>
     <% end %>
   <% when :markdown %>
     <md-editor>
