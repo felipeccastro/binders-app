@@ -24,12 +24,8 @@ module Binders
       { slug: "engineering", name: "Engineering", kind: "work",
         description: "Development work, linked to the support records that asked for it.",
         statuses: "backlog, in_progress, review, done",
-        tag_options: "feature, bug, improvement", capabilities: "assignment, checklist, comments, attachments",
-        view: "board", visibility: "team" },
-      { slug: "documentation", name: "Documentation", kind: "docs",
-        description: "Guides, procedures and what you learned from solved problems.",
-        statuses: "", tag_options: "guide, procedure, troubleshooting",
-        capabilities: "comments, attachments", view: "list", visibility: "team" }
+        tag_options: "feature, bug, improvement, docs", capabilities: "assignment, checklist, comments, attachments",
+        view: "board", visibility: "team" }
     ].freeze
 
     # A tag can carry a Markdown template, applied to a new record that picks
@@ -38,10 +34,6 @@ module Binders
       "support" => {
         "bug" => "## What happens\n\n## What should happen\n\n## Steps to reproduce\n1.\n2.\n\n## Where it happens\nBrowser, device, account:",
         "question" => "## What they asked\n\n## What we told them\n\n## Worth documenting?\n"
-      },
-      "documentation" => {
-        "guide" => "## Who this is for\n\n## Before you start\n\n## Steps\n1.\n2.\n\n## If it goes wrong\n",
-        "procedure" => "## When to run this\n\n## Steps\n1.\n2.\n\n## Who to tell afterwards\n"
       }
     }.freeze
 

@@ -7,7 +7,7 @@ class AdminJourneyTest < JourneyTest
     sign_up
     assert_includes_text "How can we help?"
     # A new workspace arrives with the example binders, not an empty page.
-    %w[Clients Support Engineering Documentation].each { assert_includes_text %(<span class="tile-label">#{_1}</span>) }
+    %w[Clients Support Engineering].each { assert_includes_text %(<span class="tile-label">#{_1}</span>) }
 
     # The omnibar turns "new binder …" into a prefilled form, rendered in place.
     xhr_post "/omni", q: "new binder Suppliers"
@@ -85,6 +85,8 @@ class AdminJourneyTest < JourneyTest
 
   def test_a_binder_without_a_workflow_is_a_plain_collection
     sign_up
+    post_form "/actions/create_binder", name: "Documentation", kind: "docs", tag_options: "guide, procedure, troubleshooting",
+                                        capabilities: "comments, attachments"
     docs = binder("documentation")
     refute docs.workflow?
     assert_equal %w[list table gallery markdown], docs.views, "no workflow, no board to draw; no scheduling, no calendar"
@@ -112,6 +114,7 @@ class AdminJourneyTest < JourneyTest
 
   def test_capabilities_gate_the_sections_a_binder_shows
     sign_up
+    post_form "/actions/create_binder", name: "Documentation", kind: "docs", capabilities: "comments, attachments"
     post_form "/actions/create_record", binder_id: binder("documentation").id, title: "How we onboard"
     follow_redirect!
     assert_includes_text "Discussion"
@@ -289,6 +292,8 @@ class BinderViewsTest < JourneyTest
     assert_includes bug.events.first.sentence, "moved from Support to Engineering"
 
     # A binder with no workflow has no status to give them.
+    post_form "/actions/create_binder", name: "Documentation", kind: "docs", tag_options: "guide, procedure, troubleshooting",
+                                        capabilities: "comments, attachments"
     post_form "/actions/bulk_update", ids: [bug.id], to_binder_id: binder("documentation").id
     follow_redirect! while last_response.redirect?
     assert_nil bug.reload.status
@@ -479,7 +484,7 @@ class SettingsJourneyTest < JourneyTest
     # A second organization gets its own binders and its own records.
     post_form "/orgs", name: "Side Project LLC"
     follow_redirect! while last_response.redirect?
-    assert_equal 4, ::Binder.where(org_id: Org.find_by!(name: "Side Project LLC").id).count
+    assert_equal 3, ::Binder.where(org_id: Org.find_by!(name: "Side Project LLC").id).count
     get "/b/clients"
     follow_redirect! while last_response.redirect?
     assert last_response.ok?, "each org has its own clients binder at the same slug"
@@ -685,7 +690,7 @@ class AiTest < JourneyTest
     sign_up
     post_form "/actions/create_record", binder_id: binder("clients").id, title: "Harbor Coffee"
     post_form "/actions/create_record", binder_id: binder("support").id, title: "Checkout fails"
-    post_form "/actions/create_record", binder_id: binder("documentation").id, title: "Checkout troubleshooting"
+    post_form "/actions/create_record", binder_id: binder("engineering").id, title: "Checkout troubleshooting"
     picked = ::Record.pluck(:slug).map { { id: _1 } }
 
     Binders::AI.client = FakeClient.new([model_output(tool_call("t1", "render", {
@@ -711,6 +716,7 @@ class AiTest < JourneyTest
   def test_ai_chart_block_is_tallied_by_the_server
     sign_up
     seed_tagged_records
+    post_form "/actions/create_binder", name: "Documentation", kind: "docs", capabilities: "comments, attachments"
     render = tool_call("t1", "render", { blocks: [
       { type: "chart", binder: "support", group_by: "tag", title: "Tag split", filters: { open: "true" },
         markdown: "feature 99, bug 1" },
@@ -874,6 +880,8 @@ end
 class PublishingJourneyTest < JourneyTest
   def test_nothing_is_public_until_somebody_publishes_it
     sign_up
+    post_form "/actions/create_binder", name: "Documentation", kind: "docs", tag_options: "guide, procedure, troubleshooting",
+                                        capabilities: "comments, attachments"
     docs = binder("documentation")
     post_form "/actions/create_record", binder_id: docs.id, title: "Changing your hours", tags: "guide",
                                         body: "Open **Settings**, then Hours."
@@ -1092,7 +1100,7 @@ class PublicFormTest < JourneyTest
 
   def test_a_form_refuses_what_a_person_would_not_send
     sign_up
-    docs = binder("documentation")
+    docs = binder("engineering")
     post_form "/actions/open_form", id: docs.id, open: "true"
     follow_redirect! while last_response.redirect?
     sign_out

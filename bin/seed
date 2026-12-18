@@ -34,7 +34,7 @@ ActiveRecord::Base.transaction do
 
   Binders::Demo.example_binders(org)
   binders = ::Binder.where(org_id: org.id).index_by(&:slug)
-  clients, support, engineering, docs = binders.values_at("clients", "support", "engineering", "documentation")
+  clients, support, engineering = binders.values_at("clients", "support", "engineering")
 
   make = lambda do |binder, title, status: nil, **attrs|
     r = ::Record.create!(attrs.merge(org_id: org.id, binder_id: binder.id, title:))
@@ -92,16 +92,16 @@ ActiveRecord::Base.transaction do
                       body: "Intake forms silently drop files over 10 MB.")
   uploads.link_to!(tickets[3])
 
-  # ── Documentation, linked to what it explains ─────────────────────────────
-  hours = make.call(docs, "Changing your opening hours", tags: "guide",
+  # ── Docs, tagged in Engineering and linked to what they explain ───────────
+  hours = make.call(engineering, "Changing your opening hours", tags: "docs",
                     body: "1. Open **Settings → Locations**.\n2. Pick the location.\n3. Edit the hours and save.\n\n" \
                           "Changes show on the site within a minute.")
   hours.link_to!(tickets[1])
-  payments = make.call(docs, "Troubleshooting failed checkouts", tags: "troubleshooting",
+  payments = make.call(engineering, "Troubleshooting failed checkouts", tags: "docs",
                        body: "Start with the browser. Safari with cross-site tracking prevention is the usual cause — " \
                              "see the engineering record linked here.")
   payments.link_to!(safari)
-  make.call(docs, "How we onboard a new client", tags: "procedure",
+  make.call(engineering, "How we onboard a new client", tags: "docs",
             body: "Kickoff call → collect documents → sign agreement → set up billing → first deliverable.")
 
   # ── A guest, on the same app as everyone else ─────────────────────────────

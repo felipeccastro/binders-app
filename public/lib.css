@@ -323,9 +323,13 @@ tag-chip[data-kind="role"] { color: var(--text); }
 .home-head .eyebrow { margin-bottom: 8px; }
 .home-head h1 { font-size: clamp(1.75rem, 1.3rem + 2vw, 2.5rem); font-weight: 600; letter-spacing: -.03em; }
 
-.tiles { display: grid; gap: 10px; grid-template-columns: 1fr; }
+.tiles {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 60vw); gap: 10px;
+  overflow-x: auto; margin: 0 calc(var(--gutter) * -1); padding: 2px var(--gutter) 6px;
+  scroll-snap-type: x proximity; scrollbar-width: thin;
+}
 .tile {
-  position: relative; overflow: hidden; isolation: isolate;
+  position: relative; overflow: hidden; isolation: isolate; scroll-snap-align: start;
   display: grid; align-content: end; gap: 6px; min-height: 128px; padding: 18px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
   transition: border-color .18s, transform .18s, box-shadow .18s;
@@ -628,7 +632,7 @@ main.auth { display: grid; justify-items: center; align-content: center; gap: 22
   .facts .wide { grid-column: 1 / -1; border-left: 0 !important; }
   .record-head { grid-template-columns: 1fr auto; align-items: end; }
   .record-head .crumb { grid-column: 1 / -1; }
-  .tiles { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: stretch; }
+  .tiles { grid-auto-columns: minmax(240px, 28vw); margin: 0; padding: 2px 0 6px; }
   .tile { min-height: 260px; padding: 22px; }
   .tile-label { font-size: 2rem; }
 }
