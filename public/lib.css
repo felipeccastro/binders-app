@@ -1432,10 +1432,24 @@ body.drawer-open { overflow: hidden; }
   .drawer-head { padding: 16px; }
 }
 
+/* Going out the way it came in. A <details> hides its content the moment the
+   attribute comes off, so lib.js holds the attribute back until these have
+   finished — see `closePop`. Slightly quicker than the way in, and eased the
+   other way round: arriving is worth watching, leaving is not. */
+.drawer-wrap[data-closing] .drawer { animation: sheet-down .2s cubic-bezier(.4, 0, .9, .3) forwards; }
+.drawer-wrap[data-closing] .drawer-scrim { animation: fade-out .2s ease-in forwards; }
+
+@media (min-width: 640px) {
+  .drawer-wrap[data-closing] .drawer { animation-name: sheet-out; }
+}
+
 @keyframes pop { from { opacity: 0; transform: translateY(-5px) scale(.985); } }
 @keyframes fade { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @keyframes sheet-in { from { transform: translateX(100%); } }
+@keyframes sheet-down { to { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateX(100%); } }
 
 /* ── What is filtered, said in words ─────────────────────────────────── */
 

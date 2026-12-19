@@ -839,6 +839,18 @@ in a `<dialog>`, `data-autosubmit` submits a filter on change, `data-confirm`
 asks first, `data-toggle` posts a checklist tick without a reload, and
 `data-templates` fills an untouched description from the tag you picked.
 
+**Menus and the filter drawer** are `<details>`, so they open without the
+script. What the script adds is the manners: one open at a time, Escape and a
+click outside close them, focus goes back to the glyph — and the way out is
+animated. A `<details>` hides everything inside it the moment `open` comes off,
+which leaves no frame for a closing animation, so `closePop` holds the attribute
+back: `data-closing` starts the exit animation, and the element only closes once
+it has finished. It asks `getAnimations()` what is actually *running* rather
+than reading the declared animation name, because every panel names the
+animation it came in on and that one ended long ago — a menu has nothing to play
+on the way out and closes in the same frame. Motion turned down means no
+animations to wait for, so that closes at once too.
+
 ### CSS
 
 `public/lib.css` is the application; `public/landing.css` is the logged-out

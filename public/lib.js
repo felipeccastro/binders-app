@@ -738,11 +738,41 @@ customElements.define("bulk-bar", BulkBar);
 //    time, Escape and a click outside close them, and focus goes back to the
 //    glyph that opened it.
 
-const closePop = (d) => { d.open = false; d.querySelector("summary").focus(); };
+// A <details> hides everything inside it the instant `open` comes off, which
+// leaves no frame for a closing animation to run in. So the attribute comes off
+// last: `data-closing` puts the panel into its exit animation, and only when
+// that has finished does the element actually close. Anything without an exit
+// animation — the small menus — closes at once, as it always did.
+function closePop(d, focus = true) {
+  if (!d?.open || d.hasAttribute("data-closing")) return;
+  const panel = d.querySelector(".drawer, .pop-panel");
+  const finish = () => {
+    d.removeAttribute("data-closing");
+    d.open = false;
+    if (focus) d.querySelector("summary")?.focus();
+  };
+  if (!panel) return finish();
+
+  d.setAttribute("data-closing", "");
+  // Ask what is actually running rather than what is declared: every panel
+  // names an animation for the way in, and that one finished long ago. A menu
+  // has nothing to play on the way out and closes in the same frame, which is
+  // also what happens when motion is turned down and there are no animations
+  // to run at all.
+  const running = panel.getAnimations().filter((a) => a.playState === "running");
+  if (!running.length) return finish();
+  Promise.allSettled(running.map((a) => a.finished)).then(finish);
+}
 
 document.addEventListener("click", (e) => {
   const inside = e.target.closest("details.pop");
-  document.querySelectorAll("details.pop[open]").forEach((d) => { if (d !== inside) d.open = false; });
+  document.querySelectorAll("details.pop[open]").forEach((d) => { if (d !== inside) closePop(d, false); });
+
+  // Clicking the glyph of an open panel closes it, and the browser would do
+  // that in one frame — so that way out goes through closePop like the others.
+  const summary = e.target.closest("details.pop > summary");
+  if (summary?.parentElement.open) { e.preventDefault(); closePop(summary.parentElement); return; }
+
   const close = e.target.closest("[data-pop-close]");
   if (close) { e.preventDefault(); closePop(close.closest("details.pop")); }
 });
@@ -756,6 +786,7 @@ document.addEventListener("keydown", (e) => {
 // first thing you would type into is already focused. `toggle` doesn't bubble.
 document.addEventListener("toggle", (e) => {
   if (!e.target.matches?.("details.drawer-wrap")) return;
+  if (e.target.open) e.target.removeAttribute("data-closing");
   document.body.classList.toggle("drawer-open", e.target.open);
   if (e.target.open) e.target.querySelector('input[type="search"]')?.focus();
 }, true);
