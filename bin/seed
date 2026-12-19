@@ -44,20 +44,20 @@ ActiveRecord::Base.transaction do
 
   # ── Clients ───────────────────────────────────────────────────────────────
   harbor = make.call(clients, "Harbor Coffee Co.", status: "active", assignee: team[:ana], tags: "customer",
-                     email: "priya@harbor.test",
+                    
                      body: "Three-location roaster refreshing packaging and site.\n\n" \
                            "- **Contact** Priya Shah\n- **Phone** +1 555 0188\n- **Site** harbor.test")
   fieldnote = make.call(clients, "Fieldnote Legal", status: "active", assignee: team[:riley], tags: "customer",
-                        email: "dan@fieldnote.test",
+                       
                         body: "Boutique firm with a calmer new website and intake forms.\n\n- **Contact** Dan Morris")
   juniper = make.call(clients, "Juniper Clinics", status: "proposal", assignee: team[:ana], tags: "prospect",
-                      email: "lee@juniper.test", body: "Regional clinics evaluating a patient comms overhaul.")
-  make.call(clients, "Atlas Outdoor", status: "lead", tags: "prospect", email: "rosa@atlas.test",
+                      body: "Regional clinics evaluating a patient comms overhaul.")
+  make.call(clients, "Atlas Outdoor", status: "lead", tags: "prospect",
             body: "Inbound lead from the outdoor trade show.")
   bakery = make.call(clients, "Demo Bakery", status: "onboarding", assignee: team[:riley], tags: "customer",
-                     email: "jo@bakery.test", body: "Neighborhood bakery launching online preorders.")
+                     body: "Neighborhood bakery launching online preorders.")
   make.call(clients, "Copperline Bikes", status: "paused", assignee: team[:kai], tags: "partner",
-            email: "theo@copperline.test", body: "Paused e-commerce rebuild until spring.")
+            body: "Paused e-commerce rebuild until spring.")
 
   # ── Support, linked to the client who raised it ───────────────────────────
   tickets = [
@@ -74,7 +74,7 @@ ActiveRecord::Base.transaction do
     # A relation is a link in a description, so the demo writes them that way:
     # the client's address pasted into the prose relates the two records, and
     # reads as the client's name on the page.
-    t = make.call(support, title, status:, assignee:, priority:, tags:, email: client.email,
+    t = make.call(support, title, status:, assignee:, priority:, tags:,
                   due_on: Date.current.beginning_of_month + (i * 3 + 2),
                   body: "## What they asked\n#{title} — raised by #{client.link}.\n\n" \
                         "## Where we are\n- [x] Reproduced or scoped\n- [ ] Fixed or answered\n- [ ] Confirmed with them")
@@ -83,10 +83,51 @@ ActiveRecord::Base.transaction do
   end
 
   # ── Engineering, linked to the support record that asked for it ───────────
+  # One record carries a description long enough to see what a real one reads
+  # like: headings, a list, a quote, and relations named mid-sentence.
   safari = make.call(engineering, "Safari sends an empty payment token", status: "in_progress", assignee: team[:kai],
                      priority: "urgent", tags: "bug",
-                     body: "Third-party checkout drops the token when Safari blocks third-party storage.\n\n" \
-                           "Reported as #{tickets[0].link}.")
+                     body: <<~MD)
+                       Third-party checkout drops the payment token when Safari blocks third-party
+                       storage. Reported as #{tickets[0].link}, and it is the cause behind
+                       #{tickets[6].link} as well.
+
+                       ## What actually happens
+
+                       The checkout iframe writes the session token to its own `localStorage`. Safari
+                       17 partitions that storage per top-level site, so the token the iframe writes
+                       on the payment step is not the token it reads back on the confirmation step.
+                       The read returns an empty string rather than failing, which is why nothing
+                       showed up in the error logs for three weeks.
+
+                       Chrome and Firefox keep the old behaviour behind a flag that is still on by
+                       default, so nobody on the team reproduced it until Riley borrowed a phone.
+
+                       ## What we tried
+
+                       - **Falling back to a cookie.** Works, but the cookie is partitioned the same
+                         way, so it only moved the problem one layer down.
+                       - **Asking the provider for a first-party endpoint.** They have one in beta.
+                         It needs a DNS record on our side and a contract amendment on theirs.
+                       - **Holding the token in memory for the length of the checkout.** This is what
+                         we are doing. It loses the token on a refresh, which is worse for the
+                         customer than it sounds, because the refresh is what people do when a
+                         payment page looks stuck.
+
+                       > "It took three attempts and then it went through. I assumed it was my card."
+                       > — what Priya's customer told her, which is how we found out at all.
+
+                       ## Where we have got to
+
+                       The in-memory fix is on staging and holds up on a real iPhone. The first-party
+                       endpoint is the actual answer; the amendment is with legal. Until that lands
+                       we should say something on the payment page rather than let people guess —
+                       see #{tickets[1].link} for the wording the support team suggested.
+
+                       Worth reading before touching any of this: the browser is always the first
+                       thing to check, and the walkthrough that says so is the one docs record we
+                       point people at.
+                     MD
   make.call(engineering, "Build subscription checkout", status: "backlog", assignee: team[:kai], tags: "feature",
                    body: "Recurring orders for whole beans: plans, pauses and skips.\n\n" \
                          "Asked for in #{tickets[2].link}.")
@@ -101,7 +142,43 @@ ActiveRecord::Base.transaction do
             body: "Start with the browser. Safari with cross-site tracking prevention is the usual cause — " \
                   "see #{safari.link} for what is actually going wrong.")
   make.call(engineering, "How we onboard a new client", tags: "docs",
-            body: "Kickoff call → collect documents → sign agreement → set up billing → first deliverable.")
+            body: <<~MD)
+              Five steps, in order. Nobody skips the kickoff call, however small the job looks.
+
+              ## 1. Kickoff call
+
+              Forty-five minutes, with whoever will actually use what we build. Not their manager
+              unless the manager is also the user. The point is to hear the words they use for
+              their own work, because those are the words that should end up on the screen.
+
+              Write the call up as the record's description the same day. A week later nobody
+              remembers which of the three things they mentioned was the one that mattered.
+
+              ## 2. Collect what we need
+
+              - Brand assets, or permission to make them
+              - Access to anything we have to integrate with — read-only first
+              - The name and address of whoever signs
+
+              This is the step that stalls, every time. Chase it on day two rather than day ten;
+              a client who hasn't sent their logo has usually not told their own team about the
+              project yet, and that is worth knowing early.
+
+              ## 3. Agreement
+
+              Our standard terms unless legal says otherwise. Scope goes in the appendix, in the
+              client's words from step one.
+
+              ## 4. Billing
+
+              Set them up before the first deliverable, not after. An invoice that arrives as a
+              surprise is a conversation about money instead of about the work.
+
+              ## 5. First deliverable
+
+              Something they can look at inside two weeks, even if it is small and rough. The
+              relationship is made in the gap between signing and seeing something — shorten it.
+            MD
 
   # ── A guest, on the same app as everyone else ─────────────────────────────
   guest = User.create!(name: "Priya Shah", email: "client@example.com", password: "password123")

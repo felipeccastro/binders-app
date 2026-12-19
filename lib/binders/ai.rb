@@ -28,8 +28,9 @@ module Binders
       business out of *binders* (named collections) of *records* (one thing the
       business keeps track of: a customer, a support ticket, a bug, a document,
       an invoice). Each binder brings its own vocabulary: its own statuses (its
-      workflow, which may be absent), its own tags, and the capabilities it has
-      switched on. The binders this person can see are listed below — use their
+      workflow, which may be absent) and its own tags. Everything else — an
+      assignee, a due date, a checklist, files, a discussion — every record
+      has. The binders this person can see are listed below — use their
       words, never invent a status or tag that isn't in the binder you're
       talking about.
 
@@ -191,7 +192,6 @@ module Binders
         parts << "statuses: #{b.status_list.join(" → ")}" if b.workflow?
         parts << "no workflow" unless b.workflow?
         parts << "tags: #{b.tag_vocabulary.join(", ")}" if b.tag_vocabulary.any?
-        parts << "capabilities: #{b.capability_list.join(", ")}"
         "- #{parts.join("; ")}"
       end
       <<~CTX.strip
@@ -231,7 +231,7 @@ module Binders
           "assignee_id 0 is a real filter and will hide records.", parameters: filters },
         { name: "get_record", description: "Fetch one record with its fields, checklist, linked records and recent history.",
           parameters: { type: "object", properties: { id: { type: "string", description: "numeric id or slug" } }, required: ["id"] } },
-        { name: "get_binder", description: "Fetch one binder: its workflow, tag vocabulary, capabilities and how many records it holds.",
+        { name: "get_binder", description: "Fetch one binder: its workflow, tag vocabulary and how many records it holds.",
           parameters: { type: "object", properties: { id: { type: "string", description: "numeric id, slug or name" } }, required: ["id"] } },
         { name: "describe_action", description: "Get the input fields of a registered action before rendering a form for it.",
           parameters: { type: "object", properties: { action: { type: "string", enum: action_names },
@@ -266,8 +266,7 @@ module Binders
                 new_binder: { type: "object", description: "intake blocks: a binder to create for these records",
                               properties: { name: { type: "string" }, kind: { type: "string", enum: ::Binder::KINDS },
                                             statuses: { type: "string", description: "comma separated, in order; omit for a plain collection" },
-                                            tag_options: { type: "string", description: "comma separated" },
-                                            capabilities: { type: "string", description: "comma separated: #{::Binder::CAPABILITIES.join(", ")}" } } },
+                                            tag_options: { type: "string", description: "comma separated" } } },
                 records: { type: "array", description: "intake blocks: the records the file should become", items: {
                   type: "object", required: ["title"],
                   properties: { title: { type: "string" }, body: { type: "string", description: "Markdown" },
@@ -343,7 +342,7 @@ module Binders
 
     def binder_detail(b)
       { entity: "binders", id: b.id, slug: b.slug, name: b.name, kind: b.kind, description: b.description,
-        statuses: b.status_list, tags: b.tag_vocabulary, capabilities: b.capability_list,
+        statuses: b.status_list, tags: b.tag_vocabulary,
         view: b.presentation, visibility: b.visibility, records: b.records.size }
     end
 
@@ -447,11 +446,10 @@ module Binders
 
     # A binder the model wants to create: its own fields, nothing else.
     def new_binder(raw)
-      attrs = raw.to_h.stringify_keys.slice("name", "kind", "statuses", "tag_options", "capabilities")
+      attrs = raw.to_h.stringify_keys.slice("name", "kind", "statuses", "tag_options")
       return nil if attrs["name"].blank?
       attrs["name"] = attrs["name"].to_s.first(60)
       attrs["kind"] = ::Binder::KINDS.include?(attrs["kind"]) ? attrs["kind"] : "general"
-      attrs["capabilities"] = Listed.split(Listed.normalize(attrs["capabilities"])).intersection(::Binder::CAPABILITIES).join(", ")
       attrs.compact_blank
     end
 

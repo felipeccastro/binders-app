@@ -13,18 +13,17 @@ module Binders
       { slug: "clients", name: "Clients", kind: "people",
         description: "Customers and prospects, with the history of your relationship.",
         statuses: "lead, qualified, proposal, onboarding, active, paused, churned",
-        tag_options: "prospect, customer, partner", capabilities: "comments, email, attachments, assignment",
+        tag_options: "prospect, customer, partner",
         view: "list", visibility: "team" },
       { slug: "support", name: "Support", kind: "work",
         description: "Questions and problems customers bring you.",
         statuses: "triage, in_progress, blocked, resolved",
         tag_options: "question, bug, feature_request",
-        capabilities: "assignment, checklist, comments, email, attachments, scheduling",
         view: "board", visibility: "shared" },
       { slug: "engineering", name: "Engineering", kind: "work",
         description: "Development work, linked to the support records that asked for it.",
         statuses: "backlog, in_progress, review, done",
-        tag_options: "feature, bug, improvement, docs", capabilities: "assignment, checklist, comments, attachments",
+        tag_options: "feature, bug, improvement, docs",
         view: "board", visibility: "team" }
     ].freeze
 

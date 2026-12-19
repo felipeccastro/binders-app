@@ -9,7 +9,7 @@
     <div class="tapes">
       <%== status_pill(@record.status, binder: @binder) %>
       <% @record.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
-      <% if @binder.has?("scheduling") && @record.due_on %><span class="muted">due <%= @record.due_on.strftime("%b %-d, %Y") %></span><% end %>
+      <% if @record.due_on %><span class="muted">due <%= @record.due_on.strftime("%b %-d, %Y") %></span><% end %>
     </div>
   </header>
 

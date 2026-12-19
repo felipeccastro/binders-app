@@ -123,7 +123,7 @@ module Binders
     def date_range(rel, f, binder)
       from, to = to_date(f["from"]), to_date(f["to"])
       return rel if from.nil? && to.nil?
-      key = DATE_FIELDS.key?(f["date"].to_s) ? f["date"].to_s : (binder&.scheduling? ? "due" : "created")
+      key = DATE_FIELDS.key?(f["date"].to_s) ? f["date"].to_s : (binder&.workflow? ? "due" : "created")
       column = DATE_FIELDS.fetch(key)
       whole_days = column != :due_on
       rel = rel.where(rel.table[column].gteq(whole_days ? from.beginning_of_day : from)) if from
@@ -335,7 +335,7 @@ module Binders
         binder = target || from
         attrs = {}
         attrs[:priority] = p[:priority] if p[:priority]
-        attrs[:assignee_id] = p[:assignee_id] if p[:assignee_id] && binder.has?("assignment")
+        attrs[:assignee_id] = p[:assignee_id] if p[:assignee_id]
         attrs[:status] = p[:status] if p[:status] && binder.status_list.include?(p[:status])
         tags = r.tag_list + add - drop
         if target && target.id != from.id
@@ -363,7 +363,6 @@ module Binders
                               field(:comment, :text, hint: "sent to them with the assignment")]
                            } do |m, p|
       r = ::Record.visible_to(m).find(p[:record_id])
-      raise Denied, "#{r.binder.name} doesn't use assignment" unless r.binder.has?("assignment")
       user = p[:assignee_id] && ::User.visible_to(m).find_by(id: p[:assignee_id])
       raise Denied, "That person isn't on the team" if p[:assignee_id] && user.nil?
       if user&.id == r.assignee_id
@@ -381,7 +380,6 @@ module Binders
                                    field(:title, required: true), field(:due_on, :date, label: "Due")]
                                 } do |m, p|
       r = ::Record.visible_to(m).find(p[:record_id])
-      raise Denied, "#{r.binder.name} doesn't use checklists" unless r.binder.has?("checklist")
       item = r.checklist_items.create!(title: p[:title], due_on: p[:due_on], position: r.checklist_items.size)
       Result.ok("Added “#{item.title}”", record: r)
     end
@@ -414,7 +412,6 @@ module Binders
     define :add_comment, title: "Comment", description: "Add a comment to a record's discussion", roles: Membership::ROLES,
                          params: -> { [field(:record_id, :ref, to: "Record", label: "Record", required: true), field(:body, :text, label: "Comment", required: true)] } do |m, p|
       r = ::Record.visible_to(m).find(p[:record_id])
-      raise Denied, "#{r.binder.name} doesn't use comments" unless r.binder.has?("comments")
       comment = r.comments.create!(org_id: r.org_id, user: m.user, kind: "comment", body: p[:body])
       # Whoever was named hears about it by name; the person holding the record
       # and everyone following it hear that there is a new comment, once. The

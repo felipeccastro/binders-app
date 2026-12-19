@@ -489,6 +489,9 @@ live-text.record-name:empty::before { content: attr(data-empty); color: var(--fa
   color: var(--text); font: inherit; border-radius: 0;
 }
 .fact.type input::placeholder { color: var(--faint); }
+/* An empty date still prints its format. That is a prompt, not a value, so it
+   is set as one — the attribute is only empty before anything is typed. */
+.fact.type input[type="date"][value=""]:not(:focus) { color: var(--faint); }
 .fact.type:focus-within { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .fact.type input:focus { outline: 0; }
 /* The glyph beside the date is the affordance; the browser's own is a second
@@ -589,8 +592,15 @@ progress-meter i { display: block; height: 100%; width: var(--p); background: va
   transition: box-shadow .14s ease, background .14s ease;
 }
 .body-bed > .prose { grid-column: 1; }
-live-text.prose { outline: 0; border-radius: var(--r); margin: -8px -10px; padding: 8px 10px; transition: background .12s, box-shadow .12s; }
+/* The description grows with what is in it and never scrolls inside itself —
+   it is a page, not a box. `min-height` is only so that an empty one is an
+   area you can aim at rather than a single blank line. */
+live-text.prose {
+  display: block; outline: 0; border-radius: var(--r); min-height: 7.5em; height: auto;
+  margin: -8px -10px; padding: 8px 10px; transition: background .12s, box-shadow .12s;
+}
 live-text.prose:hover { background: color-mix(in oklab, var(--surface) 65%, transparent); }
+live-text.prose a { cursor: pointer; } /* editable text, but a link is still a link */
 live-text.prose:focus { box-shadow: inset 0 0 0 1px var(--line-strong); background: color-mix(in oklab, var(--surface) 85%, transparent); }
 live-text.prose:empty::before { content: attr(data-empty); color: var(--faint); }
 live-text.prose > :last-child { margin-bottom: 0; }
@@ -677,6 +687,10 @@ live-text[data-error]::after {
 /* Adding a step is a plus at the end of the list, not a form sitting open
    under it: a record nobody has broken down shows one glyph and nothing else.
    The glyph turns into the row it opens, so the plus is where the row lands. */
+/* A section that is only on the page because somebody asked for it: the tick
+   in the record's rail links to it, and `:target` is the asking. */
+.sheet.when-asked:not(:target) { display: none; }
+
 .step-add { width: max-content; }
 .step-add[open] { width: 100%; } /* the row needs the line the glyph didn't */
 .step-add > summary { list-style: none; }

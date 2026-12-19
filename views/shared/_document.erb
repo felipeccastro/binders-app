@@ -10,7 +10,7 @@
       <p class="document-meta">
         <%== status_pill(r.status, binder:) %>
         <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
-        <% if binder.has?("scheduling") && r.due_on %><span class="muted">due <%= r.due_on.strftime("%b %-d, %Y") %></span><% end %>
+        <% if r.due_on %><span class="muted">due <%= r.due_on.strftime("%b %-d, %Y") %></span><% end %>
         <span class="muted"><%== ago(r.updated_at) %></span>
       </p>
       <div class="prose"><%== md(r.body.presence || "_No description yet._") %></div>

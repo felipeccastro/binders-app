@@ -3,7 +3,7 @@
 **Run your business, simply.** A flexible workspace built out of two things: a
 **binder** (a named collection) and a **record** (one thing the business keeps
 track of). Clients, support tickets, bugs, documentation, suppliers, invoices
-— all the same two nouns, with capabilities you switch on where they help.
+— all the same two nouns, and every record can do everything.
 
 It's Sinatra with server-rendered ERB, ActiveRecord on SQLite or Postgres, one
 `lib.css` and one `lib.js`. It's meant to stay small enough that you can read
@@ -49,23 +49,20 @@ Every seeded account uses the password `password123`:
 
 - **A binder** is a name and the records in it. It also carries a *type*
   (general, people, work, docs) that its records inherit, its own **tags**, an
-  optional **workflow** (statuses, in order), a default presentation, the
-  **capabilities** it has switched on, and whether guests can see it.
-- **A record** has a title, a description, tags, an optional status from its
-  binder's workflow, a priority, and whatever the enabled capabilities add
-  (an assignee, a checklist, a due date, a contact address, files, comments).
-  There is no custom-field designer and no schema to draw. It lives inside its
-  binder and is addressed through it — `/b/clients/r/harbor-coffee-co` — so two
-  binders can each hold an "Onboarding".
+  optional **workflow** (statuses, in order), a default presentation, and
+  whether guests can see it.
+- **A record** has a title, a description, tags, a priority, an optional status
+  from its binder's workflow, an assignee, a due date, a checklist, files and a
+  discussion. **Every record can do all of it** — there is nothing to switch on
+  first, and what a record hasn't got takes up no room on the page. There is no
+  custom-field designer and no schema to draw. It lives inside its binder and is
+  addressed through it — `/b/clients/r/harbor-coffee-co` — so two binders can
+  each hold an "Onboarding".
 - **Relationships are links in a description.** Paste another record's address
   mid-sentence — "raised by …", "blocked on …" — and the two records are
   related from then on; take it out and they aren't. The link reads as that
   record's own name, so the sentence explaining the relation *is* the relation.
   There is nothing to fill in and no list to maintain.
-- **Capabilities** are `assignment`, `checklist`, `comments`, `email`,
-  `attachments` and `scheduling`. A binder shows the sections it has switched
-  on and nothing else, so an action a binder doesn't use is refused rather
-  than quietly ignored.
 - **Publishing** is one switch on a binder, off until an admin turns it on; its
   records are public with it and private again when it is. It is not the same
   as sharing with a guest: a published page needs no account at all.
@@ -79,7 +76,7 @@ Every seeded account uses the password `password123`:
 ## What's in it
 
 - **Binders you create in seconds.** Type a name. A type suggests the rest — a *work* binder opens as a board with Backlog → In progress → Done, everything else starts as a plain list you can add statuses to later. A brand-new workspace arrives with a few example binders (Clients, Support, Engineering, Documentation) so there is something to look at before anyone has typed anything.
-- **Six presentations, one list.** List, board, table, calendar, gallery and markdown are the same records seen differently, picked from one dropdown. A binder only offers what it can draw: no workflow, no board to put columns in; no scheduling, no calendar to place anything on. Drag a card by its grip to another column to change its status, or within a column to reprioritize; the list view reorders the same way. The gallery leads each record with its first image, and the markdown view reads the whole binder as one document, top to bottom.
+- **Six presentations, one list.** List, board, table, calendar, gallery and markdown are the same records seen differently, picked from one dropdown. A binder only offers what it can draw: no workflow, no board to put columns in. Drag a card by its grip to another column to change its status, or within a column to reprioritize; the list view reorders the same way. The gallery leads each record with its first image, and the markdown view reads the whole binder as one document, top to bottom.
 - **Templates that belong to a tag.** Give the *bug* tag the questions a bug should answer, and every bug starts with them. The template is applied when the record is created — through the form, the omnibar, a CSV import or the AI — and the new-record dialog fills itself in as soon as you pick the tag, so you can see what you are getting. Admins write them at `/b/:binder/templates`, one per tag in the binder's vocabulary.
 - **A selection is a list, not a mode.** On a list or a table every row carries a checkbox and the whole presentation is one form: tick some (or all), then set a status, add a tag, assign them or move them to another binder in one go. A move is governed by the binder the records land in — a status or a tag it doesn't use is left behind — and a batch is all or nothing, so a record the change doesn't suit takes the whole thing down rather than leaving half of it applied.
 - **Assignment with a comment.** *Assign* opens a dialog where you pick a team member and add a note. They get an email with the note and are subscribed to the record. Until they open it, the record glows on their board and list with "Assigned to you" and the comment. That highlight replaces in-app notifications.
@@ -97,7 +94,7 @@ Every seeded account uses the password `password123`:
 - **Charts the model can't fake.** A distribution (*support by tag*, *records by assignee*) comes back as a donut with a legend: the model picks the grouping and the filters, and the server does the tallying through the same visibility scopes as any list, so the numbers are never the model's guess. A binder's own vocabulary fixes the colour of each label, so filtering never repaints the slices that survive.
 - **The list on screen is the subject.** Whatever list you are looking at — a real binder page or a set the omnibar just printed — is what the next thing you type refers to. *only the urgent ones*, *just mine*, *now chart those by priority* all narrow what is already there instead of starting over. Built-in refinements run offline; anything else goes to the model, which is told what is on screen.
 - **Answers that are lists, not prose.** A question filters can express (*urgent support*, *clients in onboarding*) comes back as a records list the server queried. One they can't — *anything about coffee, beans or opening hours?* — comes back as a **list block**: the model names the records it found with the read tools, mixed across binders, and the server re-fetches every id through that person's own scopes before rendering them in the same rows search uses.
-- **AI that can't write on its own.** The model reads through the same permission scopes as the person asking, and is told each binder's statuses, tags and capabilities so it can't invent a vocabulary. To change anything it renders a form: either a registered action prefilled, or a signed *custom form* made of registered actions. Every step re-checks permissions when it runs.
+- **AI that can't write on its own.** The model reads through the same permission scopes as the person asking, and is told each binder's statuses and tags so it can't invent a vocabulary. To change anything it renders a form: either a registered action prefilled, or a signed *custom form* made of registered actions. Every step re-checks permissions when it runs.
 - **Filters that include time.** Every list takes a date range: which date (due, created, updated), a `from`, a `to`, either side on its own. A binder that schedules reads a bare range as due dates, anything else as when the record was created. A calendar is the same filter with a month's worth of range, navigated a month at a time.
 - **Search narrows, then widens.** Every word has to match, so two words search narrower. When no record matches them all — a pile of near-synonyms, the shape a model reaches for — it falls back to matching any of them rather than reporting nothing.
 - **Nothing is emailed out of a record.** The address on a record is who to invite as a guest, not somewhere to write to. Comments stay inside, and the only people told about one are the person holding the record and whoever subscribed to it — never the whole team. A guest writing in is triaged, and an urgent message arrives saying so.
@@ -132,8 +129,6 @@ test/journeys_test.rb      end-to-end user journeys (Rack::Test)
 
 **Adding a verb:** call `Binders::Actions.define :name, title:, description:, roles:, params:` in `actions.rb`. It shows up in omnibar search, gets an auto-generated form at `/actions/name`, and becomes available to the AI and the console. A `params:` lambda that takes an argument receives the binder in context.
 
-**Adding a capability:** add it to `Binder::CAPABILITIES`, give the binder types that should have it a default, guard the action with `binder.has?("…")`, and render its section on the record page.
-
 **Who sees what** is defined only in each model's `visible_to(membership)` scope. Lists, search, exports, the AI tools and file downloads all go through it. A guest's access is two lines of it.
 
 ## Tests
@@ -151,7 +146,8 @@ The 37 journeys cover:
 - a date range narrowing a list, and a bound nobody can read being ignored rather than raised
 - a tag's Markdown template starting a new record, being written, used and cleared, and refusing a tag the binder doesn't have
 - a filtered binder exported as one Markdown document
-- capabilities gating the sections a binder shows, and refusing the actions it doesn't use
+- every record being able to be assigned, scheduled, broken into steps and discussed, whatever binder it is in
+- a checklist arriving only when somebody asks for one
 - remembered filters and views, the last binder becoming home, and list, board and table
 - a selection tagged, moved to another binder and refused when the change doesn't suit it
 - drag-and-drop reordering and moving cards between columns

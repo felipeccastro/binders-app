@@ -19,11 +19,9 @@
 </ol>
 <% end %>
 
-<% if record.binder.has?("comments") %>
 <form class="message-form" method="post" action="<%= record.link %>/comments">
   <%== csrf_field %>
   <label class="visually-hidden" for="c-body">Comment</label>
   <textarea id="c-body" name="body" rows="2" placeholder="<%= m.guest? ? "Write to the team…" : "Add a comment — whoever is following this hears about it" %>" required></textarea>
   <button class="btn primary">Comment</button>
 </form>
-<% end %>

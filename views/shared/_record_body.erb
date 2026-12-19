@@ -10,8 +10,8 @@
     attaches. The clip in the corner carries the count and opens the list, so
     files sit beside the description rather than under a heading of their own. %>
 <% r = record %>
-<% files = r.binder.has?("attachments") ? r.attachments.to_a : [] %>
-<% can_attach = r.binder.has?("attachments") && m.staff? %>
+<% files = r.attachments.to_a %>
+<% can_attach = m.staff? %>
 <% can_write = Binders::Actions[:update_record].allowed?(m) %>
 <% prose = md(record_names(r.body)) %>
 
@@ -32,41 +32,39 @@
       <div class="prose"><%== prose.presence || "<p class=\"empty\">Nothing written here yet.</p>" %></div>
     <% end %>
 
-    <% if r.binder.has?("attachments") %>
-      <details class="pop bed-clip">
-        <summary class="rail-btn<%= " is-on" if files.any? %>"
-                 title="<%= files.any? ? "#{files.size} attached — drop a file on the description to add one" : "Drop a file on the description, or pick one" %>">
-          <%== icon :clip %>
-          <% if files.any? %><span class="rail-count"><%= files.size %></span><% end %>
-          <span class="visually-hidden">Files<%= " (#{files.size})" if files.any? %></span>
-        </summary>
-        <div class="pop-panel wide">
-          <p class="pop-label">Attached</p>
-          <% if files.empty? %>
-            <p class="pop-hint">Nothing yet. Drop a file on the description, or pick one.</p>
-          <% else %>
-            <ul class="clip-files">
-              <% files.each do |a| %>
-                <li>
-                  <a href="<%= a.url %>">
-                    <% if a.image? %><img src="<%= a.url %>" alt="" loading="lazy"><% else %><span class="ext"><%= File.extname(a.filename).delete(".").upcase.first(4).presence || "FILE" %></span><% end %>
-                    <span><%= a.filename %><small><%= ActiveSupport::NumberHelper.number_to_human_size(a.byte_size) %></small></span>
-                  </a>
-                  <% if m.staff? %>
-                    <form method="post" action="/attachments/<%= a.id %>/delete" data-confirm="Delete <%= a.filename %>?">
-                      <%== csrf_field %><button class="icon-btn" aria-label="Delete <%= a.filename %>">×</button>
-                    </form>
-                  <% end %>
-                </li>
-              <% end %>
-            </ul>
-          <% end %>
-          <% if can_attach %>
-            <label class="clip-add" for="attach-<%= r.id %>"><%== icon :plus, size: 13 %>Pick a file</label>
-          <% end %>
-        </div>
-      </details>
-    <% end %>
+    <details class="pop bed-clip">
+      <summary class="rail-btn<%= " is-on" if files.any? %>"
+               title="<%= files.any? ? "#{files.size} attached — drop a file on the description to add one" : "Drop a file on the description, or pick one" %>">
+        <%== icon :clip %>
+        <% if files.any? %><span class="rail-count"><%= files.size %></span><% end %>
+        <span class="visually-hidden">Files<%= " (#{files.size})" if files.any? %></span>
+      </summary>
+      <div class="pop-panel wide">
+        <p class="pop-label">Attached</p>
+        <% if files.empty? %>
+          <p class="pop-hint">Nothing yet. Drop a file on the description, or pick one.</p>
+        <% else %>
+          <ul class="clip-files">
+            <% files.each do |a| %>
+              <li>
+                <a href="<%= a.url %>">
+                  <% if a.image? %><img src="<%= a.url %>" alt="" loading="lazy"><% else %><span class="ext"><%= File.extname(a.filename).delete(".").upcase.first(4).presence || "FILE" %></span><% end %>
+                  <span><%= a.filename %><small><%= ActiveSupport::NumberHelper.number_to_human_size(a.byte_size) %></small></span>
+                </a>
+                <% if m.staff? %>
+                  <form method="post" action="/attachments/<%= a.id %>/delete" data-confirm="Delete <%= a.filename %>?">
+                    <%== csrf_field %><button class="icon-btn" aria-label="Delete <%= a.filename %>">×</button>
+                  </form>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+        <% if can_attach %>
+          <label class="clip-add" for="attach-<%= r.id %>"><%== icon :plus, size: 13 %>Pick a file</label>
+        <% end %>
+      </div>
+    </details>
 
     <span class="bed-note" aria-hidden="true">Drop to attach</span>
   </drop-zone>

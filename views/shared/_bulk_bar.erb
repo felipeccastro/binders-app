@@ -20,7 +20,7 @@
       </select>
     </label>
   <% end %>
-  <% if binder.has?("assignment") %>
+  <% if m.staff? %>
     <label><span class="visually-hidden">Assign to</span>
       <select name="assignee_id">
         <option value="">Assign to…</option>

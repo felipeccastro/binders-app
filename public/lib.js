@@ -380,8 +380,29 @@ class LiveText extends HTMLElement {
     if (this.rich) {
       this.addEventListener("mouseup", () => setTimeout(() => formatBar.show(this)));
       this.addEventListener("keyup", (e) => { if (e.shiftKey || e.key === "Escape") formatBar.show(this); });
+      this.addEventListener("click", (e) => this.onClick(e));
+      this.atoms();
     }
     this.tidy();
+  }
+
+  // A link to another record is a thing, not a run of text: you can't type
+  // inside it, and it goes where it points. The browser won't follow a link
+  // inside something editable on its own, so the click is handled here.
+  atoms() {
+    this.querySelectorAll("a.record-link").forEach((a) => { a.contentEditable = "false"; });
+  }
+
+  onClick(e) {
+    const link = e.target.closest("a[href]");
+    if (!link || !this.contains(link)) return;
+    const href = link.getAttribute("href");
+    if (!href || href.startsWith("#")) return;
+    e.preventDefault();
+    // Leaving for somewhere else shouldn't take an unsaved sentence with it.
+    this.save();
+    if (new URL(href, location.href).origin === location.origin) location.href = href;
+    else open(href, "_blank", "noopener");
   }
 
   // What would be stored if it were saved right now.

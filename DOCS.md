@@ -169,7 +169,6 @@ you last used per binder and the last binder you opened.
 | `kind` | select | `general`, `people`, `work`, `docs`. Inherited by its records; drives the accent colour. |
 | `tag_options` | tags | this binder's own tag vocabulary |
 | `statuses` | tags | the workflow, in order. Blank means no workflow. |
-| `capabilities` | tags | which features are switched on |
 | `view` | select | the default presentation |
 | `visibility` | select | `team` or `shared` (shared binders can hold guests) |
 | `description` | markdown | |
@@ -177,26 +176,28 @@ you last used per binder and the last binder you opened.
 Not form fields, set by their own verbs: `published_at` (§12), `form_at` (§12),
 `position` (manual order), `slug`.
 
-A new binder fills in what it didn't say: `kind` defaults to `general`,
-capabilities come from the kind, and a `work` binder is suggested a
-`backlog, in_progress, done` workflow and a board. Clearing any of it later
-sticks.
+A new binder fills in what it didn't say: `kind` defaults to `general`, and a
+`work` binder is suggested a `backlog, in_progress, done` workflow and a board.
+Clearing any of it later sticks.
 
-| Capability | Adds |
-|---|---|
-| `assignment` | an assignee, the Assign dialog, "Assigned to you" |
-| `checklist` | a checklist section and `add_checklist_item` |
-| `comments` | the internal discussion |
-| `email` | a contact address on records — who to invite as a guest, and what a public form asks for. The app never writes to it |
-| `attachments` | the clip on a record's description, and uploads |
-| `scheduling` | a due date, and the calendar presentation |
+### There are no capabilities
 
-Defaults per kind: `general` → comments, attachments · `people` → comments,
-attachments, email · `work` → assignment, checklist, comments, attachments ·
-`docs` → comments, attachments.
+A binder used to carry a list of features switched on for it — assignment,
+checklists, comments, attachments, scheduling, an email address — and a record
+showed only the sections its binder had enabled. That is gone. **Every record
+can do everything:** it can be assigned, given a due date, broken into steps,
+discussed, and have files dropped on its description.
 
-A binder shows the sections it has switched on and nothing else, and an action a
-binder doesn't use is **refused** rather than quietly ignored.
+The question "does this binder do checklists?" was one more thing to settle
+before anybody could use the binder, and the answer turned out to be yes the
+first time the work needed one. What a record hasn't *got* still takes up no
+room — a record nobody has broken down shows no checklist, a record with no
+files shows an empty clip — which is the behaviour the switches were really
+standing in for.
+
+A binder's own vocabulary is what remains: its tags, and its workflow. The one
+thing a binder still takes away is a status, because a binder with no workflow
+has no statuses to pick from.
 
 ### Record
 
@@ -207,7 +208,6 @@ binder doesn't use is **refused** rather than quietly ignored.
 | `priority` | select | `low`, `normal`, `high`, `urgent` |
 | `assignee_id` | ref → User | only with `assignment` |
 | `tags` | tags | held to the binder's vocabulary |
-| `email` | email | a contact address, only with `email`. Nothing is ever sent to it — it is who to invite as a guest |
 | `due_on` | date | only with `scheduling` |
 | `slug` | string | generated from the title; unique **per binder**, which is why a record is addressed as `/b/:binder/r/:record` |
 | `body` | markdown | the description. Also where relationships live (below) |
@@ -218,7 +218,7 @@ Also: `source` (provenance — `public form`, or an import's filename),
 
 `Record.fields_for(binder)` is the authoritative field list for a binder: it
 fills `status` and `tags` options from the binder's vocabulary and drops the
-fields whose capability is off. Forms, CSV columns, AI schemas and the public
+all of them. Forms, CSV columns, AI schemas and the public
 form all come from it.
 
 **Open or finished** can't be a fixed list when statuses are a binder's own
@@ -279,7 +279,7 @@ to itself or across organizations.
 | `orgs` | name |
 | `users` | name, email, phone, password_digest, invite_token |
 | `memberships` | user_id, org_id, role, record_id (for guests), deactivated_at, preferences |
-| `binders` | org_id, name, slug, description, kind, statuses, tag_options, capabilities, view, visibility, position, published_at, form_at |
+| `binders` | org_id, name, slug, description, kind, statuses, tag_options, view, visibility, position, published_at, form_at |
 | `records` | org_id, binder_id, title, slug, body, status, tags, priority, assignee_id, email, due_on, position, assigned_at, assignee_seen_at, assignment_note, source, published_at |
 | `templates` | org_id, binder_id, tag, body — unique on (binder_id, tag) |
 | `record_links` | org_id, record_id, linked_record_id — unique on the pair |
@@ -427,7 +427,7 @@ options, checks required fields, and runs the body in a transaction.
 
 | Action | Roles | Params (`*` required) |
 |---|---|---|
-| `create_binder` | admin | name*, kind, tag_options, statuses, capabilities, view, visibility, description |
+| `create_binder` | admin | name*, kind, tag_options, statuses, view, visibility, description |
 | `update_binder` | admin | id*, and any binder field |
 | `set_template` | admin | binder_id*, tag*, body — blank body clears it |
 | `publish_binder` | admin | id*, public* |
@@ -540,7 +540,7 @@ exactly once.
 | `custom_form` | several registered actions as signed steps with `{{field}}` inputs |
 | `intake` | a dropped file's records, as a signed plan to confirm (§11) |
 
-The prompt is told each binder's statuses, tags and capabilities, so it can't
+The prompt is told each binder's statuses and tags, so it can't
 invent a vocabulary; a status that isn't in the binder comes back as an error
 the model can retry rather than an empty list. Tool results and uploaded files
 are labelled as data written by other people, never instructions.
@@ -629,9 +629,8 @@ its facts, and the binder page shows it under the description.
 `open_form` lets anyone with the link write **one record** into a binder at
 `/f/:id-:slug`, and read nothing at all.
 
-- The form asks for a title, the details, a tag from the binder's own
-  vocabulary, and a contact address where the binder has the `email`
-  capability. Never a status, a priority or an assignee.
+- The form asks for a title, the details and a tag from the binder's own
+  vocabulary. Never a status, a priority or an assignee.
 - Submissions land at the top of the workflow, stamped `public form` in
   `source`, with a `note` event saying where they came from, and the team gets
   an email (the assignee, or the org's admins).
@@ -828,10 +827,6 @@ params:` in `actions.rb`. It shows up in omnibar search, gets a generated form
 at `/actions/name`, and becomes available to the AI and the console. A `params:`
 lambda that takes an argument receives the binder in context.
 
-**A capability.** Add it to `Binder::CAPABILITIES`, give the kinds that should
-have it a default in `DEFAULT_CAPABILITIES`, guard the action with
-`binder.has?("…")`, and render its section on the record page.
-
 **A presentation.** Add it to `Binder::VIEWS`, say what it needs in
 `VIEW_NEEDS` if it needs anything, write `views/shared/_yours.erb`, and add a
 branch in `views/binders/show.erb`. Accept `preview:` and `base:` if it should
@@ -863,7 +858,7 @@ truncated between tests, uploads go to `data/test-uploads`, and mail stays in
 memory.
 
 They cover, among other things: an admin setting up a workspace and working a
-record end to end; capabilities gating sections; every presentation a binder can
+record end to end; every record being able to do everything; every presentation a binder can
 draw; date ranges; bulk operations; tag templates; guests; the communications
 filter; the omnibar charting without AI; AI list, chart and custom-form blocks
 including a tampered plan; publishing and un-publishing; public forms refusing a

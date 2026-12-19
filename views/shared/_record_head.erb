@@ -1,9 +1,14 @@
-<%# The record's name, typed where it is read, and the two things you do *to* a
-    record rather than to one of its fields: follow it, or get rid of it. Status,
-    priority, tags, who holds it and when it is due are all the panel's — there
-    is no edit mode, so there is no edit button either. %>
+<%# The record's name, typed where it is read, and the things you do *to* a
+    record rather than to one of its fields: follow it, break it into steps, or
+    get rid of it. Status, priority, tags, who holds it and when it is due are
+    all the panel's — there is no edit mode, so there is no edit button either.
+
+    The tick is how a checklist arrives. A record that hasn't been broken down
+    has no checklist taking up room on the page; reaching for the tick puts one
+    there, with the caret already in it. %>
 <% b = record.binder %>
 <% can_write = Binders::Actions[:update_record].allowed?(m) %>
+<% steps = record.checklist_items.size %>
 <header class="record-head" data-kind="<%= b.kind %>">
   <a class="crumb" href="<%= b.link %>"><%= b.name %></a>
 
@@ -23,6 +28,15 @@
         <%== icon :bell %><span class="visually-hidden"><%= on ? "Subscribed" : "Subscribe" %></span>
       </button>
     </form>
+
+    <% if m.staff? %>
+      <a class="rail-btn<%= " is-on" if steps.positive? %>" href="#checklist"
+         title="<%= steps.positive? ? "#{steps} #{"step".pluralize(steps)}" : "Break this into steps" %>">
+        <%== icon :check %>
+        <% if steps.positive? %><span class="rail-count"><%= steps %></span><% end %>
+        <span class="visually-hidden">Checklist<%= " (#{steps})" if steps.positive? %></span>
+      </a>
+    <% end %>
 
     <% if m.admin? %>
       <span class="rail-split" aria-hidden="true"></span>

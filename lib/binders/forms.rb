@@ -40,7 +40,6 @@ module Binders
     def fields(binder)
       fields = [::Record.field_named(:title), ::Record.field_named(:body).with(label: "Details", hint: nil)]
       fields << ::Record.field_named(:tags).with(options: binder.tag_vocabulary) if binder.tag_vocabulary.any?
-      fields << ::Record.field_named(:email).with(label: "Your email", hint: "so we can get back to you") if binder.has?("email")
       fields
     end
 

@@ -3,7 +3,7 @@
     — with a hairline where the group changes. Anything with a state carries a
     dot rather than a colour wash, so the row stays quiet until something is on. %>
 <% path = binder.link %>
-<% assignees = m.admin? && binder.has?("assignment") ? ::User.visible_to(m).order(:name).to_a : [] %>
+<% assignees = m.admin? ? ::User.visible_to(m).order(:name).to_a : [] %>
 <% applied = @filters.except("view", "month").size %>
 <%# Import and export ride on the presentations that are one row per record,
     so on the others a member sees nothing in this group and it needs no rule. %>

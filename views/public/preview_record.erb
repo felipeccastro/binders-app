@@ -19,19 +19,15 @@
         </p>
       <% end %>
     </div>
-    <% if b.has?("assignment") || (b.has?("scheduling") && r.due_on) %>
-      <div class="facts-band">
-        <% if b.has?("assignment") %>
-          <p class="fact">
-            <% if r.assignee %><span class="avatar mini"><%= r.assignee.initials %></span><%= r.assignee.name %>
-            <% else %><%== icon :person, size: 14 %><span class="faint">Nobody yet</span><% end %>
-          </p>
-        <% end %>
-        <% if b.has?("scheduling") && r.due_on %>
-          <p class="fact" title="Due"><%== icon :calendar, size: 14 %><%= r.due_on.strftime("%b %-d, %Y") %></p>
-        <% end %>
-      </div>
-    <% end %>
+    <div class="facts-band">
+      <p class="fact">
+        <% if r.assignee %><span class="avatar mini"><%= r.assignee.initials %></span><%= r.assignee.name %>
+        <% else %><%== icon :person, size: 14 %><span class="faint">Nobody yet</span><% end %>
+      </p>
+      <% if r.due_on %>
+        <p class="fact" title="Due"><%== icon :calendar, size: 14 %><%= r.due_on.strftime("%b %-d, %Y") %></p>
+      <% end %>
+    </div>
     <div class="facts-band quiet">
       <p class="fact" title="Updated"><%== icon :clock, size: 14 %><%== ago(r.updated_at) %></p>
     </div>

@@ -23,7 +23,7 @@ end
 # ── Concerns ──────────────────────────────────────────────────────────────────
 
 # A comma-separated list in one column, normalized on save. Used for record
-# tags and, on a binder, for its vocabularies (statuses, tags, capabilities).
+# tags and, on a binder, for its vocabularies (statuses and tags).
 module Listed
   extend ActiveSupport::Concern
 
@@ -207,20 +207,19 @@ class Binder < ApplicationRecord
   # How a binder presents its records. Some need something to work with: a board
   # needs a workflow to draw columns from, a calendar needs due dates.
   VIEWS = %w[list board table calendar gallery document].freeze
-  VIEW_NEEDS = { "board" => :workflow?, "calendar" => :scheduling? }.freeze
+  VIEW_NEEDS = { "board" => :workflow? }.freeze
   # The one long read-only page of a binder's records was called "markdown"
   # after the thing it is written in rather than the thing it is. Saved
   # filters, bookmarks and rows that still say so are read as what they meant.
   VIEW_ALIASES = { "markdown" => "document" }.freeze
   def self.view_key(v) = VIEW_ALIASES.fetch(v.to_s, v.to_s)
-  # Reusable features, switched on per binder (see spec §4).
-  CAPABILITIES = %w[assignment checklist comments email attachments scheduling].freeze
-  DEFAULT_CAPABILITIES = {
-    "general" => %w[comments attachments],
-    "people" => %w[comments attachments email],
-    "work" => %w[assignment checklist comments attachments],
-    "docs" => %w[comments attachments]
-  }.freeze
+  # There are no capabilities to switch on any more. Every record can be
+  # assigned, scheduled, discussed, broken into steps and have files dropped on
+  # it — the question "does this binder do checklists?" was one more thing to
+  # set up before anybody could use it, and the answer was always yes once the
+  # work turned out to need one. A record shows what it has; what it hasn't
+  # got takes up no room.
+  #
   # Work is the one type that implies a workflow, so a new work binder opens as
   # a board. Everything else starts as a plain collection; add statuses when
   # they turn out to matter. Richer starting points live in Templates.
@@ -231,14 +230,12 @@ class Binder < ApplicationRecord
   field :tag_options, :tags, label: "Tags", hint: "the only words records here may be tagged with"
   field :statuses, :tags, label: "Workflow", ordered: true,
                           hint: "the stages a record moves through, in order — leave it empty for a plain collection"
-  field :capabilities, :tags, options: CAPABILITIES, label: "Capabilities"
   field :view, :select, options: VIEWS, label: "Default view"
   field :visibility, :select, options: %w[team shared], hint: "shared binders are visible to external people too"
   field :description, :markdown
 
   list :statuses, reader: :status_list
   list :tag_options, reader: :tag_vocabulary
-  list :capabilities, reader: :capability_list
 
   belongs_to :org
   has_many :records, -> { order(:position, :id) }, dependent: :destroy
@@ -267,8 +264,6 @@ class Binder < ApplicationRecord
   scope :form_open, -> { where.not(form_at: nil) }
 
   def workflow? = status_list.any?
-  def scheduling? = has?("scheduling")
-  def has?(capability) = capability_list.include?(capability.to_s)
   # A view the binder can't draw falls back to a list.
   def presentation = views.include?(k = ::Binder.view_key(view)) ? k : "list"
   def views = VIEWS.select { |v| (need = VIEW_NEEDS[v]).nil? || public_send(need) }
@@ -293,7 +288,6 @@ class Binder < ApplicationRecord
     self.kind = "general" if kind.blank?
     if new_record?
       suggested = SUGGESTED.fetch(kind, {})
-      self.capabilities = DEFAULT_CAPABILITIES.fetch(kind, []).join(", ") if capabilities.nil?
       self.statuses = suggested[:statuses] if statuses.nil?
       self.view = suggested[:view] if suggested[:view] && !will_save_change_to_view?
     end
@@ -359,7 +353,6 @@ class Record < ApplicationRecord
   field :priority, :select, options: PRIORITIES
   field :assignee_id, :ref, to: "User", label: "Assignee"
   field :tags, :tags
-  field :email, :email, hint: "used by the email capability", client_editable: true
   field :due_on, :date, label: "Due"
   field :slug, hint: "leave blank to generate from the title"
   field :body, :markdown, label: "Description"
@@ -420,15 +413,14 @@ class Record < ApplicationRecord
   }
 
   # The status/tag options a record can take come from its binder, so the form,
-  # the CSV columns and the AI schema are all built per binder.
+  # the CSV columns and the AI schema are all built per binder. Every other
+  # field is on every record: a binder with no workflow is the only thing that
+  # takes one away.
   def self.fields_for(binder)
     fields.filter_map do |f|
       case f.name
       when :status then binder&.workflow? ? f.with(options: binder.status_list) : nil
       when :tags then f.with(options: binder&.tag_vocabulary.presence)
-      when :assignee_id then binder.nil? || binder.has?("assignment") ? f : nil
-      when :due_on then binder.nil? || binder.has?("scheduling") ? f : nil
-      when :email then binder.nil? || binder.has?("email") ? f : nil
       else f
       end
     end
@@ -440,7 +432,7 @@ class Record < ApplicationRecord
   def public_link = "/p/r/#{id}-#{slug}"
   def open? = status.blank? || CLOSED.exclude?(status)
   def history = events
-  def search_text = [Binders::Markdown.plain(body), tags, status, email, source, binder&.name].join(" ")
+  def search_text = [Binders::Markdown.plain(body), tags, status, source, binder&.name].join(" ")
   def kind = binder&.kind || "general"
 
   # The records a set of [binder slug, record slug] pairs names. A pair with no

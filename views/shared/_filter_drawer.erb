@@ -27,7 +27,7 @@
           <input type="search" name="q" value="<%= params[:q] %>" placeholder="Words in a title or body…">
         </label>
 
-        <% if binder.has?("assignment") && m.staff? %>
+        <% if m.staff? %>
           <label class="toggle-chip drawer-toggle">
             <input type="checkbox" name="mine" value="1" <%== "checked" if @filters["mine"] %>><span>Assigned to me</span>
           </label>
@@ -75,7 +75,7 @@
             <label class="drawer-field"><span>Which date</span>
               <select name="date">
                 <% Binders::Actions::DATE_FIELDS.each_key do |d| %>
-                  <% next if d == "due" && !binder.scheduling? %>
+                  
                   <option value="<%= d %>" <%== "selected" if @filters["date"] == d %>><%= { "due" => "Due", "created" => "Created", "updated" => "Updated" }[d] %></option>
                 <% end %>
               </select>

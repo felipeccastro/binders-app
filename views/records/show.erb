@@ -22,11 +22,14 @@
   <%== partial :record_body, record: r %>
 </section>
 
-<%# The list is the section; adding to it is a plus at the end of it, so a
-    record nobody has broken into steps shows one glyph rather than a form. %>
+<%# A record that nobody has broken into steps has no checklist on it at all.
+    The tick in the rail links here, and `:target` is what puts the section on
+    the page — so asking for a checklist costs no round trip and no column in
+    the database. Once there are steps it is simply there, and adding to it is
+    a plus at the end of the list. %>
 <% steps = r.checklist_items.to_a %>
-<% if b.has?("checklist") && (steps.any? || m.staff?) %>
-<section id="checklist" class="sheet" aria-label="Checklist">
+<% if steps.any? || m.staff? %>
+<section id="checklist" class="sheet<%= " when-asked" if steps.empty? %>" aria-label="Checklist">
   <% if steps.any? %>
     <progress-meter style="--p: <%= r.checklist_progress %>%" aria-label="<%= r.checklist_progress %>% complete"><i></i></progress-meter>
     <ul class="checklist">
@@ -44,13 +47,15 @@
     </ul>
   <% end %>
   <% if m.staff? %>
-    <details class="step-add">
-      <summary class="rail-btn" title="<%= steps.any? ? "Add a step" : "Break this into steps" %>">
-        <%== icon :plus %><span class="visually-hidden"><%= steps.any? ? "Add a step" : "Break this into steps" %></span>
+    <%# An empty checklist arrived because somebody asked for one, so its row is
+        already open; a list that exists keeps its row behind the plus. %>
+    <details class="step-add"<%== " open" if steps.empty? %>>
+      <summary class="rail-btn" title="Add a step">
+        <%== icon :plus %><span class="visually-hidden">Add a step</span>
       </summary>
       <form class="inline-form" method="post" action="<%= r.link %>/checklist"><%== csrf_field %>
         <label class="grow"><span class="visually-hidden">Step</span>
-          <input name="title" placeholder="What has to happen?" required></label>
+          <input name="title" placeholder="What has to happen?" required<%== " autofocus" if steps.empty? %>></label>
         <label><span class="visually-hidden">Due</span><input type="date" name="due_on"></label>
         <button class="btn ghost">Add</button>
       </form>
@@ -65,8 +70,6 @@
 
 <%# The talk goes last: the history says what happened, and the thread is where
     it is still being worked out. %>
-<% if b.has?("comments") %>
 <section id="comments" class="sheet" aria-label="Discussion">
   <%== partial :comments, comments: r.comments.includes(:user), record: r %>
 </section>
-<% end %>

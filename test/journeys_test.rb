@@ -16,7 +16,6 @@ class AdminJourneyTest < JourneyTest
     xhr_post "/actions/create_binder", name: "Suppliers", kind: "people"
     assert_includes_text "Created the Suppliers binder"
     suppliers = binder("suppliers")
-    assert_equal %w[comments attachments email], suppliers.capability_list, "the type brings its capabilities"
     assert_empty suppliers.status_list, "a new binder is a plain collection until you add statuses"
 
     # A record, with a Markdown body that embeds an upload.
@@ -43,7 +42,7 @@ class AdminJourneyTest < JourneyTest
     assert_equal %w[in_progress blocked resolved], bug.events.where(kind: "status").reorder(:id).map(&:to_value)
     refute bug.reload.open?, "resolved counts as finished in any binder"
 
-    # The checklist capability.
+    # Breaking it into steps.
     post_form "#{bug.link}/checklist", title: "Reproduce in Safari"
     follow_redirect!
     assert_includes_text "Reproduce in Safari"
@@ -88,11 +87,10 @@ class AdminJourneyTest < JourneyTest
 
   def test_a_binder_without_a_workflow_is_a_plain_collection
     sign_up
-    post_form "/actions/create_binder", name: "Documentation", kind: "docs", tag_options: "guide, procedure, troubleshooting",
-                                        capabilities: "comments, attachments"
+    post_form "/actions/create_binder", name: "Documentation", kind: "docs", tag_options: "guide, procedure, troubleshooting"
     docs = binder("documentation")
     refute docs.workflow?
-    assert_equal %w[list table gallery document], docs.views, "no workflow, no board to draw; no scheduling, no calendar"
+    assert_equal %w[list table calendar gallery document], docs.views, "no workflow, no board to draw"
 
     post_form "/actions/create_record", binder_id: docs.id, title: "Changing your hours", status: "in_progress", tags: "guide"
     follow_redirect!
@@ -115,22 +113,46 @@ class AdminJourneyTest < JourneyTest
     assert_includes_text "must be one of draft, review, published"
   end
 
-  def test_capabilities_gate_the_sections_a_binder_shows
+  # There is nothing to switch on: every record can be assigned, scheduled,
+  # discussed, broken into steps and have files dropped on it. What a record
+  # hasn't got takes up no room on the page, which is a different thing from
+  # the binder refusing it.
+  def test_every_record_can_do_everything
     sign_up
-    post_form "/actions/create_binder", name: "Documentation", kind: "docs", capabilities: "comments, attachments"
-    post_form "/actions/create_record", binder_id: binder("documentation").id, title: "How we onboard"
+    post_form "/actions/create_binder", name: "Documentation", kind: "docs"
+    docs = binder("documentation")
+    post_form "/actions/create_record", binder_id: docs.id, title: "How we onboard"
     follow_redirect!
-    assert_includes_text "Discussion"
-    refute_includes_text "Checklist", "documentation has no checklist capability"
     doc = record("How we onboard")
-    post_form "/actions/assign_record", record_id: doc.id, assignee_id: User.first.id
-    assert_equal 403, last_response.status
-    assert_includes_text "doesn&#39;t use assignment"
 
-    get binder("support").link
+    post_form "/actions/assign_record", record_id: doc.id, assignee_id: User.first.id
+    follow_redirect! while last_response.redirect?
+    assert_equal User.first.id, doc.reload.assignee_id, "a docs binder assigns like any other"
+
+    post_form "/actions/update_record", id: doc.id, due_on: "2027-01-15"
+    assert_equal Date.new(2027, 1, 15), doc.reload.due_on, "and schedules like any other"
+
+    post_form "/actions/add_checklist_item", record_id: doc.id, title: "Ask the team"
+    assert_equal ["Ask the team"], doc.reload.checklist_items.map(&:title)
+
+    post_form "/actions/add_comment", record_id: doc.id, body: "Reads well."
+    assert_equal ["Reads well."], doc.reload.comments.map(&:body)
+  end
+
+  # A checklist is not on a record until somebody asks for one: the tick in the
+  # rail links to it, and the section is `:target`-ed into existence.
+  def test_a_checklist_arrives_when_it_is_asked_for
+    sign_up
     post_form "/actions/create_record", binder_id: binder("support").id, title: "A ticket"
     follow_redirect!
-    assert_includes_text "Checklist"
+    assert_includes_text %(href="#checklist"), "the rail offers one"
+    assert_includes_text %(class="sheet when-asked"), "but it isn't on the page until it is asked for"
+
+    ticket = record("A ticket")
+    post_form "#{ticket.link}/checklist", title: "Reproduce it"
+    follow_redirect!
+    assert_includes_text "Reproduce it"
+    refute_includes_text "when-asked", "once there are steps it is simply there"
   end
 
   def test_csv_dropped_on_the_omnibar_offers_an_import
@@ -1081,7 +1103,7 @@ class TemplateGalleryTest < JourneyTest
     get "/t/catalogue/r/pour-over-kit"
     assert last_response.ok?
     refute_includes_text "data-stage="
-    refute_includes_text "Nobody yet"
+    assert_includes_text "Nobody yet", "every record can be assigned, so the row is there either way"
 
     get "/t/product/r/nope"
     assert_equal 404, last_response.status
@@ -1120,14 +1142,14 @@ class PublicFormTest < JourneyTest
     assert last_response.ok?
     assert_includes_text "Send us"
     assert_includes_text %(name="title")
-    assert_includes_text %(name="email"), "support takes an email, so the form asks for one"
+    refute_includes_text %(name="email"), "a stranger is not asked for an address nobody writes to"
     refute_includes_text %(name="priority"), "a stranger doesn't set the priority"
     refute_includes_text %(name="status"), "or the status"
     refute_includes_text "<omni-bar"
     refute_includes_text "Checkout fails", "and reads nothing the binder holds"
 
     submit(support, { "title" => "The card reader is offline", "body" => "Since **this morning**.",
-                      "email" => "priya@harbor.test", "tags" => ["", "bug"] })
+                      "tags" => ["", "bug"] })
     assert last_response.ok?, html[0, 300]
     assert_includes_text "Thank you"
 
@@ -1136,7 +1158,6 @@ class PublicFormTest < JourneyTest
     assert_equal "triage", sent.status, "it lands at the top of the binder's workflow"
     assert_equal "public form", sent.source
     assert_equal "bug", sent.tags
-    assert_equal "priya@harbor.test", sent.email
     assert_includes Binders::Mailer.deliveries.last.body, "this morning", "the team hears about it"
 
     # The team sees it like any other record.

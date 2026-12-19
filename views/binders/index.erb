@@ -20,7 +20,6 @@
         </span>
       </a>
       <span class="row-side">
-        <% b.capability_list.each do |c| %><tag-chip data-tag="<%= c %>"><%= c.humanize %></tag-chip><% end %>
         <small><%== ago(b.updated_at) %></small>
       </span>
     </div>

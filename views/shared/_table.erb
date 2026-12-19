@@ -18,8 +18,8 @@
         <% if binder.workflow? %><th scope="col">Status</th><% end %>
         <th scope="col">Priority</th>
         <% if binder.tag_vocabulary.any? %><th scope="col">Tags</th><% end %>
-        <% if binder.has?("assignment") %><th scope="col">Assignee</th><% end %>
-        <% if binder.has?("scheduling") %><th scope="col"><%== sort.call("due", "Due") %></th><% end %>
+        <th scope="col">Assignee</th>
+        <th scope="col"><%== sort.call("due", "Due") %></th>
         <th scope="col"><%== sort.call("updated", "Updated") %></th>
       </tr>
     </thead>
@@ -35,8 +35,8 @@
           <% if binder.tag_vocabulary.any? %>
             <td><% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %></td>
           <% end %>
-          <% if binder.has?("assignment") %><td><%= r.assignee&.name || "—" %></td><% end %>
-          <% if binder.has?("scheduling") %><td><%= r.due_on&.strftime("%b %-d, %Y") || "—" %></td><% end %>
+          <td><%= r.assignee&.name || "—" %></td>
+          <td><%= r.due_on&.strftime("%b %-d, %Y") || "—" %></td>
           <td class="muted"><%== ago(r.updated_at) %></td>
         </tr>
       <% end %>

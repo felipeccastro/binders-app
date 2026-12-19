@@ -6,7 +6,10 @@
 
     Every value in the first two bands is the control for itself: there is no
     edit mode on this page, so clicking a status changes the status. Nothing is
-    drawn as a form field until it is hovered or focused. %>
+    drawn as a form field until it is hovered or focused.
+
+    Every record has all of this. A binder without a workflow is the one thing
+    that takes a row away, because then there are no statuses to pick from. %>
 <% r = record %>
 <% b = r.binder %>
 <% pick = m.staff? %>
@@ -87,61 +90,39 @@
     <% end %>
   </div>
 
-  <% if b.has?("assignment") || b.has?("scheduling") %>
-    <div class="facts-band">
-      <% if b.has?("assignment") %>
-        <% if pick %>
-          <a class="fact tap" href="/actions/assign_record?record_id=<%= r.id %>&assignee_id=<%= r.assignee_id %>" data-dialog
-             title="<%= r.assignee ? "Hand this to someone else" : "Hand this to someone" %>">
-            <% if r.assignee %>
-              <span class="avatar mini"><%= r.assignee.initials %></span><%= r.assignee.name %>
-            <% else %>
-              <%== icon :person, size: 14 %><span class="faint">Nobody yet</span>
-            <% end %>
-          </a>
+  <div class="facts-band">
+    <% if pick %>
+      <a class="fact tap" href="/actions/assign_record?record_id=<%= r.id %>&assignee_id=<%= r.assignee_id %>" data-dialog
+         title="<%= r.assignee ? "Hand this to someone else" : "Hand this to someone" %>">
+        <% if r.assignee %>
+          <span class="avatar mini"><%= r.assignee.initials %></span><%= r.assignee.name %>
         <% else %>
-          <p class="fact">
-            <% if r.assignee %><span class="avatar mini"><%= r.assignee.initials %></span><%= r.assignee.name %>
-            <% else %><%== icon :person, size: 14 %><span class="faint">Nobody yet</span><% end %>
-          </p>
+          <%== icon :person, size: 14 %><span class="faint">Nobody yet</span>
         <% end %>
-      <% end %>
-
-      <% if b.has?("scheduling") %>
-        <% late = r.due_on && r.due_on < Date.current && r.open? %>
-        <% if pick %>
-          <form method="post" action="/actions/update_record" class="fact type<%= " late" if late %>">
-            <%== csrf_field %>
-            <input type="hidden" name="id" value="<%= r.id %>">
-            <%== icon :calendar, size: 14 %>
-            <label><span class="visually-hidden">Due date</span>
-              <input type="date" name="due_on" value="<%= r.due_on %>" data-autosubmit title="Due"></label>
-            <noscript><button class="btn ghost small">Set</button></noscript>
-          </form>
-        <% elsif r.due_on %>
-          <p class="fact<%= " late" if late %>" title="Due"><%== icon :calendar, size: 14 %><%= r.due_on.strftime("%b %-d, %Y") %></p>
-        <% end %>
-      <% end %>
-    </div>
-  <% end %>
-
-  <div class="facts-band quiet">
-    <% if b.has?("email") %>
-      <% if pick %>
-        <form method="post" action="/actions/update_record" class="fact type">
-          <%== csrf_field %>
-          <input type="hidden" name="id" value="<%= r.id %>">
-          <%== icon :mail, size: 14 %>
-          <label><span class="visually-hidden">Email address</span>
-            <input type="email" name="email" value="<%= r.email %>" placeholder="No contact address" data-autosubmit title="Contact"></label>
-          <noscript><button class="btn ghost small">Set</button></noscript>
-        </form>
-      <% elsif r.email.present? %>
-        <%# A contact address, not somewhere to write to — so it is not a link. %>
-        <p class="fact" title="Contact"><%== icon :mail, size: 14 %><%= r.email %></p>
-      <% end %>
+      </a>
+    <% else %>
+      <p class="fact">
+        <% if r.assignee %><span class="avatar mini"><%= r.assignee.initials %></span><%= r.assignee.name %>
+        <% else %><%== icon :person, size: 14 %><span class="faint">Nobody yet</span><% end %>
+      </p>
     <% end %>
 
+    <% late = r.due_on && r.due_on < Date.current && r.open? %>
+    <% if pick %>
+      <form method="post" action="/actions/update_record" class="fact type<%= " late" if late %>">
+        <%== csrf_field %>
+        <input type="hidden" name="id" value="<%= r.id %>">
+        <%== icon :calendar, size: 14 %>
+        <label><span class="visually-hidden">Due date</span>
+          <input type="date" name="due_on" value="<%= r.due_on %>" data-autosubmit title="Due"></label>
+        <noscript><button class="btn ghost small">Set</button></noscript>
+      </form>
+    <% elsif r.due_on %>
+      <p class="fact<%= " late" if late %>" title="Due"><%== icon :calendar, size: 14 %><%= r.due_on.strftime("%b %-d, %Y") %></p>
+    <% end %>
+  </div>
+
+  <div class="facts-band quiet">
     <p class="fact" title="Opened"><%== icon :clock, size: 14 %><%== ago(r.created_at) %></p>
 
     <% if r.public? %>

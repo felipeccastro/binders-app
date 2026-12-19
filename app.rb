@@ -241,6 +241,7 @@ class App < Sinatra::Base
       # A record's own glyphs: what it is attached to, who hears about it, who
       # holds it, when it is due, how to write to it, when it started.
       clip: %(<path d="M12.3 7.45 7.4 12.3a2.9 2.9 0 0 1-4.1-4.1l5.6-5.55a1.95 1.95 0 0 1 2.75 2.75l-5.5 5.5a1 1 0 0 1-1.4-1.4l4.85-4.85"/>),
+      check: %(<path d="m2.75 8.6 3.1 3.15 7.4-7.5"/>),
       bell: %(<path d="M8 2.2a3.6 3.6 0 0 0-3.6 3.6v2.3L3.2 10.4h9.6L11.6 8.1V5.8A3.6 3.6 0 0 0 8 2.2Z"/><path d="M6.35 12.1a1.7 1.7 0 0 0 3.3 0"/>),
       person: %(<circle cx="8" cy="5.5" r="2.6"/><path d="M3.4 13.3a4.6 4.6 0 0 1 9.2 0"/>),
       edit: %(<path d="M11.3 2.85 13.15 4.7 5.6 12.25 3 13l.75-2.6Z"/><path d="m10.1 4.05 1.85 1.85"/>),
@@ -806,7 +807,6 @@ class App < Sinatra::Base
   post "/b/:binder/r/:slug/documents" do
     require_login!
     rec = find_record!
-    halt 403, erb(:denied) unless rec.binder.has?("attachments")
     Array(params[:files]).each do |f|
       Attachment.store!(io: f[:tempfile], filename: f[:filename], content_type: f[:type], org: m.org, user: m.user, owner: rec)
     end
