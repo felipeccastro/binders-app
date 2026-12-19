@@ -1439,6 +1439,11 @@ body.drawer-open { overflow: hidden; }
    has to finish before the attribute comes off. See `closePop` and the toggle
    listener. Leaving is slightly quicker than arriving and eased the other way
    round: arriving is worth watching, leaving is not. */
+/* Held at the edge from the click until the animation can start, so the first
+   frame drawn is the first frame of the way in rather than the destination. */
+.drawer-wrap[data-arriving] .drawer { transform: translateY(100%); }
+.drawer-wrap[data-arriving] .drawer-scrim { opacity: 0; }
+
 .drawer-wrap[data-opening] .drawer { animation: sheet-up .24s cubic-bezier(.2, .85, .25, 1); }
 .drawer-wrap[data-opening] .drawer-scrim { animation: fade .18s ease-out; }
 .drawer-wrap[data-closing] .drawer { animation: sheet-down .2s cubic-bezier(.4, 0, .9, .3) forwards; }
@@ -1449,6 +1454,7 @@ body.drawer-open { overflow: hidden; }
    is quietly undone, which is how the drawer ended up sliding up from the
    bottom of a desktop screen. */
 @media (min-width: 640px) {
+  .drawer-wrap[data-arriving] .drawer { transform: translateX(100%); }
   .drawer-wrap[data-opening] .drawer { animation-name: sheet-in; }
   .drawer-wrap[data-closing] .drawer { animation-name: sheet-out; }
 }

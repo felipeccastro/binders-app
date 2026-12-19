@@ -765,6 +765,13 @@ function closePop(d, focus = true) {
 }
 
 document.addEventListener("click", (e) => {
+  // Hold the drawer at the edge it comes in from *before* the browser opens it.
+  // The toggle event is queued rather than fired on the spot, so waiting for it
+  // means the panel has already been painted several frames at its destination
+  // — it appeared, sat there, then jumped back out to slide in.
+  const arriving = e.target.closest("details.drawer-wrap > summary")?.parentElement;
+  if (arriving && !arriving.open) arriving.setAttribute("data-arriving", "");
+
   const inside = e.target.closest("details.pop");
   document.querySelectorAll("details.pop[open]").forEach((d) => { if (d !== inside) closePop(d, false); });
 
@@ -788,21 +795,22 @@ document.addEventListener("toggle", (e) => {
   if (!e.target.matches?.("details.drawer-wrap")) return;
   const wrap = e.target;
   document.body.classList.toggle("drawer-open", wrap.open);
-  if (!wrap.open) return;
+  if (!wrap.open) return wrap.removeAttribute("data-arriving");
 
   wrap.removeAttribute("data-closing");
   wrap.querySelector('input[type="search"]')?.focus();
-  // The way in is started a frame late, on purpose. A <details> doesn't render
-  // what is inside it until it opens, and an animation declared on something
-  // that isn't rendered yet never reaches the screen — the drawer simply
-  // appeared where it was going. Waiting one frame means the panel exists by
-  // the time the animation starts.
+  // The panel has been held at its edge since the click. Letting go of it and
+  // starting the animation in the same frame means the first thing drawn is
+  // the first frame of the way in. A <details> doesn't render what is inside
+  // it until it opens, so the animation can't simply be declared on the panel:
+  // one that starts before its element is rendered never reaches the screen.
   requestAnimationFrame(() => {
     const panel = wrap.querySelector(".drawer");
-    if (!wrap.open || !panel) return;
+    const done = () => wrap.removeAttribute("data-opening");
+    wrap.removeAttribute("data-arriving");
+    if (!wrap.open || !panel) return done();
     wrap.setAttribute("data-opening", "");
     const running = panel.getAnimations().filter((a) => a.playState === "running");
-    const done = () => wrap.removeAttribute("data-opening");
     running.length ? Promise.allSettled(running.map((a) => a.finished)).then(done) : done();
   });
 }, true);
