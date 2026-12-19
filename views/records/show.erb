@@ -20,30 +20,10 @@
   <% end %>
 
   <%== partial :record_body, record: r %>
-
-  <%# Letting somebody outside the team in is rare and deliberate, so it is one
-      quiet line until it is asked for. %>
-  <% if m.admin? && b.visibility == "shared" %>
-    <% guest = r.memberships.includes(:user).first %>
-    <% if guest %>
-      <p class="portal-access">Guest access: <strong><%= guest.user.email %></strong><%= " · turned off" unless guest.active? %></p>
-    <% else %>
-      <details class="portal-access">
-        <summary>Invite a guest</summary>
-        <form method="post" action="<%= r.link %>/invite" class="inline-form">
-          <%== csrf_field %>
-          <label class="grow"><span class="visually-hidden">Their email</span>
-            <input type="email" name="email" value="<%= r.email %>" placeholder="their email" required></label>
-          <button class="btn ghost">Send invite</button>
-        </form>
-        <small class="hint">They'll see this record and everything linked to it — nothing else.</small>
-      </details>
-    <% end %>
-  <% end %>
 </section>
 
-<%# A checklist with nothing on it is one line asking for the first step, not a
-    form: the date and the button only earn their place once there is a list. %>
+<%# The list is the section; adding to it is a plus at the end of it, so a
+    record nobody has broken into steps shows one glyph rather than a form. %>
 <% steps = r.checklist_items.to_a %>
 <% if b.has?("checklist") && (steps.any? || m.staff?) %>
 <section id="checklist" class="sheet" aria-label="Checklist">
@@ -64,24 +44,29 @@
     </ul>
   <% end %>
   <% if m.staff? %>
-    <form class="inline-form step-form" method="post" action="<%= r.link %>/checklist"><%== csrf_field %>
-      <label class="grow"><span class="visually-hidden">Step</span>
-        <input name="title" placeholder="<%= steps.any? ? "Add a step" : "Break this into steps" %>" required></label>
-      <% if steps.any? %>
+    <details class="step-add">
+      <summary class="rail-btn" title="<%= steps.any? ? "Add a step" : "Break this into steps" %>">
+        <%== icon :plus %><span class="visually-hidden"><%= steps.any? ? "Add a step" : "Break this into steps" %></span>
+      </summary>
+      <form class="inline-form" method="post" action="<%= r.link %>/checklist"><%== csrf_field %>
+        <label class="grow"><span class="visually-hidden">Step</span>
+          <input name="title" placeholder="What has to happen?" required></label>
         <label><span class="visually-hidden">Due</span><input type="date" name="due_on"></label>
         <button class="btn ghost">Add</button>
-      <% end %>
-    </form>
+      </form>
+    </details>
   <% end %>
-</section>
-<% end %>
-
-<% if b.has?("comments") %>
-<section id="comments" class="sheet" aria-label="Discussion">
-  <%== partial :comments, comments: r.comments.includes(:user), record: r %>
 </section>
 <% end %>
 
 <section id="history" class="sheet" aria-label="History">
   <%== partial :timeline, events: (m.guest? ? r.events.where(kind: %w[created status]) : r.events).includes(:user), record: r %>
 </section>
+
+<%# The talk goes last: the history says what happened, and the thread is where
+    it is still being worked out. %>
+<% if b.has?("comments") %>
+<section id="comments" class="sheet" aria-label="Discussion">
+  <%== partial :comments, comments: r.comments.includes(:user), record: r %>
+</section>
+<% end %>

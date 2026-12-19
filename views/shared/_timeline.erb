@@ -1,6 +1,6 @@
-<% if events.empty? %>
-  <p class="empty">No history yet.</p>
-<% else %>
+<%# The trail the record left behind. Nothing is written here by hand: every
+    line is something that actually happened to the record. %>
+<% unless events.empty? %>
 <ol class="timeline">
   <% events.each do |e| %>
     <li data-kind="<%= e.kind %>">
@@ -16,11 +16,4 @@
     </li>
   <% end %>
 </ol>
-<% end %>
-<% if m.staff? %>
-<form class="inline-form" method="post" action="<%= record.link %>/notes">
-  <%== csrf_field %>
-  <label class="grow"><span class="visually-hidden">Note</span><input name="note" placeholder="Add a note to the history" required></label>
-  <button class="btn ghost">Add note</button>
-</form>
 <% end %>

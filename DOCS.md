@@ -439,7 +439,6 @@ options, checks required fields, and runs the body in a transaction.
 | `add_checklist_item` | admin, member | record_id*, title*, due_on |
 | `link_records` | admin, member | record_id*, linked_record_id* |
 | `unlink_records` | admin, member | record_id*, linked_record_id* |
-| `add_note` | admin, member | record_id*, note* |
 | `add_comment` | admin, member, guest | record_id*, body* |
 | `invite_member` | admin | name*, email*, role* |
 | `invite_guest` | admin | record_id*, email*, name |
@@ -465,7 +464,9 @@ Notes on the ones that do more than they say:
 - **`add_comment`** tells the assignee and the subscribers, never the whole
   team.
 - **`invite_guest`** requires a `shared` binder; the guest's membership points
-  at that record.
+  at that record. There is no button for it on a record — letting somebody
+  outside the company in is rare and deliberate, so it is asked for through the
+  command bar like any other verb.
 
 Context matters: a record's statuses and tags come from its binder, so
 `action.fields(binder)` is what a form or a validation uses. `context_for`
@@ -758,10 +759,8 @@ both call `Binders::Mentions.record!`.
 | GET | `/b/:binder/r/:slug` | login |
 | GET | `/b/:binder/r/:slug/edit` | login |
 | POST | `/b/:binder/r/:slug/delete` | admin |
-| POST | `/b/:binder/r/:slug/notes` | staff |
 | POST | `/b/:binder/r/:slug/text` | login — the name and description, saved as they are typed |
 | POST | `/b/:binder/r/:slug/comments`, `/documents`, `/checklist`, `/subscription` | login |
-| POST | `/b/:binder/r/:slug/invite` | admin |
 | GET | `/r/:slug` | login — the address records used to have, 301 to the one above |
 | POST | `/attachments/:id/delete`, `/checklist/:id/toggle` | staff |
 | GET | `/settings` | login |

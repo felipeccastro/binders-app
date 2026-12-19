@@ -411,13 +411,6 @@ module Binders
       Result.ok("Unlinked #{b.title}", record: a)
     end
 
-    define :add_note, title: "Add note", description: "Write a note into a record's history",
-                      params: -> { [field(:record_id, :ref, to: "Record", label: "Record", required: true), field(:note, :text, required: true)] } do |m, p|
-      r = ::Record.visible_to(m).find(p[:record_id])
-      r.log_event("note", note: p[:note])
-      Result.ok("Note added to #{r.to_label}", record: r, link: "#{r.link}#history")
-    end
-
     define :add_comment, title: "Comment", description: "Add a comment to a record's discussion", roles: Membership::ROLES,
                          params: -> { [field(:record_id, :ref, to: "Record", label: "Record", required: true), field(:body, :text, label: "Comment", required: true)] } do |m, p|
       r = ::Record.visible_to(m).find(p[:record_id])

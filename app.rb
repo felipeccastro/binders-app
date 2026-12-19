@@ -776,13 +776,6 @@ class App < Sinatra::Base
     redirect back
   end
 
-  post "/b/:binder/r/:slug/notes" do
-    require_staff!
-    rec = find_record!
-    Binders::Actions.run(:add_note, m, "record_id" => rec.id, "note" => params[:note])
-    redirect "#{rec.link}#history"
-  end
-
   post "/b/:binder/r/:slug/comments" do
     require_login!
     rec = find_record!
@@ -853,18 +846,8 @@ class App < Sinatra::Base
     redirect rec.link
   end
 
-  # Emails an existing contact on a record an invite to sign in as a guest.
-  post "/b/:binder/r/:slug/invite" do
-    require_admin!
-    rec = find_record!
-    email = params[:email].presence || rec.email
-    Binders::Actions.run(:invite_guest, m, "record_id" => rec.id, "email" => email, "name" => params[:name])
-    notice! "Invite emailed to #{email}"
-    redirect rec.link
-  rescue ArgumentError => e
-    notice! e.message
-    redirect rec.link
-  end
+  # Inviting a guest has no button on a record: it is rare, deliberate, and
+  # asked for through the command bar like any other verb (`invite_guest`).
 
   # Records used to be addressed as `/r/:slug` alone. Links written then — in a
   # description, an email, someone's bookmarks — still land.

@@ -907,6 +907,12 @@ document.addEventListener("change", (e) => {
   if (e.target.matches("[data-autosubmit]")) e.target.form.requestSubmit();
 });
 
+// Reaching for the plus on a checklist means you are about to type a step, so
+// the caret is already there. `toggle` doesn't bubble — hence the capture.
+document.addEventListener("toggle", (e) => {
+  if (e.target.matches(".step-add[open]")) e.target.querySelector('input[name="title"]')?.focus();
+}, true);
+
 document.addEventListener("submit", (e) => {
   const form = e.target;
   if (form.dataset.confirm && !confirm(form.dataset.confirm)) { e.preventDefault(); return; }

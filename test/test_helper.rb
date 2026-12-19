@@ -67,10 +67,11 @@ class JourneyTest < Minitest::Test
     invite_token(email)
   end
 
-  # Invites a guest from a record page, the way an admin would.
+  # Invites a guest the way an admin does it: there is no button on a record,
+  # so the verb is asked for through the command bar like any other.
   def invite_guest(record, email)
     get record.link
-    post_form("#{record.link}/invite", email: email)
+    post_form("/actions/invite_guest", record_id: record.id, email: email)
     follow_redirect! while last_response.redirect?
     invite_token(email)
   end

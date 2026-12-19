@@ -674,10 +674,16 @@ live-text[data-error]::after {
 .agent-card, .person { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
 .agent-card p, .person p { margin: 0; }
 .roles { display: flex; flex-wrap: wrap; gap: 6px; }
-.portal-access { margin: 22px 0 0; color: var(--muted); font-size: var(--fs-sm); }
-details.portal-access > summary { width: max-content; cursor: pointer; font-size: var(--fs-xs); }
-details.portal-access > summary:hover { color: var(--text); }
-details.portal-access[open] > summary { margin-bottom: 2px; }
+/* Adding a step is a plus at the end of the list, not a form sitting open
+   under it: a record nobody has broken down shows one glyph and nothing else.
+   The glyph turns into the row it opens, so the plus is where the row lands. */
+.step-add { width: max-content; }
+.step-add[open] { width: 100%; } /* the row needs the line the glyph didn't */
+.step-add > summary { list-style: none; }
+.step-add > summary::-webkit-details-marker { display: none; }
+.step-add[open] > summary { display: none; }
+.step-add .inline-form { margin: 0; }
+.checklist + .step-add { margin-top: 8px; }
 
 /* ── Forms & buttons ─────────────────────────────────────────────────── */
 
