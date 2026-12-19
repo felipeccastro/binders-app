@@ -371,9 +371,15 @@ class LiveText extends HTMLElement {
     if (!this.getAttribute("role")) this.setAttribute("role", "textbox");
     if (this.rich) this.setAttribute("aria-multiline", "true");
     this.setAttribute("aria-label", this.dataset.empty || "Edit");
+    // Two ways to be the editor for something. On a record it saves itself to
+    // `data-url` as you type. In a form there is no record yet, so it writes
+    // what it holds into the hidden input named by `data-for` and the form
+    // carries it on submit.
+    this.url = this.dataset.url;
+    this.mirror = this.dataset.for && document.getElementById(this.dataset.for);
     this.last = this.read();
 
-    this.addEventListener("input", () => { this.tidy(); this.later(); });
+    this.addEventListener("input", () => { this.tidy(); this.mirror ? this.mirrorValue() : this.later(); });
     this.addEventListener("blur", () => { formatBar.hide(); this.save(); });
     this.addEventListener("paste", (e) => this.onPaste(e));
     this.addEventListener("keydown", (e) => this.onKey(e));
@@ -414,6 +420,21 @@ class LiveText extends HTMLElement {
     if (!this.querySelector("img") && !this.textContent.trim() && this.innerHTML) this.innerHTML = "";
   }
 
+  mirrorValue() { this.mirror.value = this.read(); }
+
+  // Replaces what is written with Markdown, rendered. Used when picking a tag
+  // on a new record brings that tag's template forward.
+  async setMarkdown(markdown) {
+    const body = new FormData();
+    body.append("text", markdown);
+    body.append("authenticity_token", csrf());
+    const res = await request("/markdown", { method: "POST", body });
+    this.innerHTML = res.ok ? await res.text() : "";
+    this.tidy();
+    if (this.rich) this.atoms();
+    if (this.mirror) this.mirrorValue();
+  }
+
   later() {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.save(), 1200);
@@ -421,6 +442,7 @@ class LiveText extends HTMLElement {
 
   async save() {
     clearTimeout(this.timer);
+    if (!this.url) return; // a form carries its own value; there is nothing to save to yet
     const value = this.read();
     if (value === this.last) return;
     const body = new FormData();
@@ -428,7 +450,7 @@ class LiveText extends HTMLElement {
     body.append("authenticity_token", csrf());
     this.setAttribute("data-saving", "");
     try {
-      const res = await request(this.dataset.url, { method: "POST", body });
+      const res = await request(this.url, { method: "POST", body });
       if (!res.ok) throw new Error((await res.text()) || "Not saved");
       this.last = value;
       this.removeAttribute("data-error");
@@ -464,11 +486,11 @@ customElements.define("live-text", LiveText);
 // Leaving the page mid-sentence shouldn't lose the sentence.
 addEventListener("beforeunload", () => {
   document.querySelectorAll("live-text").forEach((el) => {
-    if (!el.wired || el.read() === el.last) return;
+    if (!el.wired || !el.url || el.read() === el.last) return;
     const body = new FormData();
     body.append(el.dataset.field, el.read());
     body.append("authenticity_token", csrf());
-    navigator.sendBeacon?.(el.dataset.url, body);
+    navigator.sendBeacon?.(el.url, body);
   });
 });
 
@@ -973,15 +995,19 @@ function meterFor(li) {
 document.addEventListener("change", async (e) => {
   const form = e.target.closest("form[data-templates]");
   if (!form || !e.target.closest('[data-type="tags"]')) return;
-  const area = form.querySelector("md-editor textarea");
-  if (!area || (area.value.trim() && area.value !== form.dataset.filled)) return;
+  // The description is a <live-text> writing into a hidden input, or a plain
+  // textarea where the form isn't the record-shaped one.
+  const live = form.querySelector("live-text[data-for]");
+  const area = live ? document.getElementById(live.dataset.for) : form.querySelector("md-editor textarea");
+  const untouched = () => !area.value.trim() || area.value === form.dataset.filled;
+  if (!area || !untouched()) return;
   const field = e.target.closest('[data-type="tags"]');
   const checked = [...field.querySelectorAll("input[type=checkbox]:checked")].map((i) => i.value);
   const tags = checked.length ? checked : (field.querySelector("input:not([type=hidden])")?.value || "").split(",");
   const list = tags.map((t) => t.trim()).filter(Boolean);
   const res = await request(`${form.dataset.templates}?tag=${encodeURIComponent(list.join(","))}`);
   const body = res.ok ? await res.text() : "";
-  if (area.value.trim() && area.value !== form.dataset.filled) return;   // typed while we asked
-  area.value = body;
+  if (!untouched()) return;   // typed while we asked
+  if (live) await live.setMarkdown(body); else area.value = body;
   form.dataset.filled = body;
 });

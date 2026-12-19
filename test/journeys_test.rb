@@ -224,6 +224,35 @@ class AdminJourneyTest < JourneyTest
     assert last_response.ok?
   end
 
+  # A form about a record is laid out as the record it will be: the name at the
+  # size it will be read at, the description as the thing you type in, and the
+  # rest as one row of values. Nobody is asked for a slug.
+  def test_writing_a_record_is_laid_out_as_the_record
+    sign_up
+    xhr_get "/b/support/new"
+    assert_includes_text %(class="record-form composing)
+    assert_includes_text %(class="compose-title"), "the name is the big field, not a labelled box"
+    assert_includes_text %(<live-text class="prose compose-body"), "and the description is typed, not previewed"
+    assert_includes_text %(<input type="hidden" name="body"), "which the form carries on submit"
+    refute_includes_text "md-editor", "no write/preview tabs"
+    refute_includes_text %(name="slug"), "a slug is worked out from the title"
+    assert_includes_text %(class="compose-row"), "everything else is one row"
+    assert_includes_text "Add to Support", "and the button says what it does"
+
+    post_form "/actions/create_record", binder_id: binder("support").id,
+                                        title: "Card reader offline", body: "Since this morning.", priority: "high"
+    follow_redirect! while last_response.redirect?
+    made = record("Card reader offline")
+    assert_equal "card-reader-offline", made.slug, "derived, never asked for"
+    assert_equal "Since this morning.", made.body
+
+    # Editing one is the same shape, prefilled.
+    xhr_get "#{made.link}/edit"
+    assert_includes_text %(class="compose-title")
+    assert_includes_text %(value="Card reader offline")
+    assert_includes_text "Save changes"
+  end
+
   def test_edit_forms_load_as_dialog_fragments
     sign_up
     post_form "/actions/create_record", binder_id: binder("clients").id, title: "Harbor"

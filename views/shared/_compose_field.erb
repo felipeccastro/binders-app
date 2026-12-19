@@ -1,0 +1,96 @@
+<%# One property of the record being written, as a chip in the row under the
+    description. The same bargain the record's own panel makes: show the value,
+    not a labelled box, and draw an edge only when it is reached for. The label
+    is there for a screen reader and as the title on hover; the glyph is what
+    the eye reads. %>
+<% id = "c-#{f.name}-#{SecureRandom.hex(3)}" %>
+<% options = Array(f.options) %>
+<% glyph = { assignee_id: :person, due_on: :calendar,
+             tags: :tag, binder_id: :list, email: :mail }[f.name] %>
+<div class="prop-field" data-type="<%= f.type %>" data-name="<%= f.name %>">
+  <% case f.type %>
+  <% when :tags %>
+    <%# Tags are a set, so they get a menu rather than a control that can only
+        hold one thing. The summary says how many are on. %>
+    <% chosen = value.to_s.split(",").map(&:strip).reject(&:blank?) %>
+    <details class="pop">
+      <summary class="prop" title="<%= f.label %>">
+        <%== icon glyph, size: 14 %>
+        <% if chosen.any? %>
+          <% chosen.first(2).each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+          <% if chosen.size > 2 %><span class="prop-more">+<%= chosen.size - 2 %></span><% end %>
+        <% else %>
+          <span class="faint"><%= f.label %></span>
+        <% end %>
+        <%== icon :chevron, size: 11 %>
+      </summary>
+      <div class="pop-panel wide">
+        <p class="pop-label"><%= f.label %></p>
+        <% if options.any? %>
+          <fieldset class="chips">
+            <legend class="visually-hidden"><%= f.label %></legend>
+            <input type="hidden" name="<%= f.name %>[]" value="">
+            <% options.each do |o| %>
+              <label class="chip" data-tag="<%= o %>"><input type="checkbox" name="<%= f.name %>[]" value="<%= o %>" <%== "checked" if chosen.include?(o) %>><span><%= o.humanize %></span></label>
+            <% end %>
+          </fieldset>
+        <% else %>
+          <div class="pop-tags">
+            <token-field data-placeholder="Add a tag…">
+              <input id="<%= id %>" name="<%= f.name %>" value="<%= value %>" placeholder="comma, separated">
+            </token-field>
+          </div>
+        <% end %>
+      </div>
+    </details>
+
+  <% when :ref %>
+    <label class="prop pick-face" title="<%= f.label %>">
+      <span class="visually-hidden"><%= f.label %></span>
+      <select id="<%= id %>" name="<%= f.name %>" <%== "required" if f.required %>>
+        <option value="">—</option>
+        <% ref_options(f, value).each do |r| %><option value="<%= r.id %>" <%== "selected" if value.to_s == r.id.to_s %>><%= r.to_label %></option><% end %>
+      </select>
+      <span class="prop-value" aria-hidden="true">
+        <%== icon glyph, size: 14 %>
+        <% picked = ref_options(f, value).find { value.to_s == _1.id.to_s } %>
+        <span class="<%= "faint" unless picked %>"><%= picked&.to_label || f.label %></span>
+        <%== icon :chevron, size: 11 %>
+      </span>
+    </label>
+
+  <% when :select %>
+    <%# What the record is going to get anyway, shown as what it is going to get:
+        a new record starts at the top of its binder's workflow, at normal. %>
+    <% value = "normal" if value.blank? && f.name == :priority %>
+    <% value = options.first if value.blank? && f.name == :status %>
+    <label class="prop pick-face" title="<%= f.label %>">
+      <span class="visually-hidden"><%= f.label %></span>
+      <select id="<%= id %>" name="<%= f.name %>" <%== "required" if f.required %>>
+        <% unless f.required %><option value="">—</option><% end %>
+        <% options.each do |o| %><option value="<%= o %>" <%== "selected" if value.to_s == o %>><%= o.humanize %></option><% end %>
+      </select>
+      <span class="prop-value" aria-hidden="true">
+        <% if f.name == :status && value.present? %><%== status_pill(value, binder: locals[:binder]) %>
+        <% elsif f.name == :priority %><%== status_pill(value, "priority") %>
+        <% else %><%== icon glyph || :select, size: 14 %><span class="<%= "faint" if value.blank? %>"><%= value.presence&.humanize || f.label %></span><% end %>
+        <%== icon :chevron, size: 11 %>
+      </span>
+    </label>
+
+  <% when :date %>
+    <label class="prop typed" title="<%= f.label %>">
+      <span class="visually-hidden"><%= f.label %></span>
+      <%== icon glyph, size: 14 %>
+      <input type="date" id="<%= id %>" name="<%= f.name %>" value="<%= value %>">
+    </label>
+
+  <% else %>
+    <label class="prop typed" title="<%= f.label %>">
+      <span class="visually-hidden"><%= f.label %></span>
+      <%== icon glyph || :list, size: 14 %>
+      <input type="<%= { email: "email", tel: "tel", url: "text" }.fetch(f.type, "text") %>" id="<%= id %>"
+             name="<%= f.name %>" value="<%= value %>" placeholder="<%= f.label %>" <%== "required" if f.required %>>
+    </label>
+  <% end %>
+</div>

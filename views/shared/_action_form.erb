@@ -6,16 +6,25 @@
 <%# A caller can leave a field off the form; the action still takes it, so what
     isn't asked for simply stays as it was. %>
 <% fields = fields.reject { |f| locals[:except].map(&:to_sym).include?(f.name) } if locals[:except] %>
+<%# A slug is worked out from the title and nobody should have to think about
+    it. The action still takes one, so a CSV import can match on it. %>
+<% fields = fields.reject { |f| f.name == :slug } %>
 <% hidden = %w[id] + (prefill["binder_id"].present? ? %w[binder_id] : []) %>
 <%# Picking a tag on a new record fills an empty description from that tag's
     template. The server applies it again on create, so this is a preview of
     what is going to happen rather than the thing itself. %>
 <% templates = binder && action.name == :create_record && binder.templates.any? ? "#{binder.link}/template" : nil %>
-<form class="record-form" method="post" action="<%= action.path %>" <%== "data-inline" if locals[:inline] %>
+<% composing = %i[title body].all? { |n| fields.any? { _1.name == n } } %>
+<form class="record-form<%= " composing" if composing %>" method="post" action="<%= action.path %>"
+      <%== %(data-kind="#{binder.kind}") if binder %> <%== "data-inline" if locals[:inline] %>
       <%== %(data-templates="#{templates}") if templates %>>
   <%== csrf_field %>
   <header>
-    <h2 class="block-title"><%= locals[:title] || action.title %></h2>
+    <%# When the form is the record it is about to make, the binder it lands in
+        is the context worth showing; the name of the thing is the big field
+        below, not a heading repeating the button. %>
+    <% if composing && binder %><a class="crumb" href="<%= binder.link %>"><%= binder.name %></a><% end %>
+    <h2 class="block-title<%= " visually-hidden" if composing && binder %>"><%= locals[:title] || action.title %></h2>
     <% if locals[:note].present? %><p class="hint"><%= note %></p><% end %>
   </header>
   <% if locals[:error] %><p class="form-error" role="alert"><%= error %></p><% end %>
@@ -26,6 +35,36 @@
   <%# A long form reads better in named parts, so a caller can hand over the
       groups to draw it in. Anything it doesn't name follows at the end, which
       is also the whole form when nobody asked for groups. %>
+  <%# A form that is about a record is laid out as the record it will be: the
+      name at the size it will be read at, the description under it with room to
+      write in, and everything else as one quiet row of values underneath. Any
+      other form stays a grid of labelled fields. %>
+  <% if composing %>
+    <% title_field = shown.find { _1.name == :title } %>
+    <% body_field = shown.find { _1.name == :body } %>
+    <% body_id = "body-#{SecureRandom.hex(3)}" %>
+    <div class="compose">
+      <label class="visually-hidden" for="compose-title">Name</label>
+      <input class="compose-title" id="compose-title" name="title" value="<%= prefill["title"] %>"
+             placeholder="Name this <%= binder&.unit || "record" %>" required autocomplete="off"
+             <%== "autofocus" if prefill["title"].blank? %>>
+
+      <input type="hidden" name="body" id="<%= body_id %>" value="<%= prefill["body"] %>">
+      <live-text class="prose compose-body" data-rich="1" data-for="<%= body_id %>"
+                 data-empty="Write what this is. Paste another record's link to relate the two."><%== md(prefill["body"]) %></live-text>
+      <noscript>
+        <label class="compose-plain">Description
+          <textarea name="body" rows="8" placeholder="Markdown welcome"><%= prefill["body"] %></textarea></label>
+      </noscript>
+
+      <% row = shown - [title_field, body_field] %>
+      <% if row.any? %>
+        <div class="compose-row">
+          <% row.each do |f| %><%== partial :compose_field, f:, value: prefill[f.name.to_s], binder: binder %><% end %>
+        </div>
+      <% end %>
+    </div>
+  <% else %>
   <% blocks = Array(locals[:groups]).filter_map { |heading, names|
        g = names.filter_map { |n| shown.find { _1.name == n.to_sym } }
        [heading, g] unless g.empty? } %>
@@ -43,8 +82,9 @@
       <% rest.each do |f| %><%== partial :field, f:, value: prefill[f.name.to_s] %><% end %>
     </div>
   <% end %>
+  <% end %>
   <footer class="form-actions">
-    <button class="btn primary" type="submit"><%= locals[:title] || action.title %></button>
+    <button class="btn primary" type="submit"><%= composing && binder ? (action.name == :create_record ? "Add to #{binder.name}" : "Save changes") : (locals[:title] || action.title) %></button>
     <% unless locals[:inline] %><a class="btn ghost" href="javascript:history.back()">Cancel</a><% end %>
   </footer>
 </form>

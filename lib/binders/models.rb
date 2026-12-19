@@ -354,7 +354,7 @@ class Record < ApplicationRecord
   field :assignee_id, :ref, to: "User", label: "Assignee"
   field :tags, :tags
   field :due_on, :date, label: "Due"
-  field :slug, hint: "leave blank to generate from the title"
+  field :slug, hint: "worked out from the title; only a CSV import sets one"
   field :body, :markdown, label: "Description"
 
   belongs_to :org

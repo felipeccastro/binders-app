@@ -209,7 +209,7 @@ has no statuses to pick from.
 | `assignee_id` | ref → User | only with `assignment` |
 | `tags` | tags | held to the binder's vocabulary |
 | `due_on` | date | only with `scheduling` |
-| `slug` | string | generated from the title; unique **per binder**, which is why a record is addressed as `/b/:binder/r/:record` |
+| `slug` | string | worked out from the title and never asked for on a form; unique **per binder**, which is why a record is addressed as `/b/:binder/r/:record` |
 | `body` | markdown | the description. Also where relationships live (below) |
 
 Also: `source` (provenance — `public form`, or an import's filename),
@@ -781,8 +781,8 @@ to plain forms and links when JavaScript is off.
 | Element | Does |
 |---|---|
 | `<omni-bar>` | search-as-you-type, commands rendered inline, file drop, collapse, ⌘K |
-| `<md-editor>` | Markdown write/preview with image drop and paste, in dialogs and forms |
-| `<live-text>` | text edited where it is read — a record's name and description. See below |
+| `<md-editor>` | Markdown write/preview with image drop and paste. Only on the forms that aren't about a record: a binder's description, a tag's template |
+| `<live-text>` | text edited where it is read — a record's name and description, on the page and in the form that makes one. See below |
 | `<tab-nav>` | section nav, highlighting what you're reading (settings) |
 | `<kanban-board>`, `<record-list>` | drag and drop (mouse and touch) |
 | `<bulk-bar>` | select-all and a live count for bulk operations |
@@ -794,10 +794,32 @@ editor. `data-rich` turns on bold, italic, lists and quotes — from ⌘B/⌘I a
 from a format bar that appears over a selection — so nobody has to know
 Markdown. Markdown is still what gets stored: `mdBlocks`/`mdInline` in lib.js
 turn the rendered HTML back into it on the way out, so search, exports, the AI
-and published pages read exactly what they always did. Saves are debounced,
-flushed on blur, and flushed again with `sendBeacon` on unload. Without
-JavaScript the page offers the record's own form at `/b/:binder/r/:slug/edit`
-instead.
+and published pages read exactly what they always did. Without JavaScript the
+page offers the record's own form at `/b/:binder/r/:slug/edit` instead.
+
+It has two ways of being the editor for something, and the difference is which
+attribute it carries. On a record it saves itself to `data-url` as you type:
+debounced, flushed on blur, and flushed again with `sendBeacon` on unload. In a
+form there is no record to save to yet, so `data-for` names a hidden input and
+it writes what it holds into that; the form carries it on submit.
+
+### Writing a record
+
+The form that makes a record, and the form that edits one, are laid out as the
+record itself: the name at the size it will be read at, the description under it
+as the thing you type in, and every other field as one row of values beneath a
+hairline. `_action_form.erb` picks that shape whenever the field set has both a
+title and a body, so the new-record dialog, the edit dialog and the omnibar's
+prefilled form all get it; every other form stays a grid of labelled fields.
+
+The row is `_compose_field.erb`: one property per chip, showing the value rather
+than a labelled box, with a select laid invisibly over it. It is the record
+panel's vocabulary compressed into a line, so what you fill in looks like what
+you are about to get. A new record shows the status and priority it is going to
+be given rather than looking empty.
+
+Nobody is asked for a slug — it is worked out from the title. The action still
+takes one, so a CSV import can match on it.
 
 Small behaviours ride on delegated listeners: `data-dialog` opens a link's form
 in a `<dialog>`, `data-autosubmit` submits a filter on change, `data-confirm`
