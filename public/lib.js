@@ -945,9 +945,25 @@ document.addEventListener("submit", (e) => {
       if (!res.ok) return form.submit();
       li.classList.toggle("done");
       btn.setAttribute("aria-pressed", String(li.classList.contains("done")));
+      meterFor(li);
     });
   }
 });
+
+// The bar over a checklist is the list said as one number, so it moves when the
+// list does rather than waiting for the next page load. Floor, like the server,
+// so a refresh doesn't shift it.
+function meterFor(li) {
+  const list = li.closest(".checklist");
+  const meter = list?.parentElement.querySelector("progress-meter");
+  if (!meter) return;
+  const items = list.querySelectorAll("li");
+  if (!items.length) return;
+  const done = list.querySelectorAll("li.done").length;
+  const percent = Math.floor((100 * done) / items.length);
+  meter.style.setProperty("--p", `${percent}%`);
+  meter.setAttribute("aria-label", `${percent}% complete`);
+}
 
 // ── Tag templates ─────────────────────────────────────────────────────────
 //    Picking a tag on a new record fills the description from that tag's

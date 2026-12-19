@@ -585,7 +585,12 @@ progress-meter i { display: block; height: 100%; width: var(--p); background: va
    go of a file anywhere over it attaches the file: that is the one loud moment
    on the page, so it is the only place the neon is spent. */
 
-.body-wrap { max-width: 70ch; }
+/* The description takes the column it is in, right up to the panel: the clip
+   belongs at the edge of the page, not hanging in the middle of it. The 68ch
+   measure the rest of the app reads at is the panel's job to enforce here —
+   the column is already about that wide once the panel has had its share. */
+.body-wrap { max-width: none; }
+.body-bed > .prose { max-width: none; }
 .body-bed {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px;
   align-items: start; padding: 10px 12px; margin: -10px 0 0 -12px; border-radius: var(--r-lg);

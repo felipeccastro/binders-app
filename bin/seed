@@ -42,13 +42,20 @@ ActiveRecord::Base.transaction do
     r
   end
 
+  # A single newline is a line break in Markdown, so a description wrapped to fit
+  # this file would keep that wrapping on the page — which is not what anyone
+  # typing into the description would get. Paragraphs are run back together;
+  # headings, lists and quotes keep the lines they were written on.
+  flow = lambda do |text|
+    text.split(/\n{2,}/).map { _1.match?(/\A\s*(#|[-*]\s|\d+[.)]\s|>)/) ? _1 : _1.gsub("\n", " ").squeeze(" ").strip }
+        .join("\n\n")
+  end
+
   # ── Clients ───────────────────────────────────────────────────────────────
   harbor = make.call(clients, "Harbor Coffee Co.", status: "active", assignee: team[:ana], tags: "customer",
-                    
                      body: "Three-location roaster refreshing packaging and site.\n\n" \
                            "- **Contact** Priya Shah\n- **Phone** +1 555 0188\n- **Site** harbor.test")
   fieldnote = make.call(clients, "Fieldnote Legal", status: "active", assignee: team[:riley], tags: "customer",
-                       
                         body: "Boutique firm with a calmer new website and intake forms.\n\n- **Contact** Dan Morris")
   juniper = make.call(clients, "Juniper Clinics", status: "proposal", assignee: team[:ana], tags: "prospect",
                       body: "Regional clinics evaluating a patient comms overhaul.")
@@ -87,7 +94,7 @@ ActiveRecord::Base.transaction do
   # like: headings, a list, a quote, and relations named mid-sentence.
   safari = make.call(engineering, "Safari sends an empty payment token", status: "in_progress", assignee: team[:kai],
                      priority: "urgent", tags: "bug",
-                     body: <<~MD)
+                     body: flow.call(<<~MD))
                        Third-party checkout drops the payment token when Safari blocks third-party
                        storage. Reported as #{tickets[0].link}, and it is the cause behind
                        #{tickets[6].link} as well.
@@ -142,7 +149,7 @@ ActiveRecord::Base.transaction do
             body: "Start with the browser. Safari with cross-site tracking prevention is the usual cause — " \
                   "see #{safari.link} for what is actually going wrong.")
   make.call(engineering, "How we onboard a new client", tags: "docs",
-            body: <<~MD)
+            body: flow.call(<<~MD))
               Five steps, in order. Nobody skips the kickoff call, however small the job looks.
 
               ## 1. Kickoff call
