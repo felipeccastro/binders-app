@@ -253,6 +253,53 @@ class AdminJourneyTest < JourneyTest
     assert_includes_text "Save changes"
   end
 
+  # A new binder is a name and what it is for. Its tags, its workflow, how it
+  # opens and who sees it are settings, and settings have a page of their own.
+  def test_a_new_binder_asks_for_a_name_and_what_it_is_for
+    sign_up
+    xhr_get "/binders/new"
+    assert_includes_text %(class="compose-title"), "laid out as the binder it will be"
+    assert_includes_text %(<live-text class="prose compose-body")
+    %w[kind tag_options statuses view visibility].each do |later|
+      refute_includes_text %(name="#{later}"), "#{later} is a setting, asked for once the binder exists"
+    end
+    refute_includes_text "%>", "no template left showing through"
+
+    xhr_post "/actions/create_binder", name: "Suppliers", description: "Everyone we buy from."
+    made = binder("suppliers")
+    assert_equal "Everyone we buy from.", made.description
+    assert_empty made.status_list, "a new binder is a plain collection"
+    assert_equal "list", made.view
+
+    # Its type is only the colour it is drawn in, so it is dealt out rather
+    # than asked for — and two binders running don't land on the same one.
+    xhr_post "/actions/create_binder", name: "Invoices"
+    refute_equal made.kind, binder("invoices").kind
+
+    # Editing it in a dialog is the same shape as writing it, with the settings
+    # it has grown as chips in the row.
+    xhr_get "#{made.link}/edit"
+    assert_includes_text %(class="compose-title")
+    assert_includes_text %(data-name="statuses"), "a workflow is set once the binder exists"
+    refute_includes_text %(name="kind"), "but never a type"
+
+    # The settings page is a page of settings, so it keeps its grid of groups.
+    visit "#{made.link}/edit"
+    assert_includes_text "<legend>Tags</legend>"
+    assert_includes_text "<legend>Workflow</legend>"
+    refute_includes_text %(name="kind")
+  end
+
+  # The dashboard is the list of binders. There is no second, thinner one.
+  def test_there_is_no_page_of_binders
+    sign_up
+    get "/binders"
+    assert_equal 404, last_response.status
+    visit "/dashboard"
+    ::Binder.pluck(:name).each { assert_includes_text _1 }
+    refute_includes_text %(href="/binders"), "and nothing links to one"
+  end
+
   def test_edit_forms_load_as_dialog_fragments
     sign_up
     post_form "/actions/create_record", binder_id: binder("clients").id, title: "Harbor"

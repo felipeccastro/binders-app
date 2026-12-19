@@ -20,11 +20,16 @@
       <span><%= m&.org&.name || "Binders" %></span>
     </a>
     <% if m %>
+      <%# The first few binders by hand, and the dashboard for the rest of them
+          — it is the page that lists every binder with what is waiting in each,
+          so there is no thinner list to send anyone to. %>
       <nav class="primary" aria-label="Binders">
         <% binders.first(5).each do |b| %>
           <a href="<%= b.link %>" data-kind="<%= b.kind %>" <%== 'aria-current="page"' if @binder&.id == b.id %>><%= b.name %></a>
         <% end %>
-        <a href="/binders" class="more-link" <%== 'aria-current="page"' if nav_active?("/binders") %>><%= binders.size > 5 ? "All #{binders.size}" : "Binders" %></a>
+        <% if binders.size > 5 %>
+          <a href="/dashboard" class="more-link" <%== 'aria-current="page"' if @home %>><%= binders.size - 5 %> more</a>
+        <% end %>
       </nav>
       <div class="topbar-end">
         <a class="profile-link" href="/settings" title="Team, account and organizations">

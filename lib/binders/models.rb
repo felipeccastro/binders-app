@@ -220,13 +220,16 @@ class Binder < ApplicationRecord
   # work turned out to need one. A record shows what it has; what it hasn't
   # got takes up no room.
   #
-  # Work is the one type that implies a workflow, so a new work binder opens as
-  # a board. Everything else starts as a plain collection; add statuses when
-  # they turn out to matter. Richer starting points live in Templates.
-  SUGGESTED = { "work" => { statuses: "backlog, in_progress, done", view: "board" } }.freeze
+  # A new binder is a plain collection: a name, and what goes in it. Statuses,
+  # tags and how it opens are settings, added once the work has shown what it
+  # needs. Richer starting points live in Templates.
 
   field :name, required: true
-  field :kind, :select, options: KINDS, label: "Type", hint: "what this binder is for; its records inherit it"
+  # Nobody is asked what type a binder is. All it decides is the colour the
+  # binder is drawn in — its nav link, its rows, its records' pages — so a new
+  # one simply takes the next colour along and the question never comes up.
+  # The AI and the example workspaces still name one, because they know.
+  field :kind, :select, options: KINDS, label: "Type", hint: "the colour it is drawn in; dealt out on its own"
   field :tag_options, :tags, label: "Tags", hint: "the only words records here may be tagged with"
   field :statuses, :tags, label: "Workflow", ordered: true,
                           hint: "the stages a record moves through, in order — leave it empty for a plain collection"
@@ -285,12 +288,9 @@ class Binder < ApplicationRecord
   # Defaults are a starting point, not a rule: they fill in only what a new
   # binder didn't say. Clearing a workflow or a capability later has to stick.
   def apply_defaults
-    self.kind = "general" if kind.blank?
-    if new_record?
-      suggested = SUGGESTED.fetch(kind, {})
-      self.statuses = suggested[:statuses] if statuses.nil?
-      self.view = suggested[:view] if suggested[:view] && !will_save_change_to_view?
-    end
+    # The column carries a default of its own, so "nobody asked" is told from
+    # "asked for general" by whether the attribute was written to at all.
+    self.kind = KINDS[::Binder.where(org_id:).count % KINDS.size] if new_record? && !kind_changed?
     self.view = "list" if view.blank?
   end
 end

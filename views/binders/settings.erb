@@ -12,7 +12,6 @@
 
   <section class="setting-block">
     <%== partial :action_form, action: @action, prefill: @prefill, inline: true, title: "Save changes",
-                 except: %i[kind],
                  groups: [["What it is", %i[name description]],
                           ["Tags", %i[tag_options]],
                           ["Workflow", %i[statuses]],

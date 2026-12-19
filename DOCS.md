@@ -166,7 +166,7 @@ you last used per binder and the last binder you opened.
 | Field | Type | Notes |
 |---|---|---|
 | `name` | string | required |
-| `kind` | select | `general`, `people`, `work`, `docs`. Inherited by its records; drives the accent colour. |
+| `kind` | select | `general`, `people`, `work`, `docs`. Only the accent colour the binder is drawn in, inherited by its records. Nobody is asked for one; see below. |
 | `tag_options` | tags | this binder's own tag vocabulary |
 | `statuses` | tags | the workflow, in order. Blank means no workflow. |
 | `view` | select | the default presentation |
@@ -176,9 +176,19 @@ you last used per binder and the last binder you opened.
 Not form fields, set by their own verbs: `published_at` (§12), `form_at` (§12),
 `position` (manual order), `slug`.
 
-A new binder fills in what it didn't say: `kind` defaults to `general`, and a
-`work` binder is suggested a `backlog, in_progress, done` workflow and a board.
-Clearing any of it later sticks.
+A new binder is a name and what it is for, and nothing else is asked: it opens
+as a plain list, with no tags and no workflow, and those are added on its
+settings page once the work has shown what it needs. Clearing any of it later
+sticks.
+
+**Nobody picks a type.** All `kind` does is decide the colour a binder is drawn
+in — its nav link, its rows, its records' pages — so being asked was a question
+with no useful answer. A new binder takes the next colour along
+(`KINDS[binders in the org % 4]`), which keeps them apart on the dashboard
+without anyone choosing. The AI and the example workspaces still name a kind,
+because they know what they are making; `apply_defaults` tells "nobody asked"
+from "asked for general" by whether the attribute was written to at all, since
+the column carries a default of its own.
 
 ### There are no capabilities
 
@@ -744,7 +754,6 @@ both call `Binders::Mentions.record!`.
 | GET/POST | `/actions/:verb` | login — generated form, then the verb |
 | POST | `/custom` | login — a signed AI plan |
 | POST | `/intake` | login — a confirmed import proposal |
-| GET | `/binders` | login |
 | GET | `/binders/new` | admin |
 | GET | `/b/:slug` | login — the binder, in whichever presentation |
 | GET | `/b/:slug.csv`, `.json`, `.md` | staff |
@@ -803,14 +812,18 @@ debounced, flushed on blur, and flushed again with `sendBeacon` on unload. In a
 form there is no record to save to yet, so `data-for` names a hidden input and
 it writes what it holds into that; the form carries it on submit.
 
-### Writing a record
+### Writing a record, or a binder
 
 The form that makes a record, and the form that edits one, are laid out as the
 record itself: the name at the size it will be read at, the description under it
 as the thing you type in, and every other field as one row of values beneath a
-hairline. `_action_form.erb` picks that shape whenever the field set has both a
-title and a body, so the new-record dialog, the edit dialog and the omnibar's
-prefilled form all get it; every other form stays a grid of labelled fields.
+hairline. `_action_form.erb` picks that shape whenever the field set has
+something named (`title` or `name`) and something written (`body` or
+`description`), so the new-record dialog, the edit dialog, the omnibar's
+prefilled form and both binder dialogs all get it. A caller that hands over
+`groups` has said how it wants to be drawn and keeps its grid — which is why
+the binder *settings page* is still a page of named groups while the binder
+*dialog* is a thing being written.
 
 The row is `_compose_field.erb`: one property per chip, showing the value rather
 than a labelled box, with a select laid invisibly over it. It is the record

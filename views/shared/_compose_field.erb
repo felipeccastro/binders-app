@@ -5,8 +5,11 @@
     the eye reads. %>
 <% id = "c-#{f.name}-#{SecureRandom.hex(3)}" %>
 <% options = Array(f.options) %>
-<% glyph = { assignee_id: :person, due_on: :calendar,
-             tags: :tag, binder_id: :list, email: :mail }[f.name] %>
+<%# A glyph per property, and a plain one for anything that hasn't earned its
+    own — the row has to be able to draw a field nobody anticipated. %>
+<% glyph = { assignee_id: :person, due_on: :calendar, tags: :tag, tag_options: :tag,
+             binder_id: :list, email: :mail, statuses: :board, view: :gallery,
+             visibility: :person }.fetch(f.name, :select) %>
 <div class="prop-field" data-type="<%= f.type %>" data-name="<%= f.name %>">
   <% case f.type %>
   <% when :tags %>
@@ -73,7 +76,7 @@
       <span class="prop-value" aria-hidden="true">
         <% if f.name == :status && value.present? %><%== status_pill(value, binder: locals[:binder]) %>
         <% elsif f.name == :priority %><%== status_pill(value, "priority") %>
-        <% else %><%== icon glyph || :select, size: 14 %><span class="<%= "faint" if value.blank? %>"><%= value.presence&.humanize || f.label %></span><% end %>
+        <% else %><%== icon glyph, size: 14 %><span class="<%= "faint" if value.blank? %>"><%= value.presence&.humanize || f.label %></span><% end %>
         <%== icon :chevron, size: 11 %>
       </span>
     </label>
@@ -88,7 +91,7 @@
   <% else %>
     <label class="prop typed" title="<%= f.label %>">
       <span class="visually-hidden"><%= f.label %></span>
-      <%== icon glyph || :list, size: 14 %>
+      <%== icon glyph, size: 14 %>
       <input type="<%= { email: "email", tel: "tel", url: "text" }.fetch(f.type, "text") %>" id="<%= id %>"
              name="<%= f.name %>" value="<%= value %>" placeholder="<%= f.label %>" <%== "required" if f.required %>>
     </label>

@@ -205,7 +205,6 @@ class App < Sinatra::Base
       end
     end
 
-    def nav_active?(path) = request.path_info == path || request.path_info.start_with?("#{path}/")
     def query_string(overrides = {}) = Rack::Utils.build_query(params.slice(*Binders::Actions::FILTER_KEYS).merge(overrides).compact_blank)
     # A link back to the list you are already looking at, with one thing
     # changed. Ticking rows isn't a filter, but it should survive the trip.
@@ -505,12 +504,9 @@ class App < Sinatra::Base
   end
 
   # ── Binders ─────────────────────────────────────────────────────────────────
-
-  get "/binders" do
-    require_login!
-    @title = "Binders"
-    erb :"binders/index"
-  end
+  # There is no index of binders. The dashboard is one: a tile per binder, with
+  # what is waiting on you in each. A second list saying the same thing in a
+  # thinner way was a page nobody needed.
 
   get "/binders/new" do
     require_admin!
@@ -583,7 +579,7 @@ class App < Sinatra::Base
     binder = ::Binder.visible_to(m).find_by!(slug: params[:slug])
     binder.destroy!
     notice! "Deleted the #{binder.name} binder and its records"
-    redirect "/binders"
+    redirect "/dashboard"
   end
 
   # ── Tag templates ───────────────────────────────────────────────────────────

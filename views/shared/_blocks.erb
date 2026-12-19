@@ -7,7 +7,7 @@
     <section class="answer-block">
       <h2 class="block-title"><%= b[:title] %> <small><%= b[:records].size %></small></h2>
       <%== partial :record_list, binder: b[:binder], records: b[:records] %>
-      <a class="more" href="<%= b[:binder]&.link || "/binders" %>">Open <%= b[:binder]&.name&.downcase || "binders" %> →</a>
+      <a class="more" href="<%= b[:binder]&.link || "/dashboard" %>">Open <%= b[:binder]&.name&.downcase || "the dashboard" %> →</a>
     </section>
   <% when "list" %>
     <section class="answer-block">

@@ -24,7 +24,7 @@ module Binders
 
     Chart = Data.define(:group_by, :title, :filters, :binder, :slices, :total, :records, :unit, :note) do
       def entity = "records"
-      def link = binder&.link || "/binders"
+      def link = binder&.link || "/dashboard"
     end
 
     Slice = Data.define(:label, :value, :share, :slot, :dash, :offset, :x, :y, :anchor) do

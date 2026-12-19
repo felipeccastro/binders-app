@@ -9,12 +9,27 @@
 <%# A slug is worked out from the title and nobody should have to think about
     it. The action still takes one, so a CSV import can match on it. %>
 <% fields = fields.reject { |f| f.name == :slug } %>
+<%# Nobody is asked what type a binder is, here or anywhere: it decides the
+    colour the binder is drawn in and nothing else, and it is dealt out when the
+    binder is made. %>
+<% fields = fields.reject { |f| f.name == :kind } %>
+<%# A new binder is a name and what it is for. Its tags, its workflow, how it
+    opens and who can see it are settings — asking for them before the binder
+    exists is asking before anyone could answer. %>
+<% fields = fields.reject { |f| %i[tag_options statuses view visibility].include?(f.name) } if action.name == :create_binder %>
 <% hidden = %w[id] + (prefill["binder_id"].present? ? %w[binder_id] : []) %>
 <%# Picking a tag on a new record fills an empty description from that tag's
     template. The server applies it again on create, so this is a preview of
     what is going to happen rather than the thing itself. %>
 <% templates = binder && action.name == :create_record && binder.templates.any? ? "#{binder.link}/template" : nil %>
-<% composing = %i[title body].all? { |n| fields.any? { _1.name == n } } %>
+<%# A form about one thing with a name and something written about it — a record,
+    a binder — is laid out as that thing rather than as a list of boxes. A
+    caller that hands over `groups` has already said how it wants to be drawn
+    (the binder settings page is a page of settings, not a thing being written),
+    so that one keeps its grid. %>
+<% named = fields.find { _1.name.in?(%i[title name]) } %>
+<% prose = fields.find { _1.name.in?(%i[body description]) } %>
+<% composing = named.present? && prose.present? && locals[:groups].blank? %>
 <form class="record-form<%= " composing" if composing %>" method="post" action="<%= action.path %>"
       <%== %(data-kind="#{binder.kind}") if binder %> <%== "data-inline" if locals[:inline] %>
       <%== %(data-templates="#{templates}") if templates %>>
@@ -40,24 +55,24 @@
       write in, and everything else as one quiet row of values underneath. Any
       other form stays a grid of labelled fields. %>
   <% if composing %>
-    <% title_field = shown.find { _1.name == :title } %>
-    <% body_field = shown.find { _1.name == :body } %>
-    <% body_id = "body-#{SecureRandom.hex(3)}" %>
+    <% name_value, prose_value = prefill[named.name.to_s], prefill[prose.name.to_s] %>
+    <% prose_id = "prose-#{SecureRandom.hex(3)}" %>
+    <% whole = named.name == :name ? "binder" : (binder&.unit || "record") %>
     <div class="compose">
-      <label class="visually-hidden" for="compose-title">Name</label>
-      <input class="compose-title" id="compose-title" name="title" value="<%= prefill["title"] %>"
-             placeholder="Name this <%= binder&.unit || "record" %>" required autocomplete="off"
-             <%== "autofocus" if prefill["title"].blank? %>>
+      <label class="visually-hidden" for="compose-title"><%= named.label %></label>
+      <input class="compose-title" id="compose-title" name="<%= named.name %>" value="<%= name_value %>"
+             placeholder="Name this <%= whole %>" required autocomplete="off"
+             <%== "autofocus" if name_value.blank? %>>
 
-      <input type="hidden" name="body" id="<%= body_id %>" value="<%= prefill["body"] %>">
-      <live-text class="prose compose-body" data-rich="1" data-for="<%= body_id %>"
-                 data-empty="Write what this is. Paste another record's link to relate the two."><%== md(prefill["body"]) %></live-text>
+      <input type="hidden" name="<%= prose.name %>" id="<%= prose_id %>" value="<%= prose_value %>">
+      <live-text class="prose compose-body" data-rich="1" data-for="<%= prose_id %>"
+                 data-empty="<%= named.name == :name ? "What goes in here, and what it is for." : "Write what this is. Paste another record's link to relate the two." %>"><%== md(prose_value) %></live-text>
       <noscript>
-        <label class="compose-plain">Description
-          <textarea name="body" rows="8" placeholder="Markdown welcome"><%= prefill["body"] %></textarea></label>
+        <label class="compose-plain"><%= prose.label %>
+          <textarea name="<%= prose.name %>" rows="8" placeholder="Markdown welcome"><%= prose_value %></textarea></label>
       </noscript>
 
-      <% row = shown - [title_field, body_field] %>
+      <% row = shown - [named, prose] %>
       <% if row.any? %>
         <div class="compose-row">
           <% row.each do |f| %><%== partial :compose_field, f:, value: prefill[f.name.to_s], binder: binder %><% end %>
