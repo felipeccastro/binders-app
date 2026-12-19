@@ -22,7 +22,7 @@
       </a>
       <span class="row-side">
         <% if r.is_a?(::Record) %>
-          <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+          <% r.tag_list.each do |t| %><%== tag_chip t, r.binder %><% end %>
           <% if r.priority != "normal" %><%== status_pill(r.priority, "priority") %><% end %>
           <%== status_pill(r.status, binder: rb) %>
         <% end %>

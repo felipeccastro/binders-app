@@ -28,7 +28,7 @@
             <th scope="row"><%= r["title"] %></th>
             <td class="muted"><%= Binders::Markdown.plain(r["body"]).truncate(90) %></td>
             <td>
-              <% Listed.split(r["tags"]).each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+              <% Listed.split(r["tags"]).each do |t| %><%== tag_chip t %><% end %>
               <% if r["status"].present? %><%== status_pill(r["status"], binder: block[:binder]) %><% end %>
             </td>
           </tr>

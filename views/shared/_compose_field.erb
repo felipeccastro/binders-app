@@ -20,7 +20,7 @@
       <summary class="prop" title="<%= f.label %>">
         <%== icon glyph, size: 14 %>
         <% if chosen.any? %>
-          <% chosen.first(2).each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+          <% chosen.first(2).each do |t| %><%== tag_chip t, locals[:binder] %><% end %>
           <% if chosen.size > 2 %><span class="prop-more">+<%= chosen.size - 2 %></span><% end %>
         <% else %>
           <span class="faint"><%= f.label %></span>
@@ -33,8 +33,8 @@
           <fieldset class="chips">
             <legend class="visually-hidden"><%= f.label %></legend>
             <input type="hidden" name="<%= f.name %>[]" value="">
-            <% options.each do |o| %>
-              <label class="chip" data-tag="<%= o %>"><input type="checkbox" name="<%= f.name %>[]" value="<%= o %>" <%== "checked" if chosen.include?(o) %>><span><%= o.humanize %></span></label>
+            <% options.each_with_index do |o, i| %>
+              <label class="chip" data-tag="<%= o %>" data-hue="<%= i % App::TAG_HUES + 1 %>"><input type="checkbox" name="<%= f.name %>[]" value="<%= o %>" <%== "checked" if chosen.include?(o) %>><span><%= o.humanize %></span></label>
             <% end %>
           </fieldset>
         <% else %>
@@ -71,7 +71,7 @@
       <span class="visually-hidden"><%= f.label %></span>
       <select id="<%= id %>" name="<%= f.name %>" <%== "required" if f.required %>>
         <% unless f.required %><option value="">—</option><% end %>
-        <% options.each do |o| %><option value="<%= o %>" <%== "selected" if value.to_s == o %>><%= o.humanize %></option><% end %>
+        <% options.each_with_index do |o, i| %><option value="<%= o %>" <%== "selected" if value.to_s == o %>><%= o.humanize %></option><% end %>
       </select>
       <span class="prop-value" aria-hidden="true">
         <% if f.name == :status && value.present? %><%== status_pill(value, binder: locals[:binder]) %>

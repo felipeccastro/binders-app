@@ -18,7 +18,7 @@
             <% if excerpt.present? %><span class="muted"><%= excerpt %></span><% end %>
           </a>
           <span class="row-side">
-            <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+            <% r.tag_list.each do |t| %><%== tag_chip t, @binder %><% end %>
             <%== status_pill(r.status, binder: @binder) %>
           </span>
         </li>

@@ -29,7 +29,7 @@
         <% @binder.tag_vocabulary.each do |tag| %>
           <% t = @templates[tag] %>
           <a class="template" href="<%= @binder.link %>/templates/<%= tag %>/edit" data-dialog data-kind="<%= @binder.kind %>">
-            <strong><tag-chip data-tag="<%= tag %>"><%= tag.humanize %></tag-chip></strong>
+            <strong><%== tag_chip tag, @binder %></strong>
             <small><%= t ? t.summary : "No template yet — records with this tag start empty." %></small>
             <span class="template-meta"><%= t ? "Edit" : "Write one" %></span>
           </a>

@@ -56,7 +56,7 @@
       <details class="pop fact-tags-pick">
         <summary class="fact fact-tags" title="Tags">
           <% if r.tag_list.any? %>
-            <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+            <% r.tag_list.each do |t| %><%== tag_chip t, b %><% end %>
           <% else %>
             <span class="faint">No tags</span>
           <% end %>
@@ -70,8 +70,8 @@
               <fieldset class="chips">
                 <legend class="visually-hidden">Tags</legend>
                 <input type="hidden" name="tags[]" value="">
-                <% vocab.each do |t| %>
-                  <label class="chip" data-tag="<%= t %>"><input type="checkbox" name="tags[]" value="<%= t %>" <%== "checked" if r.tag_list.include?(t) %>><span><%= t.humanize %></span></label>
+                <% vocab.each_with_index do |t, i| %>
+                  <label class="chip" data-tag="<%= t %>" data-hue="<%= i % App::TAG_HUES + 1 %>"><input type="checkbox" name="tags[]" value="<%= t %>" <%== "checked" if r.tag_list.include?(t) %>><span><%= t.humanize %></span></label>
                 <% end %>
               </fieldset>
             <% else %>
@@ -85,7 +85,7 @@
       </details>
     <% elsif r.tag_list.any? %>
       <p class="fact fact-tags">
-        <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+        <% r.tag_list.each do |t| %><%== tag_chip t, b %><% end %>
       </p>
     <% end %>
   </div>

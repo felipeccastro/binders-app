@@ -35,7 +35,7 @@ class AdminJourneyTest < JourneyTest
     # Tags come from the binder's own vocabulary.
     post_form "/actions/create_record", binder_id: support.id, title: "Freeform", tags: "marketing"
     assert_equal 403, last_response.status
-    assert_includes_text "can only be question, bug or feature_request"
+    assert_includes_text "can only be question, bug or feature"
 
     # Status moves are recorded as history.
     %w[in_progress blocked resolved].each { |s| post_form "/actions/update_record", id: bug.id, status: s }
@@ -298,6 +298,29 @@ class AdminJourneyTest < JourneyTest
     visit "/dashboard"
     ::Binder.pluck(:name).each { assert_includes_text _1 }
     refute_includes_text %(href="/binders"), "and nothing links to one"
+  end
+
+  # Every tag carries a colour, including words nobody wrote a rule for. Within
+  # one binder the colours run in the order its vocabulary is written, so no two
+  # tags in the same list can look alike.
+  def test_every_tag_gets_a_colour_and_no_two_in_a_binder_share_one
+    sign_up
+    # The new-record dialog offers the whole vocabulary, so it shows every tag
+    # a binder has and the colour each one was dealt.
+    %w[clients support engineering].each do |slug|
+      b = binder(slug)
+      xhr_get "#{b.link}/new"
+      hues = html.scan(/data-tag="([\w-]+)" data-hue="(\d)"/).to_h
+      assert_equal b.tag_vocabulary.sort, hues.keys.sort, "#{slug}: every tag drawn with a colour"
+      assert_equal hues.values.uniq, hues.values, "#{slug}: two tags share a colour — #{hues.inspect}"
+    end
+
+    # A word from outside any vocabulary is still given one.
+    support = binder("support")
+    post_form "/actions/update_binder", id: support.id, tag_options: ""
+    post_form "/actions/create_record", binder_id: support.id, title: "Odd one", tags: "whatever"
+    follow_redirect! while last_response.redirect?
+    assert_match(/data-tag="whatever" data-hue="[1-6]"/, html)
   end
 
   def test_edit_forms_load_as_dialog_fragments
@@ -706,7 +729,7 @@ class AiTest < JourneyTest
 
   def seed_tagged_records
     support = binder("support")
-    [["Checkout bug", "bug"], ["Beans page", "feature_request"], ["How do I?", "question"],
+    [["Checkout bug", "bug"], ["Beans page", "feature"], ["How do I?", "question"],
      ["Another bug", "bug"], ["Untagged one", ""]].each do |title, tags|
       post_form "/actions/create_record", binder_id: support.id, title:, tags:
     end
@@ -784,7 +807,7 @@ class AiTest < JourneyTest
     xhr_post "/omni", q: "support by tag"
     assert_includes_text "Support by tag"
     assert_includes_text "<circle class=\"donut-seg\""
-    assert_equal ["Question 1 20% slot1", "Bug 2 40% slot2", "Feature request 1 20% slot3", "Untagged 1 20% slotother"],
+    assert_equal ["Question 1 20% slot1", "Bug 2 40% slot2", "Feature 1 20% slot3", "Untagged 1 20% slotother"],
                  chart_rows("Support by tag"), "the binder's own vocabulary fixes the colour of each label"
     assert_includes_text ">5</text>", "the donut centre carries the total"
   end
@@ -879,7 +902,7 @@ class AiTest < JourneyTest
     assert_includes_text "Tag split"
     refute_includes_text "Invented grouping", "a grouping that does not exist is dropped, not rendered"
     refute_includes_text "Status of a binder with no workflow", "no workflow, nothing to group by"
-    assert_equal ["Question 1 20% slot1", "Bug 2 40% slot2", "Feature request 1 20% slot3", "Untagged 1 20% slotother"], chart_rows("Tag split")
+    assert_equal ["Question 1 20% slot1", "Bug 2 40% slot2", "Feature 1 20% slot3", "Untagged 1 20% slotother"], chart_rows("Tag split")
     refute_includes_text "99", "counts the model made up never reach the page"
     assert_equal ["Normal 5 100% slot2"], chart_rows("By priority"),
                  "a binder sent inside the filters is still understood"
@@ -998,7 +1021,7 @@ class TemplateJourneyTest < JourneyTest
     assert_equal "They asked about Sunday.", record("Sunday hours").body
 
     # A tag with no template leaves the record empty.
-    post_form "/actions/create_record", binder_id: support.id, title: "Bean subscriptions", tags: ["", "feature_request"]
+    post_form "/actions/create_record", binder_id: support.id, title: "Bean subscriptions", tags: ["", "feature"]
     assert_nil record("Bean subscriptions").body.presence
 
     # The new-record form asks what a tag would give it, so the dialog can fill
@@ -1007,25 +1030,25 @@ class TemplateJourneyTest < JourneyTest
     assert_includes_text %(data-templates="/b/support/template")
     get "#{support.link}/template", tag: "bug"
     assert_includes_text "## What happens"
-    get "#{support.link}/template", tag: "feature_request"
+    get "#{support.link}/template", tag: "feature"
     assert_equal "", html
 
     # Writing one, using it, then clearing it.
-    xhr_get "#{support.link}/templates/feature_request/edit"
-    assert_includes_text "Feature request template"
-    post_form "/actions/set_template", binder_id: support.id, tag: "feature_request", body: "## Who asked\n\n## What it unblocks"
+    xhr_get "#{support.link}/templates/feature/edit"
+    assert_includes_text "Feature template"
+    post_form "/actions/set_template", binder_id: support.id, tag: "feature", body: "## Who asked\n\n## What it unblocks"
     follow_redirect! while last_response.redirect?
-    post_form "/actions/create_record", binder_id: support.id, title: "Gift cards", tags: ["", "feature_request"]
+    post_form "/actions/create_record", binder_id: support.id, title: "Gift cards", tags: ["", "feature"]
     assert_includes record("Gift cards").body, "Who asked"
 
-    post_form "/actions/set_template", binder_id: support.id, tag: "feature_request", body: ""
+    post_form "/actions/set_template", binder_id: support.id, tag: "feature", body: ""
     follow_redirect! while last_response.redirect?
-    assert_nil support.templates.find_by(tag: "feature_request")
+    assert_nil support.templates.find_by(tag: "feature")
 
     # Templates hang off the binder's own vocabulary, so there is no inventing one.
     post_form "/actions/set_template", binder_id: support.id, tag: "marketing", body: "nope"
     assert_equal 403, last_response.status
-    assert_includes_text "must be one of question, bug, feature_request"
+    assert_includes_text "must be one of question, bug, feature"
   end
 end
 

@@ -15,7 +15,7 @@
       <p class="fact"><%== status_pill(r.priority, "priority") %></p>
       <% if r.tag_list.any? %>
         <p class="fact fact-tags">
-          <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+          <% r.tag_list.each do |t| %><%== tag_chip t, b %><% end %>
         </p>
       <% end %>
     </div>

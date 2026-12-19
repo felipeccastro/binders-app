@@ -18,7 +18,7 @@ module Binders
       { slug: "support", name: "Support", kind: "work",
         description: "Questions and problems customers bring you.",
         statuses: "triage, in_progress, blocked, resolved",
-        tag_options: "question, bug, feature_request",
+        tag_options: "question, bug, feature",
         view: "board", visibility: "shared" },
       { slug: "engineering", name: "Engineering", kind: "work",
         description: "Development work, linked to the support records that asked for it.",

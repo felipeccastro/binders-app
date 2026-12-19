@@ -9,7 +9,7 @@
       <h2><a href="<%= locals[:preview] ? "#{locals[:base]}/r/#{r.slug}" : r.link %>"><%= r.title %></a></h2>
       <p class="document-meta">
         <%== status_pill(r.status, binder:) %>
-        <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+        <% r.tag_list.each do |t| %><%== tag_chip t, binder %><% end %>
         <% if r.due_on %><span class="muted">due <%= r.due_on.strftime("%b %-d, %Y") %></span><% end %>
         <span class="muted"><%== ago(r.updated_at) %></span>
       </p>

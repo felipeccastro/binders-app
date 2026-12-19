@@ -10,7 +10,7 @@
     <% if options.any? %>
       <select id="<%= fid %>" name="<%= name %>" <%== "required" if f.required %>>
         <% unless f.required %><option value="">—</option><% end %>
-        <% options.each do |o| %><option value="<%= o %>" <%== "selected" if value.to_s == o %>><%= o.humanize %></option><% end %>
+        <% options.each_with_index do |o, i| %><option value="<%= o %>" <%== "selected" if value.to_s == o %>><%= o.humanize %></option><% end %>
       </select>
     <% else %>
       <input id="<%= fid %>" name="<%= name %>" value="<%= value %>" <%== "required" if f.required %>>
@@ -26,8 +26,8 @@
       <fieldset class="chips" id="<%= fid %>">
         <legend class="visually-hidden"><%= f.label %></legend>
         <input type="hidden" name="<%= name %>[]" value="">
-        <% options.each do |o| %>
-          <label class="chip" data-tag="<%= o %>"><input type="checkbox" name="<%= name %>[]" value="<%= o %>" <%== "checked" if chosen.include?(o) %>><span><%= o.humanize %></span></label>
+        <% options.each_with_index do |o, i| %>
+          <label class="chip" data-tag="<%= o %>" data-hue="<%= i % App::TAG_HUES + 1 %>"><input type="checkbox" name="<%= name %>[]" value="<%= o %>" <%== "checked" if chosen.include?(o) %>><span><%= o.humanize %></span></label>
         <% end %>
       </fieldset>
     <% else %>

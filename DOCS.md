@@ -844,9 +844,25 @@ asks first, `data-toggle` posts a checklist tick without a reload, and
 `public/lib.css` is the application; `public/landing.css` is the logged-out
 front door and is never loaded by the app. Both are plain CSS with custom
 properties: a cool dark ground with a light-scheme override, a neon trio
-(`--neon-a/b/c`), per-kind accents (`--entity`), status stages, and five
-validated chart slots. Asset URLs carry an mtime query so a new page never pairs
-with a stale stylesheet.
+(`--neon-a/b/c`), per-kind accents (`--entity`), status stages, six tag hues
+and five validated chart slots. Asset URLs carry an mtime query so a new page
+never pairs with a stale stylesheet.
+
+**Tag colours.** Every tag carries a coloured dot, because one without reads as
+somehow less of a tag. The words can't be known in advance, so a table of them
+would always be missing whatever a team just invented. `tag_hue` deals the
+colour instead, and `tag_chip` is the only thing that renders a `<tag-chip>`:
+
+- **Inside a binder's vocabulary**, the hues run in the order the vocabulary is
+  written — tag one gets hue one, and so on. That is the only way to promise
+  that no two tags in the same list look alike; dealing by hashing the word
+  collides more often than not once a binder has four tags and there are six
+  colours.
+- **Outside one** (a binder that lets any word through) the hue comes from the
+  word itself, so at least the same tag is the same colour wherever it appears.
+- **`bug` is red everywhere**, the one tag whose colour means something rather
+  than just telling it apart from its neighbours. Red is deliberately kept out
+  of the six, so the override can never land on a colour a neighbour was dealt.
 
 ---
 

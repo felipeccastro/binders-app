@@ -8,7 +8,7 @@
     <h1><%= @record.title %></h1>
     <div class="tapes">
       <%== status_pill(@record.status, binder: @binder) %>
-      <% @record.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+      <% @record.tag_list.each do |t| %><%== tag_chip t, @binder %><% end %>
       <% if @record.due_on %><span class="muted">due <%= @record.due_on.strftime("%b %-d, %Y") %></span><% end %>
     </div>
   </header>

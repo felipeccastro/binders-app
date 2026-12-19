@@ -70,11 +70,11 @@ ActiveRecord::Base.transaction do
   tickets = [
     ["Checkout fails on Safari", harbor, team[:riley], "in_progress", "urgent", "bug"],
     ["How do I update the opening hours?", harbor, team[:riley], "triage", "normal", "question"],
-    ["Subscription page for beans", harbor, team[:ana], "triage", "high", "feature_request"],
+    ["Subscription page for beans", harbor, team[:ana], "triage", "high", "feature"],
     ["Intake form loses attachments", fieldnote, nil, "triage", "high", "bug"],
     ["Add a second attorney profile", fieldnote, team[:riley], "triage", "low", "question"],
-    ["Patient reminder texts", juniper, nil, "triage", "normal", "feature_request"],
-    ["Preorder form for holidays", bakery, team[:ana], "blocked", "high", "feature_request"],
+    ["Patient reminder texts", juniper, nil, "triage", "normal", "feature"],
+    ["Preorder form for holidays", bakery, team[:ana], "blocked", "high", "feature"],
     ["Reset the admin password", bakery, team[:riley], "resolved", "normal", "question"]
   ].map.with_index do |(title, client, assignee, status, priority, tags), i|
     # Due dates spread across this month, so the calendar has something on it.

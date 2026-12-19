@@ -852,10 +852,25 @@ main.auth { display: grid; justify-items: center; align-content: center; gap: 22
 .toggle-chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 tag-chip[data-tag] { gap: 5px; color: var(--text); border-color: var(--line-strong); }
-tag-chip[data-tag]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--tag); }
-[data-tag="feature"] { --tag: var(--neon-a); }
+tag-chip[data-tag]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--tag, var(--faint)); }
+
+/* Every tag gets a colour, because a tag with no dot reads as a tag that is
+   somehow less of one. A table of words would always be missing whatever a
+   team just invented, so the hue comes from the word itself (`tag_hue` in
+   app.rb) and the same tag is the same colour everywhere. Six, far enough
+   apart to tell at 6px, and all of them defined in both themes. */
+[data-hue="1"] { --tag: var(--neon-a); }
+[data-hue="2"] { --tag: var(--neon-c); }
+[data-hue="3"] { --tag: var(--ok); }
+[data-hue="4"] { --tag: var(--warn); }
+[data-hue="5"] { --tag: var(--accent); }
+[data-hue="6"] { --tag: var(--series-4); }
+
+/* A bug is red wherever you are: it is the one tag whose colour carries a
+   meaning rather than just telling it apart from its neighbours. Red is kept
+   out of the six above so this can never land on a colour another tag in the
+   same binder was dealt. It goes last, so it wins. */
 [data-tag="bug"] { --tag: var(--danger); }
-[data-tag="help"] { --tag: var(--warn); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .chip { display: inline-flex; cursor: pointer; }

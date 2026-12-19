@@ -163,6 +163,31 @@ class App < Sinatra::Base
       i == order.size - 1 ? "done" : "progress"
     end
 
+    # A tag's colour. Tags are each binder's own vocabulary, so the words can't
+    # be known in advance and a table of them would always be missing whatever
+    # somebody just invented.
+    #
+    # Within a binder the colours simply run in the order the vocabulary is
+    # written, which is the only way to promise that no two tags in the same
+    # list look alike — six colours and four tags collide more often than not
+    # if you deal them by hashing the word. A tag from outside a vocabulary (a
+    # binder that lets any word through) falls back to a hue worked out from
+    # the word, so it is at least the same colour wherever it appears.
+    #
+    # A few words that mean the same thing in any company — bug, feature, help
+    # — keep their own colour in the stylesheet, which overrides both.
+    TAG_HUES = 6
+    def tag_hue(tag, binder = nil)
+      i = (binder.tag_vocabulary.index(tag.to_s) if binder.respond_to?(:tag_vocabulary))
+      return (i % TAG_HUES) + 1 if i
+      (tag.to_s.downcase.each_byte.reduce(7) { |h, b| (h * 31 + b) % 1_000_003 } % TAG_HUES) + 1
+    end
+
+    def tag_chip(tag, binder = nil)
+      %(<tag-chip data-tag="#{Rack::Utils.escape_html(tag)}" data-hue="#{tag_hue(tag, binder)}">) +
+        %(#{Rack::Utils.escape_html(tag.to_s.humanize)}</tag-chip>)
+    end
+
     def status_pill(value, kind = nil, binder: nil)
       return "" if value.blank?
       v = Rack::Utils.escape_html(value)

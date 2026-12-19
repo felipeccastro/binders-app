@@ -33,7 +33,7 @@
           <% if binder.workflow? %><td><%== status_pill(r.status, binder:) %></td><% end %>
           <td><%== status_pill(r.priority, "priority") %></td>
           <% if binder.tag_vocabulary.any? %>
-            <td><% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %></td>
+            <td><% r.tag_list.each do |t| %><%== tag_chip t, binder %><% end %></td>
           <% end %>
           <td><%= r.assignee&.name || "—" %></td>
           <td><%= r.due_on&.strftime("%b %-d, %Y") || "—" %></td>
