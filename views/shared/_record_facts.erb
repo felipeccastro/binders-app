@@ -1,0 +1,157 @@
+<%# What the record is, beside what it says. One column of values and no labels:
+    a status and a priority carry their own icon and word, a person carries
+    their initials, and everything quieter is introduced by a glyph that names
+    it on hover. Three bands, hairline between them — what is changing, who has
+    it, where it came from.
+
+    Every value in the first two bands is the control for itself: there is no
+    edit mode on this page, so clicking a status changes the status. Nothing is
+    drawn as a form field until it is hovered or focused. %>
+<% r = record %>
+<% b = r.binder %>
+<% pick = m.staff? %>
+<% vocab = b.tag_vocabulary %>
+<aside class="record-facts" data-kind="<%= b.kind %>" aria-label="About <%= r.to_label %>">
+  <div class="facts-band">
+    <% if b.workflow? %>
+      <% if pick %>
+        <form method="post" action="/actions/update_record" class="fact pick">
+          <%== csrf_field %>
+          <input type="hidden" name="id" value="<%= r.id %>">
+          <label class="pick-face">
+            <span class="visually-hidden">Status</span>
+            <select name="status" data-autosubmit>
+              <% b.status_list.each do |s| %><option value="<%= s %>" <%== "selected" if r.status == s %>><%= s.humanize %></option><% end %>
+            </select>
+            <span class="pick-value" aria-hidden="true"><%== status_pill(r.status, binder: b) %><%== icon :chevron, size: 11 %></span>
+          </label>
+          <noscript><button class="btn ghost small">Move</button></noscript>
+        </form>
+      <% else %>
+        <p class="fact"><%== status_pill(r.status, binder: b) %></p>
+      <% end %>
+    <% end %>
+
+    <% if pick %>
+      <form method="post" action="/actions/update_record" class="fact pick">
+        <%== csrf_field %>
+        <input type="hidden" name="id" value="<%= r.id %>">
+        <label class="pick-face">
+          <span class="visually-hidden">Priority</span>
+          <select name="priority" data-autosubmit>
+            <% ::Record::PRIORITIES.each do |p| %><option value="<%= p %>" <%== "selected" if r.priority == p %>><%= p.humanize %></option><% end %>
+          </select>
+          <span class="pick-value" aria-hidden="true"><%== status_pill(r.priority, "priority") %><%== icon :chevron, size: 11 %></span>
+        </label>
+        <noscript><button class="btn ghost small">Set</button></noscript>
+      </form>
+    <% else %>
+      <p class="fact"><%== status_pill(r.priority, "priority") %></p>
+    <% end %>
+
+    <% if pick %>
+      <details class="pop fact-tags-pick">
+        <summary class="fact fact-tags" title="Tags">
+          <% if r.tag_list.any? %>
+            <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+          <% else %>
+            <span class="faint">No tags</span>
+          <% end %>
+        </summary>
+        <div class="pop-panel wide">
+          <p class="pop-label">Tags</p>
+          <form method="post" action="/actions/update_record" class="pop-tags">
+            <%== csrf_field %>
+            <input type="hidden" name="id" value="<%= r.id %>">
+            <% if vocab.present? %>
+              <fieldset class="chips">
+                <legend class="visually-hidden">Tags</legend>
+                <input type="hidden" name="tags[]" value="">
+                <% vocab.each do |t| %>
+                  <label class="chip" data-tag="<%= t %>"><input type="checkbox" name="tags[]" value="<%= t %>" <%== "checked" if r.tag_list.include?(t) %>><span><%= t.humanize %></span></label>
+                <% end %>
+              </fieldset>
+            <% else %>
+              <token-field data-placeholder="Add a tag…">
+                <input name="tags" value="<%= r.tags %>" placeholder="comma, separated">
+              </token-field>
+            <% end %>
+            <button class="btn ghost small">Save tags</button>
+          </form>
+        </div>
+      </details>
+    <% elsif r.tag_list.any? %>
+      <p class="fact fact-tags">
+        <% r.tag_list.each do |t| %><tag-chip data-tag="<%= t %>"><%= t.humanize %></tag-chip><% end %>
+      </p>
+    <% end %>
+  </div>
+
+  <% if b.has?("assignment") || b.has?("scheduling") %>
+    <div class="facts-band">
+      <% if b.has?("assignment") %>
+        <% if pick %>
+          <a class="fact tap" href="/actions/assign_record?record_id=<%= r.id %>&assignee_id=<%= r.assignee_id %>" data-dialog
+             title="<%= r.assignee ? "Hand this to someone else" : "Hand this to someone" %>">
+            <% if r.assignee %>
+              <span class="avatar mini"><%= r.assignee.initials %></span><%= r.assignee.name %>
+            <% else %>
+              <%== icon :person, size: 14 %><span class="faint">Nobody yet</span>
+            <% end %>
+          </a>
+        <% else %>
+          <p class="fact">
+            <% if r.assignee %><span class="avatar mini"><%= r.assignee.initials %></span><%= r.assignee.name %>
+            <% else %><%== icon :person, size: 14 %><span class="faint">Nobody yet</span><% end %>
+          </p>
+        <% end %>
+      <% end %>
+
+      <% if b.has?("scheduling") %>
+        <% late = r.due_on && r.due_on < Date.current && r.open? %>
+        <% if pick %>
+          <form method="post" action="/actions/update_record" class="fact type<%= " late" if late %>">
+            <%== csrf_field %>
+            <input type="hidden" name="id" value="<%= r.id %>">
+            <%== icon :calendar, size: 14 %>
+            <label><span class="visually-hidden">Due date</span>
+              <input type="date" name="due_on" value="<%= r.due_on %>" data-autosubmit title="Due"></label>
+            <noscript><button class="btn ghost small">Set</button></noscript>
+          </form>
+        <% elsif r.due_on %>
+          <p class="fact<%= " late" if late %>" title="Due"><%== icon :calendar, size: 14 %><%= r.due_on.strftime("%b %-d, %Y") %></p>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <div class="facts-band quiet">
+    <% if b.has?("email") %>
+      <% if pick %>
+        <form method="post" action="/actions/update_record" class="fact type">
+          <%== csrf_field %>
+          <input type="hidden" name="id" value="<%= r.id %>">
+          <%== icon :mail, size: 14 %>
+          <label><span class="visually-hidden">Email address</span>
+            <input type="email" name="email" value="<%= r.email %>" placeholder="No contact address" data-autosubmit title="Contact"></label>
+          <noscript><button class="btn ghost small">Set</button></noscript>
+        </form>
+      <% elsif r.email.present? %>
+        <%# A contact address, not somewhere to write to — so it is not a link. %>
+        <p class="fact" title="Contact"><%== icon :mail, size: 14 %><%= r.email %></p>
+      <% end %>
+    <% end %>
+
+    <p class="fact" title="Opened"><%== icon :clock, size: 14 %><%== ago(r.created_at) %></p>
+
+    <% if r.public? %>
+      <p class="fact" title="Published with <%= b.name %>">
+        <%== icon :publish, size: 14 %><a href="<%= r.public_link %>">Anyone with the link can read it</a>
+      </p>
+    <% end %>
+
+    <% if r.source.present? %>
+      <p class="fact" title="Imported from"><%== icon :transfer, size: 14 %><code><%= r.source %></code></p>
+    <% end %>
+  </div>
+</aside>

@@ -187,8 +187,8 @@ sticks.
 | `assignment` | an assignee, the Assign dialog, "Assigned to you" |
 | `checklist` | a checklist section and `add_checklist_item` |
 | `comments` | the internal discussion |
-| `email` | an email address on records, and `send_email` through the filter |
-| `attachments` | the Files section and uploads |
+| `email` | a contact address on records — who to invite as a guest, and what a public form asks for. The app never writes to it |
+| `attachments` | the clip on a record's description, and uploads |
 | `scheduling` | a due date, and the calendar presentation |
 
 Defaults per kind: `general` → comments, attachments · `people` → comments,
@@ -207,10 +207,10 @@ binder doesn't use is **refused** rather than quietly ignored.
 | `priority` | select | `low`, `normal`, `high`, `urgent` |
 | `assignee_id` | ref → User | only with `assignment` |
 | `tags` | tags | held to the binder's vocabulary |
-| `email` | email | only with `email` |
+| `email` | email | a contact address, only with `email`. Nothing is ever sent to it — it is who to invite as a guest |
 | `due_on` | date | only with `scheduling` |
-| `slug` | string | generated from the title; unique per org |
-| `body` | markdown | the description |
+| `slug` | string | generated from the title; unique **per binder**, which is why a record is addressed as `/b/:binder/r/:record` |
+| `body` | markdown | the description. Also where relationships live (below) |
 
 Also: `source` (provenance — `public form`, or an import's filename),
 `position`, `assigned_at` / `assignee_seen_at` / `assignment_note`,
@@ -238,17 +238,35 @@ description keeps it. Admins write them at `/b/:binder/templates`.
 
 ### Relationships
 
-`record_links` holds one row per pair, smaller id first, so linking A to B *is*
-the fact that B is linked to A: both sides show it, and there are no backlinks
-to compute. Links cross binders freely; a record can't link to itself or across
-organizations.
+**A relation is a link in a description.** Paste another record's address into
+the prose — `Raised by /b/clients/r/harbor-coffee-co` — and the two records are
+related from then on; take the address back out and they aren't. There is no
+relationship picker to fill in and no list of related records to maintain: the
+sentence that explains the relation *is* the relation. On the page the link
+reads as the other record's own name (`record_names` in app.rb swaps it in) and
+is set as a chip, so it can sit mid-paragraph.
+
+`record_links` is the index of what the descriptions say. It holds one row per
+pair, smaller id first, so linking A to B *is* the fact that B is linked to A.
+`Record#sync_body_links` keeps it in step on every save, comparing the
+description before and after: what the edit added is linked, what it removed is
+unlinked — unless the other side's description still names this record, because
+either description is enough to hold the pair. Only what *this* edit changed is
+acted on, so a relation made another way (a guest's record linked to the one
+they act for) is left alone.
+
+`Binders::Markdown::RECORD_LINK` is the one pattern that recognises an address,
+in every shape people paste: the path the app writes, the whole URL out of the
+address bar, and the short `/r/:slug` form records had before they were
+addressed through their binder. Links cross binders freely; a record can't link
+to itself or across organizations.
 
 ### The rest
 
 | | |
 |---|---|
 | **Checklist items** | title, done, optional due date, manual order. `checklist_progress` is a percentage. |
-| **Comments** | `kind`: `comment` (internal), `email_out`, `email_in`. Carries the filter's verdict and note, and `status` `sent` or `held`. |
+| **Comments** | `kind`: `comment` (internal) or `email_in` (a guest writing back). `email_out` is a dead value kept so old rows still read. Carries the inbound filter's verdict and note. |
 | **Attachments** | polymorphic owner (a record, a binder, or nothing yet), `private` flag, stored under `UPLOADS_DIR` with a random key. A record claims the uploads its description references, so an image dropped into a body belongs to that record. |
 | **Events** | the history: `created`, `status`, `assigned`, `linked`, `unlinked`, `moved`, `published`, `unpublished`, `note`. Written by the `Historied` concern on create and on status/assignee changes, and explicitly by the verbs. |
 | **Subscriptions** | who hears about a record. Creators and assignees are subscribed automatically; anyone can subscribe. |
@@ -310,8 +328,8 @@ routes that serve a visitor with no session:
 
 | Surface | What it exposes | Switch |
 |---|---|---|
-| `/p/r/:id-:slug` | one record: title, status, tags, due date, Markdown, non-private files, links to other published records | `publish_record` |
 | `/p/b/:id-:slug` | a binder and the records in it, as a navigable list | `publish_binder` |
+| `/p/r/:id-:slug` | one record in a published binder: title, status, tags, due date, Markdown, non-private files, links to other published records | follows its binder |
 | `/f/:id-:slug` | a form that writes one record and reads nothing | `open_form` |
 | `/t/:key`, `/t/:key/r/:slug` | the landing page's examples, built in memory | always on, no data |
 | `/files/:id` | a file whose owner is published and which isn't `private` | follows its owner |
@@ -414,7 +432,6 @@ options, checks required fields, and runs the body in a transaction.
 | `set_template` | admin | binder_id*, tag*, body — blank body clears it |
 | `publish_binder` | admin | id*, public* |
 | `open_form` | admin | id*, open* |
-| `publish_record` | admin | record_id*, public* |
 | `create_record` | admin, member, guest | binder_id*, title*, priority, assignee_id, tags, email, due_on, slug, body |
 | `update_record` | admin, member, guest | id*, and any record field |
 | `bulk_update` | admin, member | ids*, status, priority, assignee_id, add_tags, remove_tags, to_binder_id |
@@ -424,7 +441,6 @@ options, checks required fields, and runs the body in a transaction.
 | `unlink_records` | admin, member | record_id*, linked_record_id* |
 | `add_note` | admin, member | record_id*, note* |
 | `add_comment` | admin, member, guest | record_id*, body* |
-| `send_email` | admin, member | record_id*, body*, confirm |
 | `invite_member` | admin | name*, email*, role* |
 | `invite_guest` | admin | record_id*, email*, name |
 | `deactivate_member` | admin | user_id* |
@@ -442,8 +458,12 @@ Notes on the ones that do more than they say:
   of it applied. A move writes a `moved` event.
 - **`assign_record`** carries a comment to the assignee, subscribes them and
   emails them; assigning to the person who already has it just records the note.
-- **`send_email`** goes through the communications filter (§13) and refuses a
-  binder without the `email` capability.
+- **`link_records`** / **`unlink_records`** still exist for the AI and the
+  console, but the page has no picker: a relation is normally written into a
+  description (§3). A row these verbs make survives until an edit to one of the
+  two descriptions removes the address.
+- **`add_comment`** tells the assignee and the subscribers, never the whole
+  team.
 - **`invite_guest`** requires a `shared` binder; the guest's membership points
   at that record.
 
@@ -589,10 +609,11 @@ Three separate switches, none of which implies another.
 
 ### Publishing
 
-`publish_record` gives one record a standalone page; `publish_binder` makes a
-binder a navigable collection whose records are public with it. Taking a binder
-back takes its records with it, except the ones published in their own right
-(`Record#public?` is `published? || binder.published?`).
+A binder is the unit that gets published. `publish_binder` makes it a navigable
+collection, and every record in it gets a page of its own; taking the binder
+back takes all of them with it. Nothing smaller can be published on its own —
+`Record#public?` is just `binder.published?` — so there is one switch to check
+when asking whether something is readable by strangers.
 
 Published pages render the content and nothing else: title, status, tags, due
 date, Markdown, non-private files, and links to other *published* records.
@@ -647,33 +668,30 @@ so invites work on a laptop. In tests it stays in `Mailer.deliveries`.
 
 | Trigger | Who gets it |
 |---|---|
+**Nothing is ever sent from a record to its contact.** The address on a record
+is who to invite as a guest, not somewhere to write to; everything below goes to
+people who are already in the record's audience.
+
+A record's audience is `Record#listeners`: the person holding it, plus everyone
+subscribed to it. Never the whole team — a record nobody follows stays quiet,
+which is what following one is for.
+
+| Trigger | Who gets it |
+|---|---|
 | Assigned to someone | the assignee, with the assignment note |
-| Status changed | subscribers, except whoever changed it |
-| New comment | subscribers, except the author and anyone mentioned (they get the mention instead) |
+| Status changed | the listeners, except whoever changed it |
+| New comment | the listeners, except the author and anyone mentioned (they get the mention instead) |
 | Mentioned by name | the person named |
-| Guest writes back | the team, prefixed "Urgent message" when the filter flags it |
-| Team emails the contact | the guests on the record, and the contact address |
-| New submission through a public form | the record's team (assignee, or the org's admins) |
+| Guest writes back | the listeners, prefixed "Urgent message" when the filter flags it |
+| New submission through a public form | the record's team (assignee, or the org's admins) — the one case with no listeners yet |
 | Invited to the team or to a record | the invitee |
 
-### The communications filter
+### Triaging what a guest writes in
 
-Every email sent from a record passes through `Binders::MessageFilter`. Rules
-run first and always; when AI is enabled it adds a judgement on tone and
-commitments. The verdict is stored on the comment for audit.
-
-| Level | Rule |
-|---|---|
-| `hold` | something that looks like a card number |
-| `hold` | something that looks like a social security number |
-| `hold` | `password`, `passcode`, `api_key`, `secret` followed by `:` or `=` |
-| `warn` | `guarantee`, `promise`, `100%`, `refund` — a commitment |
-| `warn` | `stupid`, `idiot`, `ridiculous`, `shut up` — tone |
-| `warn` | twelve or more capitals in a row — shouting |
-
-A held message waits on the record until the sender releases it. Inbound replies
-are triaged instead: `urgent`, `asap`, `emergency`, `down`, `broken`,
-`immediately`, `lawyer`, `cancel` make the team's email loud.
+`Binders::MessageFilter` is one direction only, because there is only one
+direction. A guest's message is scanned for `urgent`, `asap`, `emergency`,
+`down`, `broken`, `immediately`, `lawyer`, `cancel`; a hit makes the subject
+line loud and is stored on the comment as a `warn` verdict for audit.
 
 ---
 
@@ -737,13 +755,15 @@ both call `Binders::Mentions.record!`.
 | GET | `/b/:slug/templates`, `/b/:slug/templates/:tag/edit` | admin |
 | GET | `/b/:slug/template` | login — what a tag would fill a new record with |
 | POST | `/b/:slug/reorder` | staff |
-| GET | `/r/:slug` | login |
-| GET | `/r/:slug/edit` | login |
-| POST | `/r/:slug/delete` | admin |
-| POST | `/r/:slug/notes`, `/emails`, `/links`, `/unlink` | staff |
-| POST | `/r/:slug/comments`, `/documents`, `/checklist`, `/subscription` | login |
-| POST | `/r/:slug/invite` | admin |
-| POST | `/comments/:id/release`, `/attachments/:id/delete`, `/checklist/:id/toggle` | staff |
+| GET | `/b/:binder/r/:slug` | login |
+| GET | `/b/:binder/r/:slug/edit` | login |
+| POST | `/b/:binder/r/:slug/delete` | admin |
+| POST | `/b/:binder/r/:slug/notes` | staff |
+| POST | `/b/:binder/r/:slug/text` | login — the name and description, saved as they are typed |
+| POST | `/b/:binder/r/:slug/comments`, `/documents`, `/checklist`, `/subscription` | login |
+| POST | `/b/:binder/r/:slug/invite` | admin |
+| GET | `/r/:slug` | login — the address records used to have, 301 to the one above |
+| POST | `/attachments/:id/delete`, `/checklist/:id/toggle` | staff |
 | GET | `/settings` | login |
 | POST | `/profile`, `/profile/password`, `/orgs`, `/orgs/:id/switch`, `/orgs/:id/leave` | login |
 | GET | `/dev/mail` | admin, non-production |
@@ -763,11 +783,23 @@ to plain forms and links when JavaScript is off.
 | Element | Does |
 |---|---|
 | `<omni-bar>` | search-as-you-type, commands rendered inline, file drop, collapse, ⌘K |
-| `<md-editor>` | Markdown write/preview with image drop and paste |
-| `<tab-nav>` | section nav for detail pages, highlighting what you're reading |
+| `<md-editor>` | Markdown write/preview with image drop and paste, in dialogs and forms |
+| `<live-text>` | text edited where it is read — a record's name and description. See below |
+| `<tab-nav>` | section nav, highlighting what you're reading (settings) |
 | `<kanban-board>`, `<record-list>` | drag and drop (mouse and touch) |
 | `<bulk-bar>` | select-all and a live count for bulk operations |
-| `<drop-zone>` | drag-and-drop file inputs |
+| `<drop-zone>` | drag-and-drop file inputs; `data-input` points it at an input kept elsewhere, which is how a description becomes the drop target for attachments |
+
+`<live-text>` is the one piece of the front end that earns a paragraph. A
+record's name and description have no edit mode and no Save: the prose *is* the
+editor. `data-rich` turns on bold, italic, lists and quotes — from ⌘B/⌘I and
+from a format bar that appears over a selection — so nobody has to know
+Markdown. Markdown is still what gets stored: `mdBlocks`/`mdInline` in lib.js
+turn the rendered HTML back into it on the way out, so search, exports, the AI
+and published pages read exactly what they always did. Saves are debounced,
+flushed on blur, and flushed again with `sendBeacon` on unload. Without
+JavaScript the page offers the record's own form at `/b/:binder/r/:slug/edit`
+instead.
 
 Small behaviours ride on delegated listeners: `data-dialog` opens a link's form
 in a `<dialog>`, `data-autosubmit` submits a filter on change, `data-confirm`

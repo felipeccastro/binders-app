@@ -90,6 +90,21 @@ class App < Sinatra::Base
     def csrf_token = Rack::Protection::AuthenticityToken.token(session)
     def csrf_field = %(<input type="hidden" name="authenticity_token" value="#{csrf_token}">)
     def md(text) = Binders::Markdown.render(text)
+
+    # A description can name another record mid-sentence: paste its address in
+    # and the link reads as the record's own name. The relation itself is kept
+    # by Record; this is only how it is set on the page. A link already written
+    # out in Markdown keeps whatever label its author gave it.
+    def record_names(text)
+      refs = Binders::Markdown.record_refs(text)
+      return text.to_s if refs.empty? || m.nil?
+      found = ::Record.resolve_refs(m.org_id, refs).select { ::Record.visible_to(m).exists?(_1.id) }
+      text.to_s.gsub(%r{(?<![(\[])#{Binders::Markdown::RECORD_LINK.source}}i) do
+        whole, binder_slug, slug = Regexp.last_match(0), Regexp.last_match(1)&.downcase, Regexp.last_match(2).downcase
+        rec = found.find { _1.slug == slug && (binder_slug.nil? || _1.binder&.slug == binder_slug) }
+        rec ? "[#{rec.to_label.tr("[]", "()")}](#{rec.link})" : whole
+      end
+    end
     def flash = (@flash ||= session.delete(:flash))
     def notice!(msg) = session[:flash] = msg
     def partial(name, **locals) = erb(:"shared/_#{name}", layout: false, locals: locals.merge(locals:))
@@ -97,6 +112,17 @@ class App < Sinatra::Base
     def require_login!
       return if m
       halt fragment? ? 401 : redirect("/login?next=#{CGI.escape(request.fullpath)}")
+    end
+
+    # The record a `/b/:binder/r/:slug` route is about. The binder is part of the
+    # address because a record's slug is only unique inside it, so the lookup is
+    # scoped the same way — an id still works in either position.
+    def find_record!
+      binder = Binders::Actions.find!(m, "binders", params[:binder])
+      slug = params[:slug].to_s
+      rec = ::Record.visible_to(m).in_binder(binder)
+      found = slug.match?(/\A\d+\z/) ? rec.find_by(id: slug) : rec.find_by(slug:)
+      found or raise ActiveRecord::RecordNotFound, "No record #{slug} in #{binder.name}"
     end
 
     def require_staff! = (require_login!; m.staff? || halt(403, erb(:denied)))
@@ -211,7 +237,15 @@ class App < Sinatra::Base
                 %(<circle cx="6" cy="4.75" r="1.85"/><circle cx="10.25" cy="11.25" r="1.85"/>),
       close: %(<path d="m4.5 4.5 7 7m0-7-7 7"/>),
       chevron: %(<path d="m4 6 4 4 4-4"/>),
-      trash: %(<path d="M3.5 4.5h9M6.4 4.5V3.1h3.2v1.4M4.9 4.5l.6 8.4h5l.6-8.4"/>)
+      trash: %(<path d="M3.5 4.5h9M6.4 4.5V3.1h3.2v1.4M4.9 4.5l.6 8.4h5l.6-8.4"/>),
+      # A record's own glyphs: what it is attached to, who hears about it, who
+      # holds it, when it is due, how to write to it, when it started.
+      clip: %(<path d="M12.3 7.45 7.4 12.3a2.9 2.9 0 0 1-4.1-4.1l5.6-5.55a1.95 1.95 0 0 1 2.75 2.75l-5.5 5.5a1 1 0 0 1-1.4-1.4l4.85-4.85"/>),
+      bell: %(<path d="M8 2.2a3.6 3.6 0 0 0-3.6 3.6v2.3L3.2 10.4h9.6L11.6 8.1V5.8A3.6 3.6 0 0 0 8 2.2Z"/><path d="M6.35 12.1a1.7 1.7 0 0 0 3.3 0"/>),
+      person: %(<circle cx="8" cy="5.5" r="2.6"/><path d="M3.4 13.3a4.6 4.6 0 0 1 9.2 0"/>),
+      edit: %(<path d="M11.3 2.85 13.15 4.7 5.6 12.25 3 13l.75-2.6Z"/><path d="m10.1 4.05 1.85 1.85"/>),
+      clock: %(<circle cx="8" cy="8" r="5.6"/><path d="M8 4.9V8.1l2.15 1.45"/>),
+      mail: %(<rect x="2.4" y="3.85" width="11.2" height="8.3" rx="1.6"/><path d="m2.9 5.1 5.1 3.55L13.1 5.1"/>)
     }.freeze
 
     def icon(name, size: 16)
@@ -411,7 +445,7 @@ class App < Sinatra::Base
     rec = Binders::Actions.find!(m, "records", params[:target].to_s.split(":").last)
     Attachment.where(org_id: m.org_id, user_id: m.user_id, owner_id: nil, id: Array(params[:upload_ids]))
               .update_all(owner_type: "Record", owner_id: rec.id)
-    @message, @link = "Attached to #{rec.to_label}", "#{rec.link}#attachments"
+    @message, @link = "Attached to #{rec.to_label}", rec.link
     fragment? ? erb(:"shared/_done", layout: false) : redirect(@link)
   end
 
@@ -712,10 +746,12 @@ class App < Sinatra::Base
   end
 
   # ── Records ─────────────────────────────────────────────────────────────────
+  # A record lives in a binder and is addressed through it — `/b/clients/r/acme`
+  # — because a record's slug is only unique inside its own binder.
 
-  get "/r/:slug/edit" do
+  get "/b/:binder/r/:slug/edit" do
     require_login!
-    @record = Binders::Actions.find!(m, "records", params[:slug])
+    @record = find_record!
     @action = Binders::Actions[:update_record]
     raise Binders::Actions::Denied, "You can't #{@action.title.downcase}" unless @action.allowed?(m)
     @binder = @record.binder
@@ -723,33 +759,33 @@ class App < Sinatra::Base
     fragment? ? partial(:action_form, action: @action, prefill: @prefill, binder: @binder, inline: true, title: "Edit #{@record.to_label}") : erb(:action_page)
   end
 
-  get "/r/:slug" do
+  get "/b/:binder/r/:slug" do
     require_login!
-    @record = Binders::Actions.find!(m, "records", params[:slug])
+    @record = find_record!
     @binder = @record.binder
     @record.seen_by!(m)
     erb :"records/show"
   end
 
-  post "/r/:slug/delete" do
+  post "/b/:binder/r/:slug/delete" do
     require_admin!
-    rec = Binders::Actions.find!(m, "records", params[:slug])
+    rec = find_record!
     back = rec.binder.link
     rec.destroy!
     notice! "Deleted #{rec.to_label}"
     redirect back
   end
 
-  post "/r/:slug/notes" do
+  post "/b/:binder/r/:slug/notes" do
     require_staff!
-    rec = Binders::Actions.find!(m, "records", params[:slug])
+    rec = find_record!
     Binders::Actions.run(:add_note, m, "record_id" => rec.id, "note" => params[:note])
     redirect "#{rec.link}#history"
   end
 
-  post "/r/:slug/comments" do
+  post "/b/:binder/r/:slug/comments" do
     require_login!
-    rec = Binders::Actions.find!(m, "records", params[:slug])
+    rec = find_record!
     if m.guest?
       Binders::MessageFilter.receive(m, rec, params[:body].to_s.strip) if params[:body].present?
     else
@@ -758,30 +794,30 @@ class App < Sinatra::Base
     redirect "#{rec.link}#comments"
   end
 
-  post "/r/:slug/emails" do
-    require_staff!
-    rec = Binders::Actions.find!(m, "records", params[:slug])
-    msg = Binders::MessageFilter.deliver(m, rec, params[:body].to_s.strip, confirmed: params[:confirm] == "yes")
-    notice!(msg.held? ? "Held for review: #{msg.filter_note}. Send it again with “send anyway” if it's intended." : "Email sent")
-    redirect "#{rec.link}#comments"
-  end
-
-  post "/comments/:id/release" do
-    require_staff!
-    msg = Comment.find(params[:id])
-    rec = ::Record.visible_to(m).find(msg.record_id)
-    msg.update!(status: "sent")
-    redirect "#{rec.link}#comments"
-  end
-
-  post "/r/:slug/documents" do
+  # The name and the description are edited where they are read, so this is the
+  # only place they are saved from: the page posts what was typed, as Markdown,
+  # and gets back nothing but a yes. There is no edit mode to leave.
+  post "/b/:binder/r/:slug/text" do
     require_login!
-    rec = Binders::Actions.find!(m, "records", params[:slug])
+    rec = find_record!
+    changed = params.slice("title", "body").transform_values { _1.to_s.gsub("\r\n", "\n") }
+    Binders::Actions.run(:update_record, m, changed.merge("id" => rec.id)) if changed.any?
+    fragment? ? "ok" : redirect(rec.reload.link)
+  rescue ActiveRecord::RecordInvalid, ArgumentError => e
+    message = e.respond_to?(:record) ? e.record.errors.full_messages.to_sentence : e.message
+    halt(422, message) if fragment?
+    notice! message
+    redirect rec.link
+  end
+
+  post "/b/:binder/r/:slug/documents" do
+    require_login!
+    rec = find_record!
     halt 403, erb(:denied) unless rec.binder.has?("attachments")
     Array(params[:files]).each do |f|
       Attachment.store!(io: f[:tempfile], filename: f[:filename], content_type: f[:type], org: m.org, user: m.user, owner: rec)
     end
-    redirect "#{rec.link}#attachments"
+    redirect rec.link
   end
 
   post "/attachments/:id/delete" do
@@ -790,12 +826,12 @@ class App < Sinatra::Base
     halt 404 unless a.accessible_by?(m)
     back = a.owner&.link || "/"
     a.destroy!
-    redirect "#{back}#attachments"
+    redirect back
   end
 
-  post "/r/:slug/checklist" do
+  post "/b/:binder/r/:slug/checklist" do
     require_login!
-    rec = Binders::Actions.find!(m, "records", params[:slug])
+    rec = find_record!
     Binders::Actions.run(:add_checklist_item, m, "record_id" => rec.id, "title" => params[:title], "due_on" => params[:due_on])
     redirect "#{rec.link}#checklist"
   end
@@ -809,35 +845,18 @@ class App < Sinatra::Base
     fragment? ? "ok" : redirect("#{rec.link}#checklist")
   end
 
-  post "/r/:slug/links" do
-    require_staff!
-    rec = Binders::Actions.find!(m, "records", params[:slug])
-    Binders::Actions.run(:link_records, m, "record_id" => rec.id, "linked_record_id" => params[:linked_record_id])
-    redirect "#{rec.link}#links"
-  rescue ArgumentError => e
-    notice! e.message
-    redirect "#{rec.link}#links"
-  end
-
-  post "/r/:slug/unlink" do
-    require_staff!
-    rec = Binders::Actions.find!(m, "records", params[:slug])
-    Binders::Actions.run(:unlink_records, m, "record_id" => rec.id, "linked_record_id" => params[:linked_record_id])
-    redirect "#{rec.link}#links"
-  end
-
-  post "/r/:slug/subscription" do
+  post "/b/:binder/r/:slug/subscription" do
     require_login!
-    rec = Binders::Actions.find!(m, "records", params[:slug])
+    rec = find_record!
     rec.subscribed?(current_user) ? rec.unsubscribe(current_user) : rec.subscribe(current_user)
     notice!(rec.subscribed?(current_user) ? "Subscribed — you'll get an email when this changes." : "Unsubscribed")
     redirect rec.link
   end
 
   # Emails an existing contact on a record an invite to sign in as a guest.
-  post "/r/:slug/invite" do
+  post "/b/:binder/r/:slug/invite" do
     require_admin!
-    rec = Binders::Actions.find!(m, "records", params[:slug])
+    rec = find_record!
     email = params[:email].presence || rec.email
     Binders::Actions.run(:invite_guest, m, "record_id" => rec.id, "email" => email, "name" => params[:name])
     notice! "Invite emailed to #{email}"
@@ -845,6 +864,16 @@ class App < Sinatra::Base
   rescue ArgumentError => e
     notice! e.message
     redirect rec.link
+  end
+
+  # Records used to be addressed as `/r/:slug` alone. Links written then — in a
+  # description, an email, someone's bookmarks — still land.
+  get "/r/:slug" do
+    require_login!
+    rec = ::Record.visible_to(m).includes(:binder).find_by(slug: params[:slug]) ||
+          ::Record.visible_to(m).includes(:binder).find_by(id: params[:slug])
+    raise ActiveRecord::RecordNotFound, "No record #{params[:slug]}" unless rec
+    redirect rec.link, 301
   end
 
   # ── Settings ────────────────────────────────────────────────────────────────

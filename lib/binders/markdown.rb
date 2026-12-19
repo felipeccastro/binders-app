@@ -9,6 +9,13 @@ module Binders
   # and inline images (`![alt](/files/12)` from the editor's drop zone).
   module Markdown
     SAFE_URL = %r{\A(https?://|mailto:|/(?!/))}i
+    # A record's own address, pasted into a description. Every shape people
+    # actually paste names the same record — the path the app writes, the whole
+    # address out of the address bar, and the short form from before records
+    # were addressed through their binder — and naming it is what relates the
+    # two. Record reads its relations with this pattern; keep the two in step.
+    RECORD_LINK = %r{(?:https?://[^\s/]+)?(?:/b/([a-z0-9][a-z0-9-]*))?/r/([a-z0-9][a-z0-9-]*)}i
+    RECORD_URL = /\A#{RECORD_LINK.source}\z/i
 
     module_function
 
@@ -65,9 +72,9 @@ module Binders
       end
       s = s.gsub(/\[([^\]]+)\]\(([^)\s]+)\)/) do
         label, url = Regexp.last_match(1), CGI.unescapeHTML(Regexp.last_match(2))
-        url.match?(SAFE_URL) ? %(<a href="#{esc(url)}" rel="noopener nofollow">#{label}</a>) : label
+        url.match?(SAFE_URL) ? anchor(url, label) : label
       end
-      s = s.gsub(%r{(?<![="'>])\bhttps?://[^\s<]+}) { |u| %(<a href="#{u}" rel="noopener nofollow">#{u}</a>) }
+      s = s.gsub(%r{(?<![="'>])\bhttps?://[^\s<]+}) { |u| anchor(u, u) }
       s = s.gsub(/\*\*(.+?)\*\*/, '<strong>\1</strong>').gsub(/(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])/, '<em>\1</em>')
       s = s.gsub(/~~(.+?)~~/, '<del>\1</del>')
       # A named person reads as one, whether or not the name matches anybody:
@@ -75,6 +82,18 @@ module Binders
       # renderer's. Its HANDLE pattern is this one — keep the two in step.
       s = s.gsub(/(?<![\w@])@([a-z0-9](?:[\w.-]{0,38}[a-z0-9])?)/i) { %(<span class="mention">@#{Regexp.last_match(1)}</span>) }
       s.gsub(/\u0000(\d+)\u0000/) { "<code>#{esc(codes[Regexp.last_match(1).to_i])}</code>" }
+    end
+
+    # A link to another record is set as a chip rather than as a sentence, so a
+    # relation can sit mid-paragraph and still be read as one.
+    def anchor(url, label)
+      klass = url.match?(RECORD_URL) ? %( class="record-link") : ""
+      %(<a href="#{esc(url)}"#{klass} rel="noopener nofollow">#{label}</a>)
+    end
+
+    # The records a piece of text names, as [binder slug or nil, record slug].
+    def record_refs(text)
+      text.to_s.scan(RECORD_LINK).map { |binder, slug| [binder&.downcase, slug.downcase] }.uniq
     end
 
     def esc(s) = CGI.escapeHTML(s.to_s)

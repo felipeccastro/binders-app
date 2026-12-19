@@ -53,18 +53,22 @@ Every seeded account uses the password `password123`:
   **capabilities** it has switched on, and whether guests can see it.
 - **A record** has a title, a description, tags, an optional status from its
   binder's workflow, a priority, and whatever the enabled capabilities add
-  (an assignee, a checklist, a due date, an email address, files, comments).
-  There is no custom-field designer and no schema to draw.
-- **Relationships** are symmetrical: link a support record to the client who
-  raised it and both sides show the link. A support record can point at the
-  client, the engineering record it caused and the guide that explains it.
+  (an assignee, a checklist, a due date, a contact address, files, comments).
+  There is no custom-field designer and no schema to draw. It lives inside its
+  binder and is addressed through it — `/b/clients/r/harbor-coffee-co` — so two
+  binders can each hold an "Onboarding".
+- **Relationships are links in a description.** Paste another record's address
+  mid-sentence — "raised by …", "blocked on …" — and the two records are
+  related from then on; take it out and they aren't. The link reads as that
+  record's own name, so the sentence explaining the relation *is* the relation.
+  There is nothing to fill in and no list to maintain.
 - **Capabilities** are `assignment`, `checklist`, `comments`, `email`,
   `attachments` and `scheduling`. A binder shows the sections it has switched
   on and nothing else, so an action a binder doesn't use is refused rather
   than quietly ignored.
-- **Publishing** is a switch on a binder or a record, off until an admin turns
-  it on. It is not the same as sharing with a guest: a published page needs no
-  account at all.
+- **Publishing** is one switch on a binder, off until an admin turns it on; its
+  records are public with it and private again when it is. It is not the same
+  as sharing with a guest: a published page needs no account at all.
 - **A mention** is someone's name in a description or a comment. It emails
   them, subscribes them, and leaves the record glowing on their lists until
   they have looked at it.
@@ -85,7 +89,7 @@ Every seeded account uses the password `password123`:
 - **Team is a platform concept, not a binder.** Admins invite people by email as Admin or Team under `/settings`. Deactivating someone turns off their sign-in, takes their records off their plate and removes them from assignment pickers; reactivating restores access.
 - **Examples you can click around in.** The landing page shows a sample of what the same handful of parts makes — CRM, Product Management, Invoices, Content Calendar, Product Catalogue, Company Wiki — and each opens as a working preview at `/t/:key`, on the presentation that suits what it holds. They are samples, not starter kits: nothing in the app is created from them. A preview builds the binder and its records in memory and renders them through the *real* presentations, so you can switch between board, calendar, gallery and the rest — and click any record through to its own page, with its facts, its Markdown, its checklist and the workflow it sits in. Nothing is written, nothing is read, and no session is involved. Templates are a showcase, not a thing the app creates from: a new workspace still starts with the example binders.
 - **A form anyone can fill in.** Open a binder's form and it takes one record from anyone with the link at `/f/:binder` — a customer reporting something, a prospect asking to be called, an employee filing a request. The form asks for a title, the details, a tag from the binder's own vocabulary and a contact address if the binder emails; never a status, a priority or an assignee. Submissions land at the top of the workflow, stamped `public form` in their provenance, and the team gets an email. The page reads nothing the binder holds — publishing and taking submissions are separate switches. A honeypot and a signed, time-stamped form token keep the obvious robots out.
-- **Published pages, private by default.** Publish one record and it gets a standalone page at `/p/r/…`; publish a binder and it becomes a navigable collection whose records are public with it. A visitor needs no account, and what they get is the content — title, status, tags, due date, Markdown, files, and links to other published records. Not the assignee, not the contact's email address, not the discussion, not the history. Taking a binder back takes its records with it, except the ones published in their own right. Published pages carry `noindex`, so a link you hand out is not a page search engines crawl.
+- **Published pages, private by default.** A binder is the unit that gets published: publish it and it becomes a navigable collection, every record in it getting a page of its own at `/p/r/…`. Nothing smaller can be published on its own, so there is one switch to check. A visitor needs no account, and what they get is the content — title, status, tags, due date, Markdown, files, and links to other published records. Not the assignee, not the contact's address, not the discussion, not the history. Taking the binder back takes every record with it. Published pages carry `noindex`, so a link you hand out is not a page search engines crawl.
 - **Guests, not a second product.** Invite someone from a record in a binder marked *shared* and they sign in to the same application. They see that record, the records linked to it, and nothing else — ordinary visibility rules rather than a separate client portal.
 - **Detail pages** are a single scrolling page. A section nav sits on the left on desktop (along the top on phones) and highlights the section you're reading.
 - **Edit in dialogs.** New, Edit, Configure, Assign and Invite open in a dialog. Without JavaScript they fall back to full pages.
@@ -96,14 +100,15 @@ Every seeded account uses the password `password123`:
 - **AI that can't write on its own.** The model reads through the same permission scopes as the person asking, and is told each binder's statuses, tags and capabilities so it can't invent a vocabulary. To change anything it renders a form: either a registered action prefilled, or a signed *custom form* made of registered actions. Every step re-checks permissions when it runs.
 - **Filters that include time.** Every list takes a date range: which date (due, created, updated), a `from`, a `to`, either side on its own. A binder that schedules reads a bare range as due dates, anything else as when the record was created. A calendar is the same filter with a month's worth of range, navigated a month at a time.
 - **Search narrows, then widens.** Every word has to match, so two words search narrower. When no record matches them all — a pile of near-synonyms, the shape a model reaches for — it falls back to matching any of them rather than reporting nothing.
-- **Discussion with a filter.** Comments are internal; email goes out through a communications filter that holds card numbers, SSNs and credentials for a second look. Replies from a guest are triaged, and urgent ones email the team loudly.
+- **Nothing is emailed out of a record.** The address on a record is who to invite as a guest, not somewhere to write to. Comments stay inside, and the only people told about one are the person holding the record and whoever subscribed to it — never the whole team. A guest writing in is triaged, and an urgent message arrives saying so.
+- **No edit mode.** A record's name and description are typed where they are read, and saved as you type. Bold, italic and lists come from the keys you already use and from a bar over the selection; nobody has to know Markdown, though Markdown is still what gets stored. Status, priority, tags, who holds it and when it is due are each their own value in the panel beside the prose, and each one is the control for itself. Drop a file anywhere on the description and it attaches.
 - **Drop a file and it reads it.** A spreadsheet, a PDF, a Markdown document or a text file dropped on the command bar is read — an `.xlsx` cell by cell, a PDF through its text, no gems and no service — and comes back as a proposal: these records, in this binder, or in a new binder it suggests when nothing fits. Nothing is written until you confirm it, the plan is signed so the page can't add to it, and each record goes in through the same action your own form would use, so a row the binder refuses is reported rather than forced. A CSV whose columns are a binder's columns still takes the deterministic path: matched by id, slug or title, no model involved.
 - **Also:** Markdown descriptions with image drop and paste; CSV, JSON and Markdown export of any filtered binder, and CSV import matched by id, slug or title; imported records keep the name of the file they came from; and `bin/console`, a REPL with the whole domain loaded (`as "email"`, `visible(Record)`, `run :create_record, …`).
 
 ## How it's built
 
 ```
-app.rb                     routes: thin, fragment-aware. /b/:binder, /r/:record, /p/… , /f/… , /t/… , /settings
+app.rb                     routes: thin, fragment-aware. /b/:binder, /b/:binder/r/:record, /p/… , /f/… , /t/… , /settings
 lib/binders/models.rb      Binder and Record, `field` declarations, `visible_to` scopes
 lib/binders/actions.rb     the verbs: one registry for forms, omnibar, AI and console
 lib/binders/demo.rb        the example binders a new workspace starts with
@@ -119,7 +124,7 @@ lib/binders/mentions.rb    who was named, who hears about it, and what keeps glo
 lib/binders/message_filter.rb
 lib/binders/mailer.rb      SMTP or local outbox
 views/                     ERB with escape-by-default (<%= %> escapes, <%== %> is raw)
-public/lib.css, lib.js     custom elements: <omni-bar> <kanban-board> <tab-nav> <md-editor> <drop-zone> …
+public/lib.css, lib.js     custom elements: <omni-bar> <kanban-board> <live-text> <md-editor> <drop-zone> …
 test/journeys_test.rb      end-to-end user journeys (Rack::Test)
 ```
 
@@ -157,9 +162,11 @@ The 37 journeys cover:
 - the template gallery on the landing page, and a preview rendering real presentations over records that are never saved
 - a record inside a preview opening on its own page, with its checklist and its place in the workflow
 - a binder taking a record from a stranger through its public form, and refusing a robot, a stale token and an invented tag
-- a record and a binder being private until they are published, and going private again
+- a binder being private until it is published, its records going public and private with it
 - a published page carrying its own files but none of the team's business
-- outgoing email held by the communications filter and released
+- a record never emailing its contact, and a comment staying inside the team
+- a name and a description typed into the page and saved as typed, and a blank name refused
+- a record addressed through its binder, two binders holding the same slug, and the old address still landing
 - edit-dialog fragments, markdown sanitizing, account, password and organizations
 - the omnibar charting a distribution with no AI at all
 - placeholder filters from a strict tool schema not hiding records, and invented statuses reported back

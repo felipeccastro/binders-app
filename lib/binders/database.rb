@@ -141,7 +141,9 @@ module Binders
           t.text :assignment_note
           t.text :source # provenance: where an imported record came from
           t.timestamps
-          t.index %i[org_id slug], unique: true
+          # A record is addressed through its binder — /b/clients/r/acme — so its
+          # slug only has to be unique inside the binder it sits in.
+          t.index %i[org_id binder_id slug], unique: true
         end
 
         # Relationships are symmetrical: one row, visible from both records.
@@ -234,6 +236,16 @@ module Binders
 
         # A public intake form, open on a binder. Null means closed.
         add_column :binders, :form_at, :datetime unless column_exists?(:binders, :form_at)
+
+        # Records used to be unique across the whole organization, because they
+        # used to be addressed as /r/:slug. Now the binder leads the address, so
+        # two binders can each hold an "Onboarding".
+        if index_exists?(:records, %i[org_id slug], unique: true)
+          remove_index :records, column: %i[org_id slug]
+        end
+        unless index_exists?(:records, %i[org_id binder_id slug], unique: true)
+          add_index :records, %i[org_id binder_id slug], unique: true
+        end
       end
 
       # Roles were renamed with the pivot: agents became members of the team,

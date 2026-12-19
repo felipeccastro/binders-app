@@ -262,6 +262,201 @@ class MdEditor extends HTMLElement {
 }
 customElements.define("md-editor", MdEditor);
 
+// ── Text edited where it is read ──────────────────────────────────────────
+//    A record's name and description have no edit mode: the prose *is* the
+//    editor. Bold, italic, lists and quotes come from the keys people already
+//    use and from a bar that appears over a selection — nobody has to know
+//    Markdown. Markdown is still what gets stored, so search, exports and
+//    published pages read exactly what they always did; this turns the
+//    rendered HTML back into it on the way out.
+
+const mdInline = (node) => {
+  let out = "";
+  for (const n of node.childNodes) {
+    if (n.nodeType === 3) { out += n.data.replace(/\s+/g, " "); continue; }
+    const tag = n.tagName;
+    const inner = () => mdInline(n).trim();
+    if (tag === "BR") out += "\n";
+    else if (tag === "STRONG" || tag === "B") out += inner() && `**${inner()}**`;
+    else if (tag === "EM" || tag === "I") out += inner() && `*${inner()}*`;
+    else if (tag === "DEL" || tag === "S" || tag === "STRIKE") out += inner() && `~~${inner()}~~`;
+    else if (tag === "CODE") out += `\`${n.textContent}\``;
+    else if (tag === "IMG") out += `![${n.alt || ""}](${n.getAttribute("src") || ""})`;
+    else if (tag === "A") {
+      const href = n.getAttribute("href") || "";
+      const label = inner();
+      out += !label || label === href ? href : `[${label}](${href})`;
+    } else if (tag === "INPUT") continue; // a tick box is written as [x], below
+    else out += mdInline(n);
+  }
+  return out;
+};
+
+const mdBlocks = (root) => {
+  const out = [];
+  const push = (s) => { if (s && s.trim()) out.push(s.trim()); };
+  for (const n of root.childNodes) {
+    if (n.nodeType === 3) { push(n.data); continue; }
+    const tag = n.tagName;
+    if (/^H[1-6]$/.test(tag)) push(`${"#".repeat(Math.min(4, Math.max(1, +tag[1] - 1)))} ${mdInline(n)}`);
+    else if (tag === "UL" || tag === "OL") {
+      push([...n.children].filter((li) => li.tagName === "LI").map((li, i) => {
+        const box = li.querySelector('input[type="checkbox"]');
+        return `${tag === "OL" ? `${i + 1}.` : "-"}${box ? ` [${box.checked ? "x" : " "}]` : ""} ${mdInline(li).trim()}`;
+      }).join("\n"));
+    } else if (tag === "BLOCKQUOTE") push(mdBlocks(n).map((line) => line.split("\n").map((l) => `> ${l}`).join("\n")).join("\n>\n"));
+    else if (tag === "PRE") push("```\n" + n.textContent.replace(/\n+$/, "") + "\n```");
+    else if (tag === "HR") push("---");
+    else push(mdInline(n));
+  }
+  return out;
+};
+
+// The format bar: one for the page, shown over whatever is selected.
+const formatBar = (() => {
+  let bar = null;
+  const BUTTONS = [
+    ["bold", "Bold", '<path d="M4.5 2.5h4.2a2.75 2.75 0 0 1 0 5.5H4.5Zm0 5.5h4.9a2.75 2.75 0 0 1 0 5.5H4.5Z" fill="currentColor" stroke="none"/>'],
+    ["italic", "Italic", '<path d="M6.5 2.75h5M4.5 13.25h5M9.6 2.9 7 13.1"/>'],
+    ["insertUnorderedList", "Bulleted list", '<path d="M6 4h7.5M6 8h7.5M6 12h7.5"/><circle cx="3" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="3" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="3" cy="12" r="1" fill="currentColor" stroke="none"/>'],
+    ["insertOrderedList", "Numbered list", '<path d="M6.5 4h7M6.5 8h7M6.5 12h7M2.2 2.9h.9V5.4M2 9.1c0-1.3 2-1.1 1.4 0L2 10.6h1.5M2 11.6h1.3L2.2 12.6c1 0 1.1 1.4-.2 1.1"/>'],
+    ["blockquote", "Quote", '<path d="M3.5 12.5V8.2c0-2.3 1-3.9 3-4.7M9 12.5V8.2c0-2.3 1-3.9 3-4.7"/>'],
+  ];
+
+  const build = () => {
+    bar = document.createElement("div");
+    bar.className = "format-bar";
+    bar.hidden = true;
+    bar.innerHTML = BUTTONS.map(([cmd, label, path]) =>
+      `<button type="button" data-cmd="${cmd}" title="${label}" aria-label="${label}">` +
+      `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" ` +
+      `stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${path}</svg></button>`).join("");
+    // mousedown, not click: the selection has to survive the press.
+    bar.addEventListener("mousedown", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      e.preventDefault();
+      const cmd = btn.dataset.cmd;
+      if (cmd === "blockquote") document.execCommand("formatBlock", false, "blockquote");
+      else document.execCommand(cmd);
+      bar.host?.dispatchEvent(new Event("input"));
+    });
+    document.body.append(bar);
+  };
+
+  return {
+    show(host) {
+      if (!bar) build();
+      const sel = getSelection();
+      if (!sel.rangeCount || sel.isCollapsed) return this.hide();
+      const box = sel.getRangeAt(0).getBoundingClientRect();
+      if (!box.width && !box.height) return this.hide();
+      bar.host = host;
+      bar.hidden = false;
+      const left = box.left + box.width / 2 + scrollX;
+      bar.style.top = `${Math.max(scrollY + 4, box.top + scrollY - bar.offsetHeight - 8)}px`;
+      bar.style.left = `${Math.min(Math.max(left, 8 + bar.offsetWidth / 2), innerWidth - 8 - bar.offsetWidth / 2)}px`;
+    },
+    hide() { if (bar) { bar.hidden = true; bar.host = null; } },
+  };
+})();
+
+class LiveText extends HTMLElement {
+  connectedCallback() {
+    if (this.wired) return;
+    this.wired = true;
+    this.rich = this.hasAttribute("data-rich");
+    try { this.contentEditable = this.rich ? "true" : "plaintext-only"; } catch { this.contentEditable = "true"; }
+    this.spellcheck = true;
+    if (!this.getAttribute("role")) this.setAttribute("role", "textbox");
+    if (this.rich) this.setAttribute("aria-multiline", "true");
+    this.setAttribute("aria-label", this.dataset.empty || "Edit");
+    this.last = this.read();
+
+    this.addEventListener("input", () => { this.tidy(); this.later(); });
+    this.addEventListener("blur", () => { formatBar.hide(); this.save(); });
+    this.addEventListener("paste", (e) => this.onPaste(e));
+    this.addEventListener("keydown", (e) => this.onKey(e));
+    if (this.rich) {
+      this.addEventListener("mouseup", () => setTimeout(() => formatBar.show(this)));
+      this.addEventListener("keyup", (e) => { if (e.shiftKey || e.key === "Escape") formatBar.show(this); });
+    }
+    this.tidy();
+  }
+
+  // What would be stored if it were saved right now.
+  read() { return this.rich ? mdBlocks(this).join("\n\n") : this.textContent.trim(); }
+
+  // A browser leaves a stray <br> behind when the last character goes; clearing
+  // it lets the placeholder through.
+  tidy() {
+    if (!this.querySelector("img") && !this.textContent.trim() && this.innerHTML) this.innerHTML = "";
+  }
+
+  later() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.save(), 1200);
+  }
+
+  async save() {
+    clearTimeout(this.timer);
+    const value = this.read();
+    if (value === this.last) return;
+    const body = new FormData();
+    body.append(this.dataset.field, value);
+    body.append("authenticity_token", csrf());
+    this.setAttribute("data-saving", "");
+    try {
+      const res = await request(this.dataset.url, { method: "POST", body });
+      if (!res.ok) throw new Error((await res.text()) || "Not saved");
+      this.last = value;
+      this.removeAttribute("data-error");
+    } catch (e) {
+      this.setAttribute("data-error", e.message.slice(0, 120));
+    } finally {
+      this.removeAttribute("data-saving");
+    }
+  }
+
+  onKey(e) {
+    if (e.key === "Escape") { this.blur(); return; }
+    if (!this.rich && e.key === "Enter") { e.preventDefault(); this.blur(); return; }
+    if (!(e.metaKey || e.ctrlKey)) return;
+    const key = e.key.toLowerCase();
+    const cmd = key === "b" ? "bold" : key === "i" ? "italic" : key === "u" ? "italic" : null;
+    if (cmd && this.rich) { e.preventDefault(); document.execCommand(cmd); this.later(); }
+    if (key === "s") { e.preventDefault(); this.save(); }
+  }
+
+  // Paste arrives as plain text so nothing foreign gets into the prose. A
+  // record's address pasted in is left as it is — the server reads it back as
+  // the record's name, and as the relation between the two.
+  onPaste(e) {
+    if (e.clipboardData?.files.length) return; // a file is the drop zone's business
+    e.preventDefault();
+    const text = e.clipboardData.getData("text/plain");
+    document.execCommand("insertText", false, this.rich ? text : text.replace(/\s+/g, " ").trim());
+  }
+}
+customElements.define("live-text", LiveText);
+
+// Leaving the page mid-sentence shouldn't lose the sentence.
+addEventListener("beforeunload", () => {
+  document.querySelectorAll("live-text").forEach((el) => {
+    if (!el.wired || el.read() === el.last) return;
+    const body = new FormData();
+    body.append(el.dataset.field, el.read());
+    body.append("authenticity_token", csrf());
+    navigator.sendBeacon?.(el.dataset.url, body);
+  });
+});
+
+document.addEventListener("selectionchange", () => {
+  const sel = getSelection();
+  const node = sel.anchorNode?.nodeType === 1 ? sel.anchorNode : sel.anchorNode?.parentElement;
+  if (sel.isCollapsed || !node?.closest("live-text[data-rich]")) formatBar.hide();
+});
+
 // ── Section nav: every section stays on the page; the nav scrolls to them
 //    and highlights whichever one you're reading. ─────────────────────────
 
@@ -673,18 +868,34 @@ customElements.define("token-field", TokenField);
 
 class DropZone extends HTMLElement {
   connectedCallback() {
-    const input = this.querySelector('input[type="file"]');
+    // The zone usually wraps its own file input. `data-input` lets it be the
+    // description instead, with the input kept out of the way elsewhere.
+    const input = this.dataset.input
+      ? document.getElementById(this.dataset.input)
+      : this.querySelector('input[type="file"]');
+    if (!input) return;
     const label = this.querySelector("label");
-    const original = label.firstChild.textContent;
-    const show = () => { label.firstChild.textContent = input.files.length ? `${[...input.files].map((f) => f.name).join(", ")} ` : original; };
+    const original = label?.firstChild?.textContent;
+    const show = () => {
+      if (!label || original == null) return;
+      label.firstChild.textContent = input.files.length ? `${[...input.files].map((f) => f.name).join(", ")} ` : original;
+    };
     input.addEventListener("change", show);
-    ["dragenter", "dragover"].forEach((t) => this.addEventListener(t, (e) => { e.preventDefault(); this.setAttribute("data-over", ""); }));
+    // Only files are the zone's business: when the zone is a description, text
+    // dragged about inside it has to keep working.
+    const files = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+    ["dragenter", "dragover"].forEach((t) => this.addEventListener(t, (e) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      this.setAttribute("data-over", "");
+    }));
     ["dragleave", "drop"].forEach((t) => this.addEventListener(t, () => this.removeAttribute("data-over")));
     this.addEventListener("drop", (e) => {
+      if (!e.dataTransfer.files.length) return;
       e.preventDefault();
       input.files = e.dataTransfer.files;
       show();
-      if (input.files.length) input.form.requestSubmit();
+      input.form.requestSubmit();
     });
   }
 }

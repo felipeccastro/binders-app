@@ -138,7 +138,7 @@ small { font-size: var(--fs-xs); }
 .skip:focus { left: 8px; }
 
 omni-bar, omni-output, omni-answer, omni-suggest, omni-files, record-list, tab-nav, md-editor, drop-zone,
-flash-note, done-note, pipeline-track, progress-meter, kanban-board, bulk-bar { display: block; }
+flash-note, done-note, live-text, progress-meter, kanban-board, bulk-bar { display: block; }
 status-pill, tag-chip, brand-mark { display: inline-flex; }
 [hidden] { display: none !important; }
 
@@ -409,16 +409,100 @@ record-list + .more, .answer-block record-list { margin-top: 0; }
 
 /* ── Detail pages ────────────────────────────────────────────────────── */
 
-.record-head { display: grid; gap: 10px; margin: 2px 0 14px; }
+/* The name keeps the line; the rail sits at the end of it, and the binder it
+   belongs to is the line above. Below 520px the glyphs drop under the name
+   rather than squeezing it. */
+.record-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  column-gap: 14px; row-gap: 6px; margin: 2px 0 16px;
+}
+.record-head > .crumb { grid-column: 1 / -1; }
+.record-head > .rail { justify-self: end; }
+.record-head .rail form { display: flex; margin: 0; }
 .crumb { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--muted); width: max-content; }
 .crumb::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--entity); }
 .crumb:hover { color: var(--text); }
-.record-title { display: grid; gap: 10px; }
-.record-title h1 { font-size: var(--fs-xl); }
 .tapes { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
-.record-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.record-actions form { margin: 0; }
-.status-form select { height: 32px; padding-top: 0; padding-bottom: 0; font-size: var(--fs-sm); }
+
+/* The name, typed where it is read. Nothing but the caret says so until you
+   hover it, and the binder's own colour marks the line you are in. */
+.record-name {
+  font-size: var(--fs-xl); font-weight: 600; line-height: 1.2; letter-spacing: -.022em;
+  margin: 0 -8px; padding: 2px 8px; border-radius: var(--r); min-width: 0; overflow-wrap: anywhere;
+  display: block; outline: 0; transition: background .12s, box-shadow .12s;
+}
+live-text.record-name:hover { background: var(--surface); }
+live-text.record-name:focus { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
+live-text.record-name:empty::before { content: attr(data-empty); color: var(--faint); font-weight: 500; }
+
+@media (max-width: 519px) {
+  .record-head { grid-template-columns: minmax(0, 1fr); }
+  .record-head > .rail { justify-self: start; }
+}
+
+/* ── The panel: what the record is ───────────────────────────────────────
+   One column of values and no labels — a status and a priority carry their
+   own icon and word, a person carries their initials, and the quiet facts are
+   introduced by a glyph. Every value in the first two bands is the control for
+   itself, so none of them is drawn as a form field until it is reached. */
+
+.record-facts {
+  margin: 0 0 18px; border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: var(--surface); font-size: var(--fs-sm);
+}
+.facts-band { padding: 9px 10px; display: grid; gap: 4px; }
+.facts-band + .facts-band { border-top: 1px solid var(--line); }
+.facts-band.quiet { background: color-mix(in oklab, var(--surface-2) 60%, var(--surface)); border-radius: 0 0 11px 11px; }
+
+.fact {
+  margin: 0; display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 4px 7px; border-radius: 7px; color: var(--muted);
+}
+.fact > .icon { color: var(--faint); }
+.fact code { background: none; border: 0; padding: 0; font-size: .95em; overflow-wrap: anywhere; }
+.fact a { overflow-wrap: anywhere; }
+.fact .avatar.mini { margin: -2px 0; }
+.fact.late, .fact.late .icon { color: var(--danger); }
+.faint { color: var(--faint); }
+.fact-tags { flex-wrap: wrap; gap: 5px; }
+
+/* A value you can change reads as the value until you reach for it. */
+.fact.tap, .pick-face, .fact-tags-pick > summary { cursor: pointer; }
+.fact.tap:hover, .fact.type:hover, .fact-tags-pick > summary:hover { background: var(--surface-2); color: var(--text); }
+.fact.tap:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+.pick-face { position: relative; display: block; }
+.pick-face select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.pick-value { display: flex; align-items: center; gap: 6px; padding: 4px 7px; border-radius: 7px; }
+.pick-value .icon { margin-left: auto; color: var(--faint); opacity: 0; transition: opacity .12s; }
+.pick-face:hover .pick-value { background: var(--surface-2); }
+.pick-face:hover .pick-value .icon { opacity: 1; }
+.pick-face:focus-within .pick-value { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.pick-face:focus-within .pick-value .icon { opacity: 1; }
+.record-facts form { margin: 0; }
+.record-facts .pick { padding: 0; }
+
+/* A date and an address are typed, so they are inputs — stripped back to the
+   value they hold, and given an edge only when they are reached for. */
+.fact.type input {
+  flex: 1; min-width: 0; width: 100%; height: auto; padding: 0; border: 0; background: none;
+  color: var(--text); font: inherit; border-radius: 0;
+}
+.fact.type input::placeholder { color: var(--faint); }
+.fact.type:focus-within { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.fact.type input:focus { outline: 0; }
+/* The glyph beside the date is the affordance; the browser's own is a second
+   one saying the same thing, so it is spread over the field instead. */
+.fact.type input[type="date"]::-webkit-calendar-picker-indicator {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer;
+}
+.fact.type:has(input[type="date"]) { position: relative; }
+
+.fact-tags-pick { position: relative; }
+.fact-tags-pick > summary { list-style: none; }
+.fact-tags-pick > summary::-webkit-details-marker { display: none; }
+.pop-tags { display: grid; gap: 8px; padding: 4px 8px 6px; justify-items: start; }
+.pop-tags .chips { margin: 0; }
 
 tab-nav {
   display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none;
@@ -475,16 +559,6 @@ tab-nav:not([data-kind]) { --entity: var(--accent); }
 progress-meter { height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; margin-bottom: 14px; }
 progress-meter i { display: block; height: 100%; width: var(--p); background: var(--neon); border-radius: 2px; transition: width .3s; }
 
-pipeline-track { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 18px; scrollbar-width: none; }
-pipeline-track span {
-  flex: 1 0 auto; display: grid; gap: 6px; padding: 0 2px 0 0; font-size: var(--fs-xs); color: var(--faint);
-}
-pipeline-track span::before { content: ""; height: 3px; border-radius: 2px; background: var(--surface-2); }
-pipeline-track span.reached { color: var(--muted); }
-pipeline-track span.reached::before { background: color-mix(in oklab, var(--entity, var(--accent)) 55%, var(--surface-2)); }
-pipeline-track span.current { color: var(--text); }
-pipeline-track span.current::before { background: var(--entity, var(--accent)); box-shadow: 0 0 10px var(--entity, var(--accent)); }
-
 .timeline { list-style: none; margin: 0 0 14px; padding: 0 0 0 18px; border-left: 1px solid var(--line-strong); display: grid; gap: 14px; }
 .timeline li { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: var(--fs-sm); }
 .timeline li::before { content: ""; position: absolute; left: -22px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 1.5px var(--entity, var(--accent)); }
@@ -502,14 +576,89 @@ pipeline-track span.current::before { background: var(--entity, var(--accent)); 
 .file .ext { display: grid; place-items: center; background: var(--surface-2); font: 500 .625rem var(--mono); color: var(--muted); }
 .file span { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .file small { color: var(--faint); }
-drop-zone label {
-  display: block; text-align: center; padding: 18px; border: 1px dashed var(--line-strong); border-radius: var(--r);
-  color: var(--muted); cursor: pointer; font-size: var(--fs-sm);
+/* ── The description: the prose is the editor, and the bed is the drop target ──
+   Typing in it needs no button and no mode, so the only thing that marks it as
+   writable is the caret — and a faint bed under it while it has focus. Letting
+   go of a file anywhere over it attaches the file: that is the one loud moment
+   on the page, so it is the only place the neon is spent. */
+
+.body-wrap { max-width: 70ch; }
+.body-bed {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px;
+  align-items: start; padding: 10px 12px; margin: -10px 0 0 -12px; border-radius: var(--r-lg);
+  transition: box-shadow .14s ease, background .14s ease;
 }
-drop-zone[data-over] label { border-color: var(--neon-b); color: var(--text); background: color-mix(in oklab, var(--neon-b) 8%, transparent); }
-drop-zone input[type="file"] { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.drop-form { display: grid; gap: 8px; justify-items: start; }
-.drop-form drop-zone { width: 100%; }
+.body-bed > .prose { grid-column: 1; }
+live-text.prose { outline: 0; border-radius: var(--r); margin: -8px -10px; padding: 8px 10px; transition: background .12s, box-shadow .12s; }
+live-text.prose:hover { background: color-mix(in oklab, var(--surface) 65%, transparent); }
+live-text.prose:focus { box-shadow: inset 0 0 0 1px var(--line-strong); background: color-mix(in oklab, var(--surface) 85%, transparent); }
+live-text.prose:empty::before { content: attr(data-empty); color: var(--faint); }
+live-text.prose > :last-child { margin-bottom: 0; }
+live-text[data-saving] { caret-color: var(--entity); }
+live-text[data-error] { box-shadow: 0 0 0 1px var(--danger) !important; }
+live-text[data-error]::after {
+  content: attr(data-error); display: block; margin-top: 8px;
+  font: 400 var(--fs-xs) var(--font); color: var(--danger);
+}
+
+.body-bed[data-over] {
+  background: color-mix(in oklab, var(--neon-b) 8%, transparent);
+  box-shadow: 0 0 0 1px var(--neon-b), 0 0 0 5px color-mix(in oklab, var(--neon-b) 16%, transparent);
+}
+.bed-note {
+  position: absolute; right: 12px; bottom: 8px; padding: 2px 9px; border-radius: 999px;
+  background: var(--neon-b); color: #fff; font: 500 var(--fs-xs) var(--font);
+  opacity: 0; transform: translateY(3px); transition: opacity .14s, transform .14s; pointer-events: none;
+}
+.body-bed[data-over] .bed-note { opacity: 1; transform: none; }
+
+.bed-clip { grid-column: 2; grid-row: 1; position: relative; margin-top: -2px; }
+.clip-files { list-style: none; margin: 0; padding: 2px 4px 4px; display: grid; gap: 1px; }
+.clip-files li { display: flex; align-items: center; gap: 4px; }
+.clip-files form { margin: 0; }
+.clip-files li > a {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px;
+  padding: 5px; border-radius: 7px; color: var(--muted); font-size: var(--fs-sm); text-decoration: none;
+}
+.clip-files li > a:hover { background: var(--surface-2); color: var(--text); }
+.clip-files img, .clip-files .ext { flex: none; width: 26px; height: 26px; object-fit: cover; border-radius: 5px; }
+.clip-files .ext { display: grid; place-items: center; background: var(--surface-2); font: 500 .5625rem var(--mono); color: var(--muted); }
+.clip-files li > a > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.clip-files small { color: var(--faint); font: 400 .6875rem var(--mono); }
+.clip-files.bare { margin: 16px 0 0; padding: 0; max-width: 46ch; }
+.clip-files.bare li > a { border: 1px solid var(--line); background: var(--surface); }
+.clip-add {
+  display: flex; align-items: center; gap: 7px; margin: 4px 4px 2px; padding: 7px 8px;
+  border: 1px dashed var(--line-strong); border-radius: 7px; color: var(--muted); font-size: var(--fs-sm); cursor: pointer;
+}
+.clip-add:hover { color: var(--text); border-color: color-mix(in oklab, var(--entity) 55%, var(--line-strong)); }
+.plain-edit { margin: 16px 0 0; }
+
+/* A link to another record is the relation, so it is set as a thing rather
+   than as a sentence and can sit mid-paragraph. */
+.prose a.record-link {
+  display: inline-flex; align-items: baseline; gap: 5px; padding: 0 8px 1px 7px;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2);
+  color: var(--text); text-decoration: none; font-size: .9375em; line-height: 1.4;
+}
+.prose a.record-link::before { content: ""; align-self: center; width: 5px; height: 5px; border-radius: 50%; background: var(--entity); }
+.prose a.record-link:hover {
+  border-color: color-mix(in oklab, var(--entity) 55%, var(--line-strong));
+  background: color-mix(in oklab, var(--entity) 14%, var(--surface-2));
+}
+
+/* The format bar: shown over a selection, gone the moment there isn't one. */
+.format-bar {
+  position: absolute; z-index: 60; transform: translateX(-50%); display: flex; gap: 1px; padding: 3px;
+  border: 1px solid var(--line-strong); border-radius: 9px; background: var(--raised);
+  box-shadow: 0 14px 30px -14px rgb(0 0 0 / .8); animation: pop .12s ease-out;
+}
+.format-bar[hidden] { display: none; }
+.format-bar button {
+  display: grid; place-items: center; width: 27px; height: 27px; padding: 0; cursor: pointer;
+  border: 0; border-radius: 6px; background: none; color: var(--muted);
+}
+.format-bar button:hover { background: var(--surface-2); color: var(--text); }
 
 .thread { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
 .thread li { display: grid; justify-items: start; gap: 3px; max-width: 85%; }
@@ -525,7 +674,10 @@ drop-zone input[type="file"] { position: absolute; opacity: 0; width: 1px; heigh
 .agent-card, .person { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
 .agent-card p, .person p { margin: 0; }
 .roles { display: flex; flex-wrap: wrap; gap: 6px; }
-.portal-access { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-sm); }
+.portal-access { margin: 22px 0 0; color: var(--muted); font-size: var(--fs-sm); }
+details.portal-access > summary { width: max-content; cursor: pointer; font-size: var(--fs-xs); }
+details.portal-access > summary:hover { color: var(--text); }
+details.portal-access[open] > summary { margin-bottom: 2px; }
 
 /* ── Forms & buttons ─────────────────────────────────────────────────── */
 
@@ -762,25 +914,18 @@ kanban-board[data-reorder] .card:hover { cursor: grab; }
 .outbox header { display: grid; gap: 2px; margin-bottom: 8px; }
 .outbox header small { color: var(--faint); }
 
-/* ── Detail pages: section nav on the left (top on phones) ───────────── */
+/* ── Detail pages: the panel on the right (under the name on phones) ───── */
 
 @media (min-width: 640px) {
   kanban-board { grid-auto-columns: minmax(250px, 1fr); margin: 0; padding: 2px 0 12px; }
 }
 
 @media (min-width: 960px) {
-  html[data-page="detail"] main { display: grid; grid-template-columns: 172px minmax(0, 1fr); column-gap: 40px; align-items: start; }
+  html[data-page="detail"] main { display: grid; grid-template-columns: minmax(0, 1fr) 252px; column-gap: 40px; align-items: start; }
   html[data-page="detail"] main > :is(.record-head, flash-note) { grid-column: 1 / -1; }
-  html[data-page="detail"] main > .sheet { grid-column: 2; }
-  html[data-page="detail"] tab-nav {
-    grid-column: 1; grid-row: 2 / span 40; position: sticky; top: 76px;
-    flex-direction: column; gap: 1px; margin: 20px 0 0; padding: 0; border: 0; background: none; backdrop-filter: none; overflow: visible;
-  }
-  html[data-page="detail"] tab-nav a { padding: 6px 10px; border-radius: 6px; display: flex; justify-content: space-between; }
-  html[data-page="detail"] tab-nav a:hover { background: var(--surface); }
-  html[data-page="detail"] tab-nav a[aria-current="true"] { background: var(--surface-2); }
-  html[data-page="detail"] tab-nav a[aria-current="true"]::after { left: -10px; top: 7px; bottom: 7px; right: auto; width: 2px; height: auto; }
-  html[data-page="detail"] .sheet:first-of-type { padding-top: 20px; }
+  html[data-page="detail"] main > .sheet { grid-column: 1; }
+  html[data-page="detail"] .record-facts { grid-column: 2; grid-row: 2 / span 40; position: sticky; top: 76px; margin: 2px 0 0; }
+  html[data-page="detail"] .sheet:first-of-type { padding-top: 2px; }
 }
 
 /* ── Charts ──────────────────────────────────────────────────────────── */
@@ -1330,6 +1475,16 @@ main.published-wide { max-width: 1080px; }
 .preview-bar small { margin-left: 8px; }
 .preview-stage .binder-note { margin: 0 0 12px; }
 .preview-stage kanban-board { margin: 0; padding-bottom: 4px; }
+/* A previewed record is laid out the way the real one is: panel on the right. */
+@media (min-width: 960px) {
+  .preview-detail { grid-template-columns: minmax(0, 1fr) 252px; column-gap: 40px; align-items: start; }
+  .preview-detail > :is(.record-head, .preview-foot) { grid-column: 1 / -1; }
+  .preview-detail > .sheet { grid-column: 1; }
+  .preview-detail > .record-facts { grid-column: 2; grid-row: 2 / span 20; margin: 2px 0 0; }
+}
+.preview-detail { gap: 0 40px; }
+.preview-detail > .sheet:first-of-type { padding-top: 2px; }
+
 .preview-foot { display: grid; gap: 14px; padding-top: 18px; border-top: 1px solid var(--line); }
 .preview-foot p { margin: 0; color: var(--muted); font-size: var(--fs-sm); max-width: 64ch; }
 .preview-cta { display: flex; flex-wrap: wrap; gap: 8px; }

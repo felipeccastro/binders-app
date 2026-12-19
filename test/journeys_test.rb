@@ -52,16 +52,19 @@ class AdminJourneyTest < JourneyTest
     assert item.reload.done
     assert_equal 100, bug.reload.checklist_progress
 
-    # Relationships: one link, visible from both sides.
+    # Relationships: a record's address pasted into a description is the
+    # relation, and it reads as that record's name.
     post_form "/actions/create_record", binder_id: binder("clients").id, title: "Harbor Coffee Co.", status: "active"
     harbor = record("Harbor Coffee Co.")
-    post_form "#{bug.link}/links", linked_record_id: harbor.id
+    post_form "#{bug.link}/text", body: "Raised by #{harbor.link} after Tuesday's release."
     follow_redirect!
-    assert_includes_text "Harbor Coffee Co."
+    assert_includes_text %(class="record-link" rel="noopener nofollow">Harbor Coffee Co.)
     assert_equal [harbor.id], bug.reload.linked_records.ids
     assert_equal [bug.id], harbor.reload.linked_records.ids, "a link reads the same from either end"
-    get harbor.link
-    assert_includes_text "Checkout fails on Safari"
+
+    # Taking the address back out takes the relation with it.
+    post_form "#{bug.link}/text", body: "Raised after Tuesday's release."
+    assert_empty bug.reload.linked_records.ids
 
     xhr_get "/search", q: "safa"
     assert_includes_text "Checkout fails on Safari"
@@ -152,6 +155,53 @@ class AdminJourneyTest < JourneyTest
     assert_includes_text %(<a href="https://example.com")
   end
 
+  # A record's name and description are typed into the page they are read on,
+  # and saved as they are typed. There is no edit mode and no Save.
+  def test_the_name_and_description_are_edited_in_place
+    sign_up
+    post_form "/actions/create_record", binder_id: binder("support").id, title: "Checkout fails"
+    rec = record("Checkout fails")
+
+    xhr_post "#{rec.link}/text", body: "The payment token comes back **empty**."
+    assert last_response.ok?
+    assert_equal "ok", html
+    get rec.reload.link
+    assert_includes_text "<strong>empty</strong>", "typed formatting is stored as Markdown"
+    assert_includes_text %(<live-text class="prose"), "and read back as the editor itself"
+    refute_includes_text ">Edit<", "there is no edit button to press"
+
+    xhr_post "#{rec.link}/text", title: "Checkout fails on Safari"
+    assert_equal "Checkout fails on Safari", rec.reload.title
+
+    xhr_post "#{rec.link}/text", title: "  "
+    assert_equal 422, last_response.status
+    assert_includes_text "Title can't be blank"
+    assert_equal "Checkout fails on Safari", rec.reload.title, "a rejected edit changes nothing"
+  end
+
+  # A record's slug only has to be unique inside its own binder, so its address
+  # carries the binder — and the address records used to have still lands.
+  def test_a_record_is_addressed_through_its_binder
+    sign_up
+    post_form "/actions/create_record", binder_id: binder("clients").id, title: "Onboarding"
+    post_form "/actions/create_record", binder_id: binder("support").id, title: "Onboarding"
+    client, ticket = ::Record.where(title: "Onboarding").order(:id).to_a
+
+    assert_equal "onboarding", client.slug
+    assert_equal "onboarding", ticket.slug, "the same name in another binder keeps the same slug"
+    assert_equal "/b/clients/r/onboarding", client.link
+    assert_equal "/b/support/r/onboarding", ticket.link
+
+    get ticket.link
+    assert last_response.ok?
+    assert_includes_text %(href="/b/support"), "the binder it belongs to leads the page"
+
+    get "/r/onboarding"
+    assert_equal 301, last_response.status, "the address records used to have redirects"
+    follow_redirect!
+    assert last_response.ok?
+  end
+
   def test_edit_forms_load_as_dialog_fragments
     sign_up
     post_form "/actions/create_record", binder_id: binder("clients").id, title: "Harbor"
@@ -160,7 +210,7 @@ class AdminJourneyTest < JourneyTest
     refute_includes_text "<html"
     assert_includes_text "Edit Harbor"
     xhr_post "/actions/update_record", id: rec.id, title: "Harbor Coffee"
-    assert_includes_text %(data-link="/r/harbor")
+    assert_includes_text %(data-link="/b/clients/r/harbor")
     assert_equal "Harbor Coffee", rec.reload.title
 
     xhr_get "/b/support/edit"
@@ -410,7 +460,7 @@ class GuestJourneyTest < JourneyTest
     @harbor = record("Harbor Coffee Co.")
     post_form "/actions/create_record", binder_id: @support.id, title: "Checkout fails", tags: "bug"
     @ticket = record("Checkout fails")
-    post_form "#{@ticket.link}/links", linked_record_id: @harbor.id
+    post_form "#{@ticket.link}/text", body: "Reported by #{@harbor.link}."
     post_form "/actions/create_record", binder_id: @support.id, title: "Someone else's problem", tags: "question"
     @other = record("Someone else's problem")
   end
@@ -426,9 +476,9 @@ class GuestJourneyTest < JourneyTest
 
     get @harbor.link
     assert last_response.ok?
-    assert_includes_text "Checkout fails", "the linked support record is listed"
+    assert_includes_text "Harbor Coffee Co."
     get @ticket.link
-    assert last_response.ok?
+    assert last_response.ok?, "a record linked to their own is theirs to read"
     get @other.link
     assert_equal 404, last_response.status
     visit @support.link
@@ -451,23 +501,16 @@ class GuestJourneyTest < JourneyTest
     assert_equal "triage", raised.status
   end
 
-  def test_outgoing_email_with_a_leak_is_held_for_a_second_look
-    post_form "#{@harbor.link}/emails", body: "Your card 4111 1111 1111 1111 is on file"
-    follow_redirect!
-    assert_includes_text "Held for review"
-    held = @harbor.comments.last
-    assert held.held?
-    assert_includes held.filter_note, "card number"
-    assert_empty mails_to("priya@harbor.test")
-
-    post_form "/comments/#{held.id}/release"
-    follow_redirect!
-    refute held.reload.held?
-
+  # Nothing is ever sent from a record to its contact: the address is where to
+  # invite them from, not somewhere to write to.
+  def test_a_record_never_emails_its_contact
     post_form "#{@harbor.link}/emails", body: "We shipped the new packaging today"
+    assert_equal 404, last_response.status
+    refute Binders::Actions[:send_email], "there is no action for it either"
+
+    post_form "#{@ticket.link}/comments", body: "Internal note about the packaging"
     follow_redirect!
-    assert_includes_text "Email sent"
-    assert_includes mails_to("priya@harbor.test").map(&:body), "We shipped the new packaging today"
+    assert_empty mails_to("priya@harbor.test"), "a comment stays inside the team"
   end
 end
 
@@ -904,36 +947,29 @@ class PublishingJourneyTest < JourneyTest
     get "/p/r/#{guide.id}-#{guide.slug}"
     assert_equal 404, last_response.status
 
-    sign_in "morgan@example.com"
-    post_form "/actions/publish_record", record_id: guide.id, public: "true"
-    follow_redirect! while last_response.redirect?
-    assert guide.reload.published?
-    assert_includes_text "/p/r/#{guide.id}-#{guide.slug}", "the record page shows the link it was given"
-
-    sign_out
-    get "/p/r/#{guide.id}-#{guide.slug}"
-    assert last_response.ok?
-    assert_includes_text "Changing your hours"
-    assert_includes_text "<strong>Settings</strong>"
-    refute_includes_text "<omni-bar", "a published page is the content, not the application"
-    refute_includes_text "/p/b/#{docs.id}", "the binder itself is still private, so it is named but not linked"
-    get "/p/r/#{policy.id}-#{policy.slug}"
-    assert_equal 404, last_response.status, "publishing one record publishes one record"
-
-    # Publishing the binder makes the collection navigable, its records with it.
+    # A binder is the unit that gets published: publishing it makes the
+    # collection navigable and carries every record in it.
     sign_in "morgan@example.com"
     post_form "/actions/publish_binder", id: docs.id, public: "true"
     follow_redirect! while last_response.redirect?
+    get guide.link
+    assert_includes_text "/p/r/#{guide.id}-#{guide.slug}", "the record page shows the link it was given"
+
     sign_out
     get "/p/b/#{docs.id}-#{docs.slug}"
     assert last_response.ok?
     assert_includes_text "Changing your hours"
     assert_includes_text "Refund policy"
-    get "/p/r/#{policy.id}-#{policy.slug}"
-    assert last_response.ok?, "a record in a published binder is public without being published itself"
+    refute_includes_text "<omni-bar", "a published page is the content, not the application"
 
-    # Taking the binder back takes its records with it; the one published on its
-    # own stays up.
+    get "/p/r/#{guide.id}-#{guide.slug}"
+    assert last_response.ok?
+    assert_includes_text "Changing your hours"
+    assert_includes_text "<strong>Settings</strong>"
+    get "/p/r/#{policy.id}-#{policy.slug}"
+    assert last_response.ok?, "a record is public because its binder is, never on its own"
+
+    # Taking the binder back takes every one of its records with it.
     sign_in "morgan@example.com"
     post_form "/actions/publish_binder", id: docs.id, public: "false"
     follow_redirect! while last_response.redirect?
@@ -943,7 +979,7 @@ class PublishingJourneyTest < JourneyTest
     get "/p/r/#{policy.id}-#{policy.slug}"
     assert_equal 404, last_response.status
     get "/p/r/#{guide.id}-#{guide.slug}"
-    assert last_response.ok?
+    assert_equal 404, last_response.status
   end
 
   def test_a_published_page_carries_its_files_and_not_the_team_s_business
@@ -957,7 +993,7 @@ class PublishingJourneyTest < JourneyTest
                                         body: "A roaster we like.\n\n#{image["markdown"]}"
     harbor = record("Harbor Coffee Co.")
     post_form "#{harbor.link}/comments", body: "Internal: they haggle on price."
-    post_form "/actions/publish_record", record_id: harbor.id, public: "true"
+    post_form "/actions/publish_binder", id: clients.id, public: "true"
     follow_redirect! while last_response.redirect?
 
     sign_out
@@ -973,7 +1009,7 @@ class PublishingJourneyTest < JourneyTest
     assert last_response.ok?, "an image embedded in a published description is published with it"
 
     sign_in "morgan@example.com"
-    post_form "/actions/publish_record", record_id: harbor.id, public: "false"
+    post_form "/actions/publish_binder", id: clients.id, public: "false"
     follow_redirect! while last_response.redirect?
     sign_out
     get "/files/#{image["id"]}"
@@ -1035,17 +1071,17 @@ class TemplateGalleryTest < JourneyTest
     assert_includes_text "Checkout fails on Safari 17"
     assert_includes_text "<h3>What happens</h3>", "the description, rendered"
     assert_includes_text "Kai Moreno", "who has it"
-    assert_includes_text "Checklist", "and what is left to do"
-    assert_includes_text "<pipeline-track>", "and where it sits in the workflow"
+    assert_includes_text "Fix and ship", "and what is left to do"
+    assert_includes_text "In progress", "and where it sits in the workflow"
     assert_includes_text %(href="/t/product">), "with the way back to the binder"
     assert_equal 0, ::Record.count
 
-    # A binder with no workflow has no track to draw, and a catalogue has no
+    # A binder with no workflow has no status to show, and a catalogue has no
     # assignee to name.
     get "/t/catalogue/r/pour-over-kit"
     assert last_response.ok?
-    refute_includes_text "<pipeline-track>"
-    refute_includes_text "<dt>Assignee</dt>"
+    refute_includes_text "data-stage="
+    refute_includes_text "Nobody yet"
 
     get "/t/product/r/nope"
     assert_equal 404, last_response.status

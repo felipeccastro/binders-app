@@ -280,20 +280,6 @@ module Binders
       Result.ok(on ? "#{b.name} takes submissions at #{Mailer.url(b.form_link)}" : "#{b.name}'s form is closed", record: b)
     end
 
-    define :publish_record, title: "Publish record", roles: %w[admin],
-                            description: "Make one record readable by anyone with the link, or take it back",
-                            params: -> {
-                              [field(:record_id, :ref, to: "Record", label: "Record", required: true),
-                               field(:public, :select, options: %w[true false], required: true,
-                                                       hint: "true publishes it, false makes it private again")]
-                            } do |m, p|
-      r = ::Record.visible_to(m).find(p[:record_id])
-      on = truthy?(p[:public])
-      r.update!(published_at: on ? Time.current : nil)
-      r.log_event(on ? "published" : "unpublished")
-      Result.ok(on ? "#{r.title} is public at #{Mailer.url(r.public_link)}" : "#{r.title} is private again", record: r)
-    end
-
     define :create_record, title: "Create record", description: "Add a record to a binder", roles: Membership::ROLES,
                            params: ->(binder) {
                              [field(:binder_id, :ref, to: "Binder", label: "Binder", required: true)] + ::Record.fields_for(binder)
@@ -410,7 +396,7 @@ module Binders
       a.link_to!(b)
       a.log_event("linked", to: b.to_label)
       b.log_event("linked", to: a.to_label)
-      Result.ok("Linked #{a.title} and #{b.title}", record: a, link: "#{a.link}#links")
+      Result.ok("Linked #{a.title} and #{b.title}", record: a)
     end
 
     define :unlink_records, title: "Unlink records", description: "Remove the relationship between two records",
@@ -422,7 +408,7 @@ module Binders
       b = ::Record.visible_to(m).find(p[:linked_record_id])
       a.unlink!(b)
       a.log_event("unlinked", from: b.to_label)
-      Result.ok("Unlinked #{b.title}", record: a, link: "#{a.link}#links")
+      Result.ok("Unlinked #{b.title}", record: a)
     end
 
     define :add_note, title: "Add note", description: "Write a note into a record's history",
@@ -437,26 +423,14 @@ module Binders
       r = ::Record.visible_to(m).find(p[:record_id])
       raise Denied, "#{r.binder.name} doesn't use comments" unless r.binder.has?("comments")
       comment = r.comments.create!(org_id: r.org_id, user: m.user, kind: "comment", body: p[:body])
-      # Whoever was named hears about it by name; everyone subscribed hears that
-      # there is a new comment, once.
+      # Whoever was named hears about it by name; the person holding the record
+      # and everyone following it hear that there is a new comment, once. The
+      # rest of the team hears nothing — they didn't ask to.
       Mentions.record!(r, p[:body], by: m.user, comment:)
       named = r.mentions.where(comment_id: comment.id).pluck(:user_id)
-      Mailer.notify(r.subscribers.where.not(id: [m.user_id, *named]).to_a, subject: "New comment on #{r.title}",
-                    body: "#{m.user.name} commented:\n\n“#{p[:body]}”", link: r.link)
+      Mailer.notify(r.listeners(except: m.user).reject { named.include?(_1.id) }, subject: "New comment on #{r.title}",
+                    body: "#{m.user.name} commented:\n\n“#{p[:body]}”", link: "#{r.link}#comments")
       Result.ok("Comment added", record: r, link: "#{r.link}#comments")
-    end
-
-    define :send_email, title: "Send email", description: "Email the contact on a record (checked by the communications filter)",
-                        params: -> {
-                          [field(:record_id, :ref, to: "Record", label: "Record", required: true),
-                           field(:body, :text, label: "Message", required: true),
-                           field(:confirm, :select, options: %w[no yes], label: "Send even if flagged")]
-                        } do |m, p|
-      r = ::Record.visible_to(m).find(p[:record_id])
-      raise Denied, "#{r.binder.name} doesn't use email" unless r.binder.has?("email")
-      msg = MessageFilter.deliver(m, r, p[:body], confirmed: p[:confirm] == "yes")
-      note = msg.held? ? "Held for review: #{msg.filter_note}" : "Email sent to #{r.to_label}"
-      Result.ok(note, record: r, link: "#{r.link}#comments")
     end
 
     INVITE_ROLES = %w[member admin].freeze

@@ -1,0 +1,79 @@
+<%# What the record says, and what is attached to it.
+
+    The description has no edit mode: it is the prose, and you type in it. Bold,
+    italic, lists and quotes come from the keys everyone already uses and from a
+    small bar that appears over a selection — nobody has to know Markdown, even
+    though Markdown is still what gets stored, so exports, search and published
+    pages are unchanged.
+
+    It is also the drop target: let go of a file anywhere over the prose and it
+    attaches. The clip in the corner carries the count and opens the list, so
+    files sit beside the description rather than under a heading of their own. %>
+<% r = record %>
+<% files = r.binder.has?("attachments") ? r.attachments.to_a : [] %>
+<% can_attach = r.binder.has?("attachments") && m.staff? %>
+<% can_write = Binders::Actions[:update_record].allowed?(m) %>
+<% prose = md(record_names(r.body)) %>
+
+<div class="body-wrap">
+  <% if can_attach %>
+    <form class="attach-form visually-hidden" method="post" action="<%= r.link %>/documents" enctype="multipart/form-data">
+      <%== csrf_field %>
+      <input type="file" name="files[]" multiple id="attach-<%= r.id %>">
+      <button>Upload</button>
+    </form>
+  <% end %>
+
+  <drop-zone class="body-bed"<%== %( data-input="attach-#{r.id}") if can_attach %>>
+    <% if can_write %>
+      <live-text class="prose" data-url="<%= r.link %>/text" data-field="body" data-rich="1"
+                 data-empty="Write what this is. Paste another record's link to relate the two."><%== prose %></live-text>
+    <% else %>
+      <div class="prose"><%== prose.presence || "<p class=\"empty\">Nothing written here yet.</p>" %></div>
+    <% end %>
+
+    <% if r.binder.has?("attachments") %>
+      <details class="pop bed-clip">
+        <summary class="rail-btn<%= " is-on" if files.any? %>"
+                 title="<%= files.any? ? "#{files.size} attached — drop a file on the description to add one" : "Drop a file on the description, or pick one" %>">
+          <%== icon :clip %>
+          <% if files.any? %><span class="rail-count"><%= files.size %></span><% end %>
+          <span class="visually-hidden">Files<%= " (#{files.size})" if files.any? %></span>
+        </summary>
+        <div class="pop-panel wide">
+          <p class="pop-label">Attached</p>
+          <% if files.empty? %>
+            <p class="pop-hint">Nothing yet. Drop a file on the description, or pick one.</p>
+          <% else %>
+            <ul class="clip-files">
+              <% files.each do |a| %>
+                <li>
+                  <a href="<%= a.url %>">
+                    <% if a.image? %><img src="<%= a.url %>" alt="" loading="lazy"><% else %><span class="ext"><%= File.extname(a.filename).delete(".").upcase.first(4).presence || "FILE" %></span><% end %>
+                    <span><%= a.filename %><small><%= ActiveSupport::NumberHelper.number_to_human_size(a.byte_size) %></small></span>
+                  </a>
+                  <% if m.staff? %>
+                    <form method="post" action="/attachments/<%= a.id %>/delete" data-confirm="Delete <%= a.filename %>?">
+                      <%== csrf_field %><button class="icon-btn" aria-label="Delete <%= a.filename %>">×</button>
+                    </form>
+                  <% end %>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
+          <% if can_attach %>
+            <label class="clip-add" for="attach-<%= r.id %>"><%== icon :plus, size: 13 %>Pick a file</label>
+          <% end %>
+        </div>
+      </details>
+    <% end %>
+
+    <span class="bed-note" aria-hidden="true">Drop to attach</span>
+  </drop-zone>
+
+  <%# Typing in the page needs a script. Without one there is still the record's
+      own form, which is the same fields on a page of their own. %>
+  <% if can_write %>
+    <noscript><p class="plain-edit"><a class="btn ghost small" href="<%= r.link %>/edit">Edit this <%= r.binder.unit %></a></p></noscript>
+  <% end %>
+</div>

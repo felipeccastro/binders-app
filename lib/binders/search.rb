@@ -77,7 +77,9 @@ module Binders
 
       rows.group_by { _1["kind"] }.flat_map do |kind, hits|
         model = ENTITIES[kind] or next []
-        visible = model.visible_to(membership).where(id: hits.map { _1["ref_id"] }).index_by(&:id)
+        scope = model.visible_to(membership).where(id: hits.map { _1["ref_id"] })
+        scope = scope.includes(:binder) if model.reflect_on_association(:binder) # a record's link names its binder
+        visible = scope.index_by(&:id)
         hits.filter_map { |h| (r = visible[h["ref_id"].to_i]) && Hit.new(r, sanitize_snippet(h["snippet"])) }
       end.first(limit)
     end

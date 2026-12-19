@@ -98,23 +98,33 @@ module Searchable
   end
 end
 
-# A unique per-org slug derived from the title or name.
+# A slug derived from the title or name, unique within whatever contains it: a
+# binder is unique in its organization, a record is unique in its binder — which
+# is why a record's address names its binder too.
 module Slugged
   extend ActiveSupport::Concern
 
   included do
+    class_attribute :slug_scope, instance_writer: false, default: %i[org_id]
     before_validation :ensure_slug
-    validates :slug, presence: true, uniqueness: { scope: :org_id }
+    validates :slug, presence: true
+    validate :slug_is_free
   end
 
   def to_param = slug
 
   private
 
+  def siblings = self.class.where(slug_scope.to_h { [_1, self[_1]] }).where.not(id:)
+
+  def slug_is_free
+    errors.add(:slug, "is already taken") if slug.present? && siblings.exists?(slug:)
+  end
+
   def ensure_slug
     base = (slug.presence || to_label.to_s).parameterize.first(60).presence || self.class.name.downcase
     candidate, n = base, 1
-    candidate = "#{base}-#{n += 1}" while self.class.where(org_id:, slug: candidate).where.not(id:).exists?
+    candidate = "#{base}-#{n += 1}" while siblings.exists?(slug: candidate)
     self.slug = candidate
   end
 end
@@ -333,6 +343,11 @@ end
 class Record < ApplicationRecord
   include Tagged, Historied, Searchable, Positioned, Slugged
 
+  # Two records in different binders can both be called "Onboarding", so a
+  # record's slug is only promised to be unique inside its own binder — and its
+  # address carries the binder to say which one it means.
+  self.slug_scope = %i[org_id binder_id]
+
   PRIORITIES = %w[low normal high urgent].freeze
   # Statuses are a binder's own vocabulary, so "is this still open?" can't be a
   # fixed list. These words mean finished wherever a workflow uses them.
@@ -375,12 +390,22 @@ class Record < ApplicationRecord
   after_create_commit { subscribe(Current.user) }
   after_save_commit :claim_embedded_uploads
   after_save_commit :record_mentions
+  # The description as it stood before this transaction started touching it.
+  # Relations are worked out by comparing the two, and a record can be saved
+  # more than once before the transaction commits — a create followed by a
+  # status move, say — so the first value is the one worth keeping.
+  before_save do
+    next unless will_save_change_to_body?
+    @body_before = body_was unless @body_touched
+    @body_touched = true
+  end
+  after_commit :sync_body_links, on: %i[create update]
 
   scope :unresolved, -> { where(status: nil).or(where.not(status: CLOSED)) }
-  scope :published, -> { where.not(published_at: nil) }
-  # What an anonymous visitor may read: a record someone published, or any
-  # record in a binder someone published. Nothing is public by default.
-  scope :publicly_visible, -> { where.not(published_at: nil).or(where(binder_id: ::Binder.published.select(:id))) }
+  # What an anonymous visitor may read: any record in a binder someone
+  # published. A binder is the unit that gets published, so nothing smaller is
+  # public on its own, and nothing is public by default.
+  scope :publicly_visible, -> { where(binder_id: ::Binder.published.select(:id)) }
   scope :in_binder, ->(binder) { where(binder_id: binder.is_a?(::Binder) ? binder.id : binder) }
 
   # Staff see their whole organization. A guest sees the record they act for,
@@ -409,14 +434,29 @@ class Record < ApplicationRecord
     end
   end
 
-  def link = "/r/#{slug}"
-  def published? = published_at.present?
-  def public? = published? || binder&.published?
+  # A record lives inside its binder, and its address says so.
+  def link = "#{binder&.link || "/b/-"}/r/#{slug}"
+  def public? = binder&.published? || false
   def public_link = "/p/r/#{id}-#{slug}"
   def open? = status.blank? || CLOSED.exclude?(status)
   def history = events
   def search_text = [Binders::Markdown.plain(body), tags, status, email, source, binder&.name].join(" ")
   def kind = binder&.kind || "general"
+
+  # The records a set of [binder slug, record slug] pairs names. A pair with no
+  # binder is the short form from before records were addressed through their
+  # binder: it matches on the record slug alone.
+  def self.resolve_refs(org_id, refs)
+    return [] if refs.empty?
+    where(org_id:, slug: refs.map(&:last)).includes(:binder).select do |rec|
+      refs.any? { |binder_slug, slug| slug == rec.slug && (binder_slug.nil? || binder_slug == rec.binder&.slug) }
+    end
+  end
+
+  # Whether a piece of prose names this record.
+  def named_in?(text)
+    Binders::Markdown.record_refs(text).any? { |bs, s| s == slug && (bs.nil? || bs == binder&.slug) }
+  end
 
   def linked_records = ::Record.where(id: RecordLink.linked_ids(id))
   def link_to!(other) = RecordLink.connect!(self, other)
@@ -424,6 +464,15 @@ class Record < ApplicationRecord
 
   def checklist_progress = checklist_items.empty? ? 0 : (100 * checklist_items.count(&:done) / checklist_items.size)
   def guest_users = memberships.active.includes(:user).map(&:user)
+  # Who hears when something happens on this record: the people who asked to,
+  # and the person holding it. Never the whole team — a binder nobody follows
+  # stays quiet, which is the point of following one.
+  def listeners(except: nil)
+    ([assignee].compact + subscribers.to_a).uniq.reject { _1.id == except&.id }
+  end
+
+  # The exception: a record a stranger just sent in through the public form has
+  # nobody following it yet, so somebody has to be told it arrived.
   def team_users = [assignee].compact.presence || Membership.active.where(org_id:, role: "admin").includes(:user).map(&:user)
 
   # Recently assigned to this person and not opened since: shown highlighted in
@@ -454,7 +503,7 @@ class Record < ApplicationRecord
   def unsubscribe(user) = subscriptions.where(user_id: user.id).delete_all
 
   def on_status_change(from, to)
-    Binders::Mailer.notify(subscribers.to_a, subject: "#{title}: #{to.to_s.humanize.downcase}",
+    Binders::Mailer.notify(listeners(except: Current.user), subject: "#{title}: #{to.to_s.humanize.downcase}",
                            body: "#{Current.user&.name || "Someone"} moved “#{title}” from #{from.to_s.humanize.downcase} to #{to.to_s.humanize.downcase}.", link:)
   end
 
@@ -471,6 +520,24 @@ class Record < ApplicationRecord
   # Someone named in a description hears about it, the same as in a comment.
   def record_mentions
     Binders::Mentions.record!(self, body, by: Current.user) if saved_change_to_body? && body.present?
+  end
+
+  # A relation is a link in a description. Paste another record's address into
+  # the prose — "caused by /r/checkout-fails-on-safari-17" — and the two records
+  # point at each other from then on; take the link back out and they stop.
+  #
+  # Only what this edit changed is acted on, so a relation made another way (a
+  # guest's record linked to the one they act for, the AI's link action) is left
+  # alone. A pair is only cut when the other side's description doesn't name
+  # this record back, because either description is enough to hold it.
+  def sync_body_links
+    return unless @body_touched
+    was, now = [@body_before, body].map { Binders::Markdown.record_refs(_1) }
+    @body_touched, @body_before = false, nil
+    self.class.resolve_refs(org_id, now - was).each { link_to!(_1) unless _1.id == id }
+    self.class.resolve_refs(org_id, was - now).each do |other|
+      unlink!(other) unless other.id == id || named_in?(other.body)
+    end
   end
 
   # An image dropped into a description belongs to the record it was dropped
