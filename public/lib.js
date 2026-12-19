@@ -786,9 +786,25 @@ document.addEventListener("keydown", (e) => {
 // first thing you would type into is already focused. `toggle` doesn't bubble.
 document.addEventListener("toggle", (e) => {
   if (!e.target.matches?.("details.drawer-wrap")) return;
-  if (e.target.open) e.target.removeAttribute("data-closing");
-  document.body.classList.toggle("drawer-open", e.target.open);
-  if (e.target.open) e.target.querySelector('input[type="search"]')?.focus();
+  const wrap = e.target;
+  document.body.classList.toggle("drawer-open", wrap.open);
+  if (!wrap.open) return;
+
+  wrap.removeAttribute("data-closing");
+  wrap.querySelector('input[type="search"]')?.focus();
+  // The way in is started a frame late, on purpose. A <details> doesn't render
+  // what is inside it until it opens, and an animation declared on something
+  // that isn't rendered yet never reaches the screen — the drawer simply
+  // appeared where it was going. Waiting one frame means the panel exists by
+  // the time the animation starts.
+  requestAnimationFrame(() => {
+    const panel = wrap.querySelector(".drawer");
+    if (!wrap.open || !panel) return;
+    wrap.setAttribute("data-opening", "");
+    const running = panel.getAnimations().filter((a) => a.playState === "running");
+    const done = () => wrap.removeAttribute("data-opening");
+    running.length ? Promise.allSettled(running.map((a) => a.finished)).then(done) : done();
+  });
 }, true);
 
 // Picking rows is a class on the form, not a round trip: the checkboxes are

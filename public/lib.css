@@ -1387,13 +1387,13 @@ details.pop > summary::-webkit-details-marker { display: none; }
 body.drawer-open { overflow: hidden; }
 .drawer-scrim {
   position: fixed; inset: 0; z-index: 55; display: block;
-  background: rgb(0 0 0 / .5); backdrop-filter: blur(2px); animation: fade .18s ease-out;
+  background: rgb(0 0 0 / .5); backdrop-filter: blur(2px);
 }
 .drawer {
   position: fixed; inset: auto 0 0 0; z-index: 56; display: flex; flex-direction: column;
   max-height: min(86dvh, 680px); padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface); border-top: 1px solid var(--line-strong); border-radius: 18px 18px 0 0;
-  box-shadow: 0 -24px 60px -20px rgb(0 0 0 / .7); animation: sheet-up .24s cubic-bezier(.2, .85, .25, 1);
+  box-shadow: 0 -24px 60px -20px rgb(0 0 0 / .7);
   text-align: left; font-weight: 400;
 }
 .drawer::before {
@@ -1424,18 +1424,24 @@ body.drawer-open { overflow: hidden; }
   .drawer {
     inset: 0 0 0 auto; width: 368px; max-height: none; border-radius: 0;
     border-top: 0; border-left: 1px solid var(--line-strong);
-    box-shadow: -24px 0 60px -24px rgb(0 0 0 / .7); animation: sheet-in .24s cubic-bezier(.2, .85, .25, 1);
+    box-shadow: -24px 0 60px -24px rgb(0 0 0 / .7);
   }
+  .drawer-wrap[data-opening] .drawer { animation-name: sheet-in; }
   .drawer::before { inset: 0 auto 0 0; width: 2px; height: auto; border-radius: 0;
     background: linear-gradient(180deg, transparent, var(--entity) 20%, var(--entity) 80%, transparent); }
   .drawer::after { display: none; }
   .drawer-head { padding: 16px; }
 }
 
-/* Going out the way it came in. A <details> hides its content the moment the
-   attribute comes off, so lib.js holds the attribute back until these have
-   finished — see `closePop`. Slightly quicker than the way in, and eased the
-   other way round: arriving is worth watching, leaving is not. */
+/* Both ways are driven from lib.js rather than declared on `.drawer` itself,
+   because a <details> doesn't render what is inside it until it opens — and an
+   animation on something that isn't rendered yet never reaches the screen. So
+   the way in starts a frame later, once the content exists, and the way out
+   has to finish before the attribute comes off. See `closePop` and the toggle
+   listener. Leaving is slightly quicker than arriving and eased the other way
+   round: arriving is worth watching, leaving is not. */
+.drawer-wrap[data-opening] .drawer { animation: sheet-up .24s cubic-bezier(.2, .85, .25, 1); }
+.drawer-wrap[data-opening] .drawer-scrim { animation: fade .18s ease-out; }
 .drawer-wrap[data-closing] .drawer { animation: sheet-down .2s cubic-bezier(.4, 0, .9, .3) forwards; }
 .drawer-wrap[data-closing] .drawer-scrim { animation: fade-out .2s ease-in forwards; }
 
