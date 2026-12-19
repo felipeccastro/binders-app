@@ -40,9 +40,16 @@
   </header>
 
   <main id="main">
-    <% if flash %><flash-note role="status"><%= flash %></flash-note><% end %>
     <%== yield %>
   </main>
+
+  <%# What just happened, said off to the side and then gone, rather than
+      pushed into the top of the page where it shifts everything down and then
+      stays. The first one is server-rendered so it still arrives without a
+      script; lib.js adds the rest and takes them all away again. %>
+  <toast-rack aria-live="polite">
+    <% if flash %><flash-note role="status"><span><%= flash %></span></flash-note><% end %>
+  </toast-rack>
 
   <% if m %>
     <%== partial :omnibar, size: @home ? "hero" : "compact" %>

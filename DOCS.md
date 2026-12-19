@@ -839,6 +839,26 @@ in a `<dialog>`, `data-autosubmit` submits a filter on change, `data-confirm`
 asks first, `data-toggle` posts a checklist tick without a reload, and
 `data-templates` fills an untouched description from the tag you picked.
 
+**Notices are toasts.** Anything the app has to say about what just happened
+goes into `<toast-rack>` — fixed above the command bar, out of the page's way —
+and leaves again after a few seconds, or on a click, or when it has been
+hovered long enough to read. The rack is in the layout so the flash after a
+redirect is server-rendered and arrives without the script. A note that comes
+back inside a response (`done-note`, from an inline form or the command bar) is
+*lifted* into the rack by `toasts.lift`, while whatever else that response
+carried — the records a command found — stays where it was put. They sit above
+the command bar rather than in the top corner because the top corner is where a
+binder keeps its tools: a note about what you just did would land on the glyph
+you did it with.
+
+**Publishing copies the link.** A switch that is about to hand you a URL — the
+publish toggle, the public form toggle — carries it in `data-copy`, and the
+click that throws the switch also writes it to the clipboard. It has to happen
+in that click: copying needs the gesture that asked for it, and by the time the
+server has answered and the page has come back there isn't one. Whether it
+worked is remembered for exactly one page load, so the note on the other side
+can say "Link copied" only when it is true.
+
 **Menus and the filter drawer** are `<details>`, so they open without the
 script. What the script adds is the manners: one open at a time, Escape and a
 click outside close them, focus goes back to the glyph — and the way out is

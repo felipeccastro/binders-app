@@ -40,11 +40,97 @@ async function submitInline(form, target) {
   try {
     const res = await request(form.action, { method: form.method || "POST", body: new FormData(form) });
     const html = await res.text();
-    (target || form).outerHTML = html;
+    const slot = target || form;
+    const parent = slot.parentNode;
+    slot.outerHTML = html;
+    toasts.lift(parent); // a note that came back belongs in the rack, not mid-page
   } catch (e) {
     btn?.removeAttribute("disabled");
   }
 }
+
+// ── Toasts ─────────────────────────────────────────────────────────────────
+//    Anything the app has to say about what just happened is said off to the
+//    side and then goes away on its own. The rack lives in the layout so the
+//    first note can be server-rendered and arrive without this file; notes
+//    that come back inside a response are moved into it rather than left
+//    sitting in the middle of the page.
+
+const TOAST_LIFE = 5200;
+
+const toasts = {
+  rack() {
+    return document.querySelector("toast-rack") ||
+      document.body.appendChild(Object.assign(document.createElement("toast-rack"), { ariaLive: "polite" }));
+  },
+
+  // Takes an element, so a note the server rendered, one lifted out of a
+  // response and one built here are all the same thing from now on.
+  add(note) {
+    this.rack().append(note);
+    this.wear(note);
+    return note;
+  },
+
+  say(message, { tone, link, linkText = "Open →" } = {}) {
+    const note = document.createElement("flash-note");
+    note.setAttribute("role", tone === "error" ? "alert" : "status");
+    if (tone) note.dataset.tone = tone;
+    note.append(Object.assign(document.createElement("span"), { textContent: message }));
+    if (link) note.append(Object.assign(document.createElement("a"), { href: link, textContent: linkText }));
+    return this.add(note);
+  },
+
+  // A note that came back inside a response belongs in the rack. Anything else
+  // in that response — the records a command found, say — stays where it is.
+  lift(root) {
+    root?.querySelectorAll?.("done-note").forEach((n) => this.add(n));
+  },
+
+  // Hovering or focusing holds it: reading one shouldn't be a race, and a note
+  // with a link in it has to stay still long enough to click.
+  wear(note) {
+    const dismiss = () => {
+      if (note.dataset.going) return;
+      note.dataset.going = "1";
+      const out = note.getAnimations().filter((a) => a.playState === "running");
+      Promise.allSettled(out.map((a) => a.finished)).then(() => note.remove());
+    };
+    let timer = setTimeout(dismiss, TOAST_LIFE);
+    const hold = () => clearTimeout(timer);
+    const resume = () => { timer = setTimeout(dismiss, 1600); };
+    note.addEventListener("pointerenter", hold);
+    note.addEventListener("focusin", hold);
+    note.addEventListener("pointerleave", resume);
+    note.addEventListener("focusout", resume);
+    note.addEventListener("click", (e) => { if (!e.target.closest("a")) dismiss(); });
+  },
+};
+
+document.querySelectorAll("toast-rack > *").forEach((n) => toasts.wear(n));
+
+// Publishing hands you a link, so it goes to the clipboard in the same click.
+// Copying needs the gesture that asked for it, and by the time the page has
+// come back from the server there isn't one — so it happens here, and the
+// note on the other side says whether it worked.
+const COPIED = "binders:copied";
+
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-copy]");
+  if (!el?.dataset.copy) return;
+  navigator.clipboard?.writeText(el.dataset.copy)
+    .then(() => { try { sessionStorage.setItem(COPIED, "1"); } catch {} })
+    .catch(() => {});
+});
+
+(() => {
+  let copied = null;
+  try { copied = sessionStorage.getItem(COPIED); sessionStorage.removeItem(COPIED); } catch {}
+  if (!copied) return;
+  const note = document.querySelector("toast-rack > *");
+  if (note) note.append(Object.assign(document.createElement("em"), { textContent: "Link copied" }));
+  else toasts.say("Link copied");
+})();
 
 // ── Omnibar ────────────────────────────────────────────────────────────────
 
@@ -168,12 +254,14 @@ class OmniBar extends HTMLElement {
       if (res.headers.get("X-Omni-Target") === "document") {
         const main = document.getElementById("main");
         main.innerHTML = html;
+        toasts.lift(main);
         this.output.innerHTML = "";
         window.scrollTo({ top: 0, behavior: "smooth" });
         main.querySelector("results-view")?.focus({ preventScroll: true });
         this.input.select();
       } else {
         this.output.innerHTML = html;
+        toasts.lift(this.output);
         this.output.querySelector("input, select, textarea")?.focus({ preventScroll: true });
       }
     } catch (e) {

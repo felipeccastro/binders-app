@@ -54,7 +54,10 @@
             <%== csrf_field %>
             <input type="hidden" name="id" value="<%= binder.id %>">
             <input type="hidden" name="public" value="<%= binder.published? ? "false" : "true" %>">
-            <button role="menuitem" aria-pressed="<%= binder.published? %>">
+            <%# Publishing hands you a link, so the click that asks for it also
+                puts it on the clipboard — see lib.js. %>
+            <button role="menuitem" aria-pressed="<%= binder.published? %>"
+                    <%== %(data-copy="#{Binders::Mailer.url(binder.public_link)}") unless binder.published? %>>
               <span class="switch" data-on="<%= binder.published? %>" aria-hidden="true"></span>
               <span>
                 <strong><%= binder.published? ? "Published" : "Publish" %></strong>
@@ -69,7 +72,8 @@
             <%== csrf_field %>
             <input type="hidden" name="id" value="<%= binder.id %>">
             <input type="hidden" name="open" value="<%= binder.form_open? ? "false" : "true" %>">
-            <button role="menuitem" aria-pressed="<%= binder.form_open? %>">
+            <button role="menuitem" aria-pressed="<%= binder.form_open? %>"
+                    <%== %(data-copy="#{Binders::Mailer.url(binder.form_link)}") unless binder.form_open? %>>
               <span class="switch" data-on="<%= binder.form_open? %>" aria-hidden="true"></span>
               <span>
                 <strong><%= binder.form_open? ? "Taking submissions" : "Take submissions" %></strong>

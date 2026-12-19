@@ -774,6 +774,41 @@ flash-note, done-note {
   background: var(--surface); border: 1px solid var(--line-strong); font-size: var(--fs-sm);
   overflow-wrap: anywhere; animation: rise .18s ease-out;
 }
+
+/* ── Toasts ──────────────────────────────────────────────────────────────
+   What just happened, beside the page instead of wedged into the top of it.
+   They sit above the command bar rather than in the top corner, because the
+   top corner is where a binder keeps its tools — a note about what you just
+   did would land on the glyph you did it with. The rack takes no clicks, so a
+   note that has faded can't leave a dead patch of page behind; each note takes
+   its own. */
+toast-rack {
+  position: fixed; bottom: calc(var(--bar-space) + 8px); right: var(--gutter); z-index: 70;
+  display: grid; gap: 8px; justify-items: stretch; pointer-events: none;
+  width: min(390px, calc(100vw - 2 * var(--gutter)));
+}
+toast-rack:empty { display: none; }
+toast-rack > * {
+  margin: 0; pointer-events: auto; cursor: default;
+  background: var(--raised); border-color: var(--line-strong);
+  box-shadow: 0 1px 0 rgb(255 255 255 / .04) inset, 0 20px 44px -18px rgb(0 0 0 / .75);
+  animation: toast-in .22s cubic-bezier(.2, .85, .25, 1);
+}
+toast-rack > [data-going] { animation: toast-out .18s ease-in forwards; }
+toast-rack > [data-tone="error"] { border-color: color-mix(in oklab, var(--danger) 45%, transparent); }
+toast-rack em {
+  margin-left: auto; font: 500 var(--fs-xs) var(--font); font-style: normal; color: var(--ok); white-space: nowrap;
+}
+toast-rack a { margin-left: auto; white-space: nowrap; color: var(--muted); }
+toast-rack a:hover { color: var(--text); }
+toast-rack em + a { margin-left: 0; }
+
+@keyframes toast-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(14px) scale(.98); } }
+
+@media (max-width: 639px) {
+  toast-rack { left: var(--gutter); width: auto; }
+}
 flash-note::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 done-note { margin: 0 0 10px; }
 done-note a { margin-left: auto; white-space: nowrap; color: var(--muted); }

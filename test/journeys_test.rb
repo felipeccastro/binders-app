@@ -323,6 +323,27 @@ class AdminJourneyTest < JourneyTest
     assert_match(/data-tag="whatever" data-hue="[1-6]"/, html)
   end
 
+  # What the app has to say about what just happened goes beside the page, not
+  # into the top of it — and publishing hands the link to the clipboard.
+  def test_notices_are_said_beside_the_page
+    sign_up
+    post_form "/actions/create_binder", name: "Suppliers"
+    follow_redirect! while last_response.redirect?
+    assert_includes_text "<toast-rack"
+    assert_match(%r{<toast-rack[^>]*>\s*<flash-note[^>]*>.*Created the Suppliers binder}m, html)
+    refute_match(%r{<main[^>]*>\s*<flash-note}, html, "nothing is pushed into the top of the page")
+
+    # The link to copy is on the button that will publish, and only then —
+    # taking it back has nothing to hand over.
+    visit binder("suppliers").link
+    assert_includes_text %(data-copy="#{Binders::Mailer.url(binder("suppliers").public_link)}")
+    post_form "/actions/publish_binder", id: binder("suppliers").id, public: "true"
+    visit binder("suppliers").link
+    publish_switch = html[%r{<form[^>]*publish_binder.*?</form>}m]
+    refute_includes publish_switch, "data-copy", "nothing to copy when the switch would take it back"
+    assert_includes html[%r{<form[^>]*open_form.*?</form>}m], "data-copy", "the form's own link is offered the same way"
+  end
+
   def test_edit_forms_load_as_dialog_fragments
     sign_up
     post_form "/actions/create_record", binder_id: binder("clients").id, title: "Harbor"
