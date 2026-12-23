@@ -88,11 +88,11 @@
        three colours pressed down until they sink into paper instead of
        glowing off glass. Cold and a little green on purpose: snow under an
        aurora is never warm, and never cream. */
-    --bg-home: #e7edea;
-    --bg: #f3f7f5;
-    --surface: #ffffff;
-    --surface-2: #e9efec;
-    --raised: #ffffff;
+    --bg-home: #dde6e2;
+    --bg: #e8efeb;
+    --surface: #f5f8f7;
+    --surface-2: #e2eae6;
+    --raised: #fbfcfc;
     --line: rgb(10 40 33 / .11);
     --line-strong: rgb(10 40 33 / .20);
     --text: #0c2019;
@@ -133,11 +133,11 @@
 :root[data-theme="light"] {
   /* The same list as the block above, for somebody who asked for light
      outright rather than through their browser. */
-  --bg-home: #e7edea;
-  --bg: #f3f7f5;
-  --surface: #ffffff;
-  --surface-2: #e9efec;
-  --raised: #ffffff;
+  --bg-home: #dde6e2;
+  --bg: #e8efeb;
+  --surface: #f5f8f7;
+  --surface-2: #e2eae6;
+  --raised: #fbfcfc;
   --line: rgb(10 40 33 / .11);
   --line-strong: rgb(10 40 33 / .20);
   --text: #0c2019;

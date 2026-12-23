@@ -107,10 +107,11 @@ lib/binders/forms.rb       public intake: what a stranger may send
 lib/binders/mentions.rb    who was named, who hears, what keeps glowing
 lib/binders/demo.rb        the example binders a new workspace starts with
 lib/binders/templates.rb   the landing page's examples, previewed in memory
+LICENSE.md                 source-available: free to run for yourself, paid to run a business on
 views/                     ERB, escape-by-default (`<%= %>` escapes, `<%== %>` is raw)
 public/lib.css, lib.js     the application
 public/landing.css, landing.js  the logged-out front door only
-test/journeys_test.rb      50 end-to-end journeys
+test/journeys_test.rb      54 end-to-end journeys
 ```
 
 ### A request

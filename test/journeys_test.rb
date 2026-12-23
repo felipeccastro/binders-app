@@ -415,6 +415,19 @@ class AdminJourneyTest < JourneyTest
     assert_equal by_browser, by_choice, "the two light palettes have drifted apart"
   end
 
+  # What it costs, and where the source is. The licence is the product's other
+  # half, so the page that sells it has to carry both.
+  def test_the_landing_page_prices_it_and_points_at_the_source
+    get "/"
+    assert_includes_text %(id="pricing")
+    assert_includes_text "Up to 1,000 records"
+    assert_includes_text "<span>$10</span><small>per person, per month</small>"
+    assert_includes_text "<span>$600</span><small>per year, per organization</small>"
+    assert_includes_text %(class="lp-gh" href="https://github.com), "the source, beside the plan that runs it"
+    assert_includes_text "LICENSE.md", "and the terms, from the page that charges for them"
+    assert_includes_text "Read the licence"
+  end
+
   def test_csv_dropped_on_the_omnibar_offers_an_import
     sign_up
     post_form "/uploads", file: Rack::Test::UploadedFile.new(StringIO.new("title,tags\nBo's Beans,prospect\n"), "text/csv", original_filename: "clients.csv")
