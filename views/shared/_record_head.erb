@@ -31,7 +31,7 @@
 
     <% if m.staff? %>
       <a class="rail-btn<%= " is-on" if steps.positive? %>" href="#checklist"
-         title="<%= steps.positive? ? "#{steps} #{"step".pluralize(steps)}" : "Break this into steps" %>">
+         title="<%= steps.positive? ? "#{steps} #{"step".pluralize(steps)}" : "Insert a Checklist" %>">
         <%== icon :check %>
         <% if steps.positive? %><span class="rail-count"><%= steps %></span><% end %>
         <span class="visually-hidden">Checklist<%= " (#{steps})" if steps.positive? %></span>
