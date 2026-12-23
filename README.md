@@ -10,7 +10,7 @@ the same two nouns, and every record can do everything.
 No custom-field designer. No schema to draw. No per-binder features to switch on
 before anybody can use it.
 
-**[Click through the examples](https://binders.example/#examples) · [Pricing](#pricing) · [Licence](#licence)**
+**[binders.app](https://binders.app) · [Click through the examples](https://binders.app/#examples) · [Pricing](#pricing) · [Licence](#licence)**
 
 ---
 

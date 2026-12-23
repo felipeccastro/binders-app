@@ -7,7 +7,7 @@ module Binders
   #
   #   SMTP_URL=smtp://user:pass@smtp.example.com:587   send for real (STARTTLS when offered)
   #   MAIL_FROM="Binders <hello@example.com>"
-  #   APP_URL=https://binders.example.com              used to build links in emails
+  #   APP_URL=https://binders.app                      used to build links in emails
   #
   # Without SMTP_URL, mail is written to data/mail/ and listed at /dev/mail,
   # so invites work on a laptop. In tests it's kept in `Mailer.deliveries`.

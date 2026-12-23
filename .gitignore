@@ -3,3 +3,6 @@
 *.db-shm
 *.db-wal
 .env
+
+# Agent worktrees and session files: copies of this repo, not part of it.
+.claude/
