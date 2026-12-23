@@ -159,7 +159,6 @@ module Binders
           t.references :record, null: false, foreign_key: { on_delete: :cascade }
           t.string :title, null: false
           t.boolean :done, null: false, default: false
-          t.date :due_on
           t.integer :position, null: false, default: 0
           t.timestamps
         end
@@ -246,6 +245,10 @@ module Binders
         unless index_exists?(:records, %i[org_id binder_id slug], unique: true)
           add_index :records, %i[org_id binder_id slug], unique: true
         end
+
+        # A checklist is a plain list of steps. Dates belong to the record the
+        # list is on, not to the steps inside it.
+        remove_column :checklist_items, :due_on if column_exists?(:checklist_items, :due_on)
       end
 
       # Roles were renamed with the pivot: agents became members of the team,

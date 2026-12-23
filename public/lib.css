@@ -553,7 +553,6 @@ tab-nav:not([data-kind]) { --entity: var(--accent); }
 .check-btn { all: unset; box-sizing: border-box; display: flex; gap: 10px; align-items: center; width: 100%; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
 .check-btn:hover { background: var(--surface-2); }
 .check-btn:focus-visible { outline: 2px solid var(--accent); }
-.check-btn small { color: var(--faint); font-family: var(--mono); }
 .box { flex: none; width: 15px; height: 15px; border: 1.5px solid var(--line-strong); border-radius: 4px; display: inline-grid; place-items: center; }
 .done .box { background: var(--stage-done); border-color: var(--stage-done); box-shadow: 0 0 8px color-mix(in oklab, var(--stage-done) 60%, transparent); }
 .done .box::after { content: ""; width: 4px; height: 8px; border: solid #fff; border-width: 0 1.6px 1.6px 0; transform: translateY(-1px) rotate(45deg); }

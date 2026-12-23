@@ -847,7 +847,7 @@ class App < Sinatra::Base
   post "/b/:binder/r/:slug/checklist" do
     require_login!
     rec = find_record!
-    Binders::Actions.run(:add_checklist_item, m, "record_id" => rec.id, "title" => params[:title], "due_on" => params[:due_on])
+    Binders::Actions.run(:add_checklist_item, m, "record_id" => rec.id, "title" => params[:title])
     redirect "#{rec.link}#checklist"
   end
 

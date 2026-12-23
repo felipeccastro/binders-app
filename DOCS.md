@@ -275,7 +275,7 @@ to itself or across organizations.
 
 | | |
 |---|---|
-| **Checklist items** | title, done, optional due date, manual order. `checklist_progress` is a percentage. |
+| **Checklist items** | title, done, manual order. `checklist_progress` is a percentage. |
 | **Comments** | `kind`: `comment` (internal) or `email_in` (a guest writing back). `email_out` is a dead value kept so old rows still read. Carries the inbound filter's verdict and note. |
 | **Attachments** | polymorphic owner (a record, a binder, or nothing yet), `private` flag, stored under `UPLOADS_DIR` with a random key. A record claims the uploads its description references, so an image dropped into a body belongs to that record. |
 | **Events** | the history: `created`, `status`, `assigned`, `linked`, `unlinked`, `moved`, `published`, `unpublished`, `note`. Written by the `Historied` concern on create and on status/assignee changes, and explicitly by the verbs. |
@@ -293,7 +293,7 @@ to itself or across organizations.
 | `records` | org_id, binder_id, title, slug, body, status, tags, priority, assignee_id, email, due_on, position, assigned_at, assignee_seen_at, assignment_note, source, published_at |
 | `templates` | org_id, binder_id, tag, body — unique on (binder_id, tag) |
 | `record_links` | org_id, record_id, linked_record_id — unique on the pair |
-| `checklist_items` | record_id, title, done, due_on, position |
+| `checklist_items` | record_id, title, done, position |
 | `comments` | org_id, record_id, user_id, kind, body, status, filter_verdict, filter_note |
 | `attachments` | org_id, owner (polymorphic), user_id, filename, content_type, byte_size, storage_key, private |
 | `events` | org_id, subject (polymorphic), user_id, kind, from_value, to_value, note |
@@ -446,7 +446,7 @@ options, checks required fields, and runs the body in a transaction.
 | `update_record` | admin, member, guest | id*, and any record field |
 | `bulk_update` | admin, member | ids*, status, priority, assignee_id, add_tags, remove_tags, to_binder_id |
 | `assign_record` | admin, member | record_id*, assignee_id, comment |
-| `add_checklist_item` | admin, member | record_id*, title*, due_on |
+| `add_checklist_item` | admin, member | record_id*, title* |
 | `link_records` | admin, member | record_id*, linked_record_id* |
 | `unlink_records` | admin, member | record_id*, linked_record_id* |
 | `add_comment` | admin, member, guest | record_id*, body* |

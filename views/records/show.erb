@@ -37,7 +37,7 @@
         <li class="<%= "done" if item.done %>">
           <% if m.staff? %>
             <form method="post" action="/checklist/<%= item.id %>/toggle" data-toggle><%== csrf_field %>
-              <button class="check-btn" aria-pressed="<%= item.done %>"><span class="box" aria-hidden="true"></span><%= item.title %><% if item.due_on %> <small>due <%= item.due_on.strftime("%b %-d") %></small><% end %></button>
+              <button class="check-btn" aria-pressed="<%= item.done %>"><span class="box" aria-hidden="true"></span><%= item.title %></button>
             </form>
           <% else %>
             <span class="box" aria-hidden="true"></span><%= item.title %>
@@ -56,7 +56,6 @@
       <form class="inline-form" method="post" action="<%= r.link %>/checklist"><%== csrf_field %>
         <label class="grow"><span class="visually-hidden">Step</span>
           <input name="title" placeholder="What has to happen?" required<%== " autofocus" if steps.empty? %>></label>
-        <label><span class="visually-hidden">Due</span><input type="date" name="due_on"></label>
         <button class="btn ghost">Add</button>
       </form>
     </details>

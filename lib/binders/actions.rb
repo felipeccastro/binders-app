@@ -377,10 +377,10 @@ module Binders
     define :add_checklist_item, title: "Add checklist item", description: "Add an actionable step to a record",
                                 params: -> {
                                   [field(:record_id, :ref, to: "Record", label: "Record", required: true),
-                                   field(:title, required: true), field(:due_on, :date, label: "Due")]
+                                   field(:title, required: true)]
                                 } do |m, p|
       r = ::Record.visible_to(m).find(p[:record_id])
-      item = r.checklist_items.create!(title: p[:title], due_on: p[:due_on], position: r.checklist_items.size)
+      item = r.checklist_items.create!(title: p[:title], position: r.checklist_items.size)
       Result.ok("Added “#{item.title}”", record: r)
     end
 
