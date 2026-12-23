@@ -8,15 +8,16 @@
     edit mode on this page, so clicking a status changes the status. Nothing is
     drawn as a form field until it is hovered or focused.
 
-    Every record has all of this. A binder without a workflow is the one thing
-    that takes a row away, because then there are no statuses to pick from. %>
+    Every record has all of this. What takes a row away is a vocabulary that
+    hasn't got one: a binder with no workflow has no statuses to pick from, and
+    a record on a list carries only what the binder set up for its lists. %>
 <% r = record %>
 <% b = r.binder %>
 <% pick = m.staff? %>
-<% vocab = b.tag_vocabulary %>
+<% vocab = r.tag_vocabulary %>
 <aside class="record-facts" data-kind="<%= b.kind %>" aria-label="About <%= r.to_label %>">
   <div class="facts-band">
-    <% if b.workflow? %>
+    <% if r.workflow? %>
       <% if pick %>
         <form method="post" action="/actions/update_record" class="fact pick">
           <%== csrf_field %>
@@ -24,14 +25,14 @@
           <label class="pick-face">
             <span class="visually-hidden">Status</span>
             <select name="status" data-autosubmit>
-              <% b.status_list.each do |s| %><option value="<%= s %>" <%== "selected" if r.status == s %>><%= s.humanize %></option><% end %>
+              <% r.status_list.each do |s| %><option value="<%= s %>" <%== "selected" if r.status == s %>><%= s.humanize %></option><% end %>
             </select>
-            <span class="pick-value" aria-hidden="true"><%== status_pill(r.status, binder: b) %><%== icon :chevron, size: 11 %></span>
+            <span class="pick-value" aria-hidden="true"><%== status_pill(r.status, binder: r) %><%== icon :chevron, size: 11 %></span>
           </label>
           <noscript><button class="btn ghost small">Move</button></noscript>
         </form>
       <% else %>
-        <p class="fact"><%== status_pill(r.status, binder: b) %></p>
+        <p class="fact"><%== status_pill(r.status, binder: r) %></p>
       <% end %>
     <% end %>
 
@@ -52,11 +53,14 @@
       <p class="fact"><%== status_pill(r.priority, "priority") %></p>
     <% end %>
 
-    <% if pick %>
+    <%# A record on a list carries tags only if the binder said what they may be:
+        no vocabulary for a list means no tags, so there is nothing to draw and
+        nothing to offer. %>
+    <% if pick && (vocab.any? || !r.nested?) %>
       <details class="pop fact-tags-pick">
         <summary class="fact fact-tags" title="Tags">
           <% if r.tag_list.any? %>
-            <% r.tag_list.each do |t| %><%== tag_chip t, b %><% end %>
+            <% r.tag_list.each do |t| %><%== tag_chip t, r %><% end %>
           <% else %>
             <span class="faint">No tags</span>
           <% end %>
@@ -85,7 +89,7 @@
       </details>
     <% elsif r.tag_list.any? %>
       <p class="fact fact-tags">
-        <% r.tag_list.each do |t| %><%== tag_chip t, b %><% end %>
+        <% r.tag_list.each do |t| %><%== tag_chip t, r %><% end %>
       </p>
     <% end %>
   </div>

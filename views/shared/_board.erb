@@ -21,6 +21,7 @@
               <strong><%= r.to_label %></strong>
               <% if assigned_to_me?(r) && r.assignment_note.present? %><span class="card-note">“<%= r.assignment_note.truncate(90) %>”</span><% end %>
               <span class="card-meta">
+                <%== nested_note(r) %>
                 <% if r.priority != "normal" %><%== status_pill(r.priority, "priority") %><% end %>
                 <% r.tag_list.each do |t| %><%== tag_chip t, binder %><% end %>
                 <% if r.due_on %><span class="card-client">due <%= r.due_on.strftime("%b %-d") %></span><% end %>

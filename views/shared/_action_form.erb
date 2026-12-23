@@ -1,6 +1,9 @@
 <% prefill = (prefill || {}).stringify_keys %>
 <% binder = locals[:binder] %>
-<% fields = action.fields(binder) %>
+<%# A record on a list speaks the vocabulary the binder set up for lists, so the
+    form has to know which of the two it is asking about. %>
+<% nested = locals[:nested] || prefill["parent_id"].present? %>
+<% fields = action.fields(binder, nested: nested) %>
 <%# A guest fills in what a guest may set; everything else comes from defaults. %>
 <% fields = fields.select { |f| %i[binder_id title body priority tags].include?(f.name) } if m.guest? %>
 <%# A caller can leave a field off the form; the action still takes it, so what
@@ -13,11 +16,18 @@
     colour the binder is drawn in and nothing else, and it is dealt out when the
     binder is made. %>
 <% fields = fields.reject { |f| f.name == :kind } %>
+<%# A record is nested by being made from another record's list, so the parent
+    is never something to pick: the list hands it over in the link, the form
+    carries it out of sight, and no other form shows the field at all. %>
+<% fields = fields.reject { |f| f.name == :parent_id && prefill["parent_id"].blank? } %>
 <%# A new binder is a name and what it is for. Its tags, its workflow, how it
     opens and who can see it are settings — asking for them before the binder
     exists is asking before anyone could answer. %>
 <% fields = fields.reject { |f| %i[tag_options statuses view visibility].include?(f.name) } if action.name == :create_binder %>
-<% hidden = %w[id] + (prefill["binder_id"].present? ? %w[binder_id] : []) %>
+<% hidden = %w[id parent_id] + (prefill["binder_id"].present? ? %w[binder_id] : []) %>
+<%# A record being made from another record's list says so: where it is going is
+    the list, not just the binder, and that is worth reading before writing. %>
+<% nested_under = (::Record.visible_to(m).find_by(id: prefill["parent_id"]) if prefill["parent_id"].present?) %>
 <%# Picking a tag on a new record fills an empty description from that tag's
     template. The server applies it again on create, so this is a preview of
     what is going to happen rather than the thing itself. %>
@@ -39,6 +49,7 @@
         is the context worth showing; the name of the thing is the big field
         below, not a heading repeating the button. %>
     <% if composing && binder %><a class="crumb" href="<%= binder.link %>"><%= binder.name %></a><% end %>
+    <% if composing && nested_under %><a class="crumb" href="<%= nested_under.link %>"><%= nested_under.to_label %></a><% end %>
     <h2 class="block-title<%= " visually-hidden" if composing && binder %>"><%= locals[:title] || action.title %></h2>
     <% if locals[:note].present? %><p class="hint"><%= note %></p><% end %>
   </header>
@@ -57,7 +68,7 @@
   <% if composing %>
     <% name_value, prose_value = prefill[named.name.to_s], prefill[prose.name.to_s] %>
     <% prose_id = "prose-#{SecureRandom.hex(3)}" %>
-    <% whole = named.name == :name ? "binder" : (binder&.unit || "record") %>
+    <% whole = named.name == :name ? "binder" : (nested ? binder&.child_unit_name : binder&.unit) || "record" %>
     <div class="compose">
       <label class="visually-hidden" for="compose-title"><%= named.label %></label>
       <input class="compose-title" id="compose-title" name="<%= named.name %>" value="<%= name_value %>"
@@ -99,7 +110,7 @@
   <% end %>
   <% end %>
   <footer class="form-actions">
-    <button class="btn primary" type="submit"><%= composing && binder ? (action.name == :create_record ? "Add to #{binder.name}" : "Save changes") : (locals[:title] || action.title) %></button>
+    <button class="btn primary" type="submit"><%= composing && binder ? (action.name == :create_record ? "Add to #{nested_under&.to_label || binder.name}" : "Save changes") : (locals[:title] || action.title) %></button>
     <% unless locals[:inline] %><a class="btn ghost" href="javascript:history.back()">Cancel</a><% end %>
   </footer>
 </form>

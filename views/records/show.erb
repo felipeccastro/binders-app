@@ -63,6 +63,54 @@
 </section>
 <% end %>
 
+<%# A list of records, nested under this one, arriving the same way the
+    checklist does: the stack in the rail links here and `:target` puts it on
+    the page. The plus makes a record that is already under this one — same
+    binder, parent filled in — so there is nothing to pick and nothing to link
+    up afterwards. It opens on its own page like any other record, because that
+    is what it is.
+
+    A heading can be over a lot of records, and a page that is mostly one list
+    isn't a record any more. Ten of them read here; the rest are a link away. %>
+<% nested = r.child_records.visible_to(m) %>
+<% total = nested.count %>
+<% all = params[:list] == "all" %>
+<% kids = all ? nested.to_a : nested.limit(10).to_a %>
+<% nested_counts!(kids) %>
+<% if total.positive? || m.staff? %>
+<section id="list" class="sheet<%= " when-asked" if total.zero? %>" aria-label="List">
+  <% if total.positive? %>
+    <%== partial :record_list, records: kids, binder: b %>
+    <% if total > kids.size %>
+      <p class="list-more"><a href="?list=all#list">Show all <%= total %> <%= b.child_units(total) %></a></p>
+    <% elsif all && total > 10 %>
+      <p class="list-more"><a href="#list">Show the first ten</a></p>
+    <% end %>
+  <% end %>
+  <% if m.staff? %>
+    <%# What goes on a list is a record in its own right — a company's list holds
+        its people, not more companies — so the plus opens the same dialog a new
+        record anywhere else opens, with the parent carried in the link and
+        nothing about it to fill in.
+
+        An empty list is the one place that is worth saying in words: a glyph on
+        its own in an empty band says what to press and nothing about what it
+        makes. A list that exists needs neither sentence. %>
+    <% if total.zero? %>
+      <div class="list-empty">
+        <p>Nothing on this list yet — what goes on it is <%= an b.child_unit_name %> of its own, kept under this one and read here.</p>
+        <a class="btn primary" href="<%= b.link %>/new?parent_id=<%= r.id %>" data-dialog>Add the first <%= b.child_unit_name %></a>
+      </div>
+    <% else %>
+      <a class="rail-btn list-add" href="<%= b.link %>/new?parent_id=<%= r.id %>" data-dialog
+         title="Add <%= an b.child_unit_name %> to this list">
+        <%== icon :plus %><span class="visually-hidden">Add <%= an b.child_unit_name %> to this list</span>
+      </a>
+    <% end %>
+  <% end %>
+</section>
+<% end %>
+
 <section id="history" class="sheet" aria-label="History">
   <%== partial :timeline, events: (m.guest? ? r.events.where(kind: %w[created status]) : r.events).includes(:user), record: r %>
 </section>

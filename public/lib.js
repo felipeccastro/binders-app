@@ -1099,6 +1099,17 @@ document.addEventListener("toggle", (e) => {
   if (e.target.matches(".step-add[open]")) e.target.querySelector('input[name="title"]')?.focus();
 }, true);
 
+// A section that is only on the page because somebody asked for it — the tick
+// or the stack in a record's rail — gets the caret too. The rail is a link to a
+// hash on the page it is already on, so nothing loads and `autofocus` never
+// fires; this is the same promise kept for the click as well as the load.
+const focusAsked = () => {
+  if (!/^#[\w-]+$/.test(location.hash)) return;
+  document.querySelector(`${location.hash}.when-asked [name="title"]`)?.focus();
+};
+addEventListener("hashchange", focusAsked);
+focusAsked();
+
 document.addEventListener("submit", (e) => {
   const form = e.target;
   if (form.dataset.confirm && !confirm(form.dataset.confirm)) { e.preventDefault(); return; }

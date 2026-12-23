@@ -6,8 +6,11 @@
     <% hits.each do |hit| %>
       <a role="option" class="suggest-item" href="<%= hit.record.link %>" data-kind="<%= hit.record.try(:kind) || "general" %>">
         <strong><%= hit.record.to_label %></strong>
-        <%== status_pill(hit.record.try(:status), binder: hit.record.try(:binder)) %>
-        <% if hit.snippet.present? %><small><%== hit.snippet %></small><% end %>
+        <%== status_pill(hit.record.try(:status), binder: hit.record) %>
+        <% where = record_where(hit.record) %>
+        <% if where.present? || hit.snippet.present? %>
+          <small><%= where %><%== " · " if where.present? && hit.snippet.present? %><%== hit.snippet %></small>
+        <% end %>
       </a>
     <% end %>
   <% end %>

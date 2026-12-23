@@ -13,18 +13,19 @@
         <span class="row-meta">
           <% if r.is_a?(::Record) %>
             <%= assigned_to_me?(r) && r.assignment_note.present? ? "“#{r.assignment_note.truncate(80)}”" :
-                  [locals[:binder] ? nil : rb&.name, r.assignee&.name, r.due_on && "due #{r.due_on.strftime("%b %-d")}",
+                  [locals[:binder] ? nil : (r.nested? ? r.parent&.to_label : rb&.name), r.assignee&.name, r.due_on && "due #{r.due_on.strftime("%b %-d")}",
                    r.email.presence].compact_blank.join(" · ") %>
           <% elsif r.is_a?(::Binder) %>
-            <%= [r.kind.humanize, "#{r.records.size} #{r.units(r.records.size)}"].join(" · ") %>
+            <%= [r.kind.humanize, "#{r.listed_records.size} #{r.units(r.listed_records.size)}"].join(" · ") %>
           <% end %>
         </span>
       </a>
       <span class="row-side">
         <% if r.is_a?(::Record) %>
-          <% r.tag_list.each do |t| %><%== tag_chip t, r.binder %><% end %>
+          <%== nested_note(r) %>
+          <% r.tag_list.each do |t| %><%== tag_chip t, r %><% end %>
           <% if r.priority != "normal" %><%== status_pill(r.priority, "priority") %><% end %>
-          <%== status_pill(r.status, binder: rb) %>
+          <%== status_pill(r.status, binder: r) %>
         <% end %>
         <small><%== ago(r.updated_at) %></small>
       </span>

@@ -34,6 +34,17 @@ module Binders
       words, never invent a status or tag that isn't in the binder you're
       talking about.
 
+      A record can also be a heading over other records: a company over its
+      employees, a project over its tasks. Those are ordinary records with a
+      `parent_id`, read on the record they hang off rather than in the binder's
+      own pages — so `list_records` without a `parent` filter sees them all,
+      `parent: "<record id>"` is one record's list, and `parent: "none"` is what
+      the binder itself lists. A binder sets up what the records on a list are
+      called and their own statuses and tags, which are *not* the binder's own:
+      ask `get_binder` before using any of those words. To put records on a
+      record's list, `bulk_update` with `to_parent_id`, or `update_record` with
+      `parent_id` for one.
+
       A person typed a request into the omnibar. Use the read tools to look things up,
       then finish by calling `render` exactly once with blocks to show inline on their page.
       The page is not a chat: no greetings, no follow-up questions, keep text short.
@@ -316,25 +327,39 @@ module Binders
       return filters if status.nil?
       binder = Actions.binder_from(m, filters["binder"])
       if binder.nil?
-        known = ::Binder.visible_to(m).flat_map(&:status_list).uniq
+        known = ::Binder.visible_to(m).flat_map { _1.status_list + _1.child_status_list }.uniq
         return filters if known.empty? || known.include?(status)
         raise ArgumentError, "No binder uses the status #{status.inspect}. Statuses in use: #{known.join(", ")}."
       end
-      return filters if binder.status_list.include?(status)
-      hint = binder.workflow? ? "Use one of #{binder.status_list.join(", ")}" : "#{binder.name} has no workflow, so its records have no status"
-      raise ArgumentError, "#{status.inspect} is not a status in #{binder.name}. #{hint}#{" — or drop it and pass open: \"true\"" if binder.workflow?}."
+      # Asking about one record's list is asking about the binder's other
+      # vocabulary: a company's employees don't move through a company's stages.
+      on_a_list = filters["parent"].to_s.match?(/\A\d+\z/)
+      list = on_a_list ? binder.child_status_list : binder.status_list
+      return filters if list.include?(status)
+      what = on_a_list ? "a status on a list in #{binder.name}" : "a status in #{binder.name}"
+      hint = if list.any?
+               "Use one of #{list.join(", ")}"
+             elsif on_a_list
+               "#{binder.name} gives the records on a list no workflow, so they have no status"
+             else
+               "#{binder.name} has no workflow, so its records have no status"
+             end
+      raise ArgumentError, "#{status.inspect} is not #{what}. #{hint}#{" — or drop it and pass open: \"true\"" if list.any?}."
     end
 
     def summary(r)
       return { entity: "binders", id: r.id, slug: r.slug, label: r.name, kind: r.kind, records: r.records.size } if r.is_a?(::Binder)
       { entity: "records", id: r.id, slug: r.slug, label: r.title, binder: r.binder&.name, status: r.status,
-        priority: r.priority, assignee: r.assignee&.name, tags: r.tag_list.presence }.compact
+        priority: r.priority, assignee: r.assignee&.name, tags: r.tag_list.presence,
+        # What it is and whose list it is on: "employee", "of Demo Bakery".
+        unit: r.unit, on_the_list_on: r.parent&.to_label }.compact
     end
 
     def detail(r)
       data = summary(r).merge(r.attributes.slice(*::Record.field_names.map(&:to_s)))
       data[:checklist] = r.checklist_items.map { { title: _1.title, done: _1.done } }
       data[:linked] = r.linked_records.map { summary(_1) }
+      data[:list] = r.child_records.map { summary(_1) }.presence
       data[:comments] = r.comments.last(10).map { "#{_1.user&.name}: #{_1.body.to_s.truncate(200)}" }
       data[:history] = r.events.limit(10).map { "#{_1.created_at.to_date}: #{_1.sentence}" }
       data
@@ -343,7 +368,11 @@ module Binders
     def binder_detail(b)
       { entity: "binders", id: b.id, slug: b.slug, name: b.name, kind: b.kind, description: b.description,
         statuses: b.status_list, tags: b.tag_vocabulary,
-        view: b.presentation, visibility: b.visibility, records: b.records.size }
+        # The other vocabulary: what a record on one of its records' lists is
+        # called, and the statuses and tags *those* use. Empty means a record on
+        # a list carries none — don't reach for the binder's own instead.
+        on_a_list_called: b.child_unit_name, on_a_list_statuses: b.child_status_list, on_a_list_tags: b.child_tag_vocabulary,
+        view: b.presentation, visibility: b.visibility, records: b.records.size, listed: b.listed_records.size }
     end
 
     # ── Render blocks (validated; the model's output is never trusted) ────────

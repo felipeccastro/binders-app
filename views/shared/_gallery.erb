@@ -16,6 +16,7 @@
       <span class="gallery-body">
         <strong><%= r.title %></strong>
         <span class="card-meta">
+          <%== nested_note(r) %>
           <%== status_pill(r.status, binder:) %>
           <% r.tag_list.each do |t| %><%== tag_chip t, binder %><% end %>
           <% if r.assignee %><span class="avatar mini" title="<%= r.assignee.name %>"><%= r.assignee.initials %></span><% end %>

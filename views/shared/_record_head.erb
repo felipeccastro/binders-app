@@ -3,14 +3,19 @@
     get rid of it. Status, priority, tags, who holds it and when it is due are
     all the panel's — there is no edit mode, so there is no edit button either.
 
-    The tick is how a checklist arrives. A record that hasn't been broken down
-    has no checklist taking up room on the page; reaching for the tick puts one
-    there, with the caret already in it. %>
+    The tick is how a checklist arrives, and the stack beside it is how a list
+    of records arrives. A record that hasn't been broken down has no checklist
+    taking up room on the page, and one that isn't a heading over anything has
+    no list; reaching for either puts one there, with the caret already in it. %>
 <% b = record.binder %>
+<%# A nested record hangs off another record, not off the binder, so that is
+    where its crumb goes — the binder is one more step up, from the parent. %>
+<% up = (::Record.visible_to(m).find_by(id: record.parent_id) if record.parent_id) %>
 <% can_write = Binders::Actions[:update_record].allowed?(m) %>
 <% steps = record.checklist_items.size %>
+<% nested = record.child_records.visible_to(m).count %>
 <header class="record-head" data-kind="<%= b.kind %>">
-  <a class="crumb" href="<%= b.link %>"><%= b.name %></a>
+  <a class="crumb" href="<%= (up || b).link %>"><%= up ? up.to_label : b.name %></a>
 
   <% if can_write %>
     <live-text class="record-name" data-url="<%= record.link %>/text" data-field="title"
@@ -36,11 +41,19 @@
         <% if steps.positive? %><span class="rail-count"><%= steps %></span><% end %>
         <span class="visually-hidden">Checklist<%= " (#{steps})" if steps.positive? %></span>
       </a>
+
+      <a class="rail-btn<%= " is-on" if nested.positive? %>" href="#list"
+         title="<%= nested.positive? ? "#{nested} #{b.child_units(nested)} on this list" : "Insert a List" %>">
+        <%== icon :nest %>
+        <% if nested.positive? %><span class="rail-count"><%= nested %></span><% end %>
+        <span class="visually-hidden">List<%= " (#{nested})" if nested.positive? %></span>
+      </a>
     <% end %>
 
     <% if m.admin? %>
       <span class="rail-split" aria-hidden="true"></span>
-      <form method="post" action="<%= record.link %>/delete" data-confirm="Delete <%= record.to_label %>? This can't be undone.">
+      <% going = nested.positive? ? " The #{nested} #{b.child_units(nested)} on its list go with it." : "" %>
+      <form method="post" action="<%= record.link %>/delete" data-confirm="Delete <%= record.to_label %>?<%= going %> This can't be undone.">
         <%== csrf_field %>
         <button class="rail-btn danger" title="Delete <%= record.to_label %>">
           <%== icon :trash %><span class="visually-hidden">Delete</span>

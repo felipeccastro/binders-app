@@ -233,15 +233,29 @@ class Binder < ApplicationRecord
   field :tag_options, :tags, label: "Tags", hint: "the only words records here may be tagged with"
   field :statuses, :tags, label: "Workflow", ordered: true,
                           hint: "the stages a record moves through, in order — leave it empty for a plain collection"
+  # What goes on a record's list is a different kind of thing from what the
+  # binder lists — a company's list holds its people — so a list has its own
+  # words, set up once here for every list in the binder. Left empty, a record
+  # on a list is called a record and carries no status and no tags.
+  field :child_unit, label: "What a record on a list is", hint: "an employee, a task — blank means “record”"
+  field :child_tag_options, :tags, label: "Tags for a list", hint: "the only words a record on a list may be tagged with"
+  field :child_statuses, :tags, label: "Workflow for a list", ordered: true,
+                                hint: "the stages a record on a list moves through, in order"
   field :view, :select, options: VIEWS, label: "Default view"
   field :visibility, :select, options: %w[team shared], hint: "shared binders are visible to external people too"
   field :description, :markdown
 
   list :statuses, reader: :status_list
   list :tag_options, reader: :tag_vocabulary
+  list :child_statuses, reader: :child_status_list
+  list :child_tag_options, reader: :child_tag_vocabulary
 
   belongs_to :org
   has_many :records, -> { order(:position, :id) }, dependent: :destroy
+  # What the binder lists. A record nested under another one is read on that
+  # record, so it is counted there rather than twice — `records` is still
+  # everything the binder holds, which is what a deletion and an export mean.
+  has_many :listed_records, -> { where(parent_id: nil).order(:position, :id) }, class_name: "Record"
   has_many :documents, -> { order(created_at: :desc) }, class_name: "Attachment", as: :owner, dependent: :destroy
   has_many :templates, -> { order(:tag) }, dependent: :delete_all
 
@@ -280,6 +294,11 @@ class Binder < ApplicationRecord
   # doesn't, so those fall back to "record".
   def plural_name? = name.to_s.singularize.downcase != name.to_s.downcase
   def unit = plural_name? ? name.to_s.singularize.downcase : "record"
+  # What one record on a list in this binder is called, and whether a list has a
+  # workflow of its own.
+  def child_unit_name = child_unit.to_s.strip.presence&.downcase&.singularize || "record"
+  def child_units(count = 2) = child_unit_name.pluralize(count)
+  def child_workflow? = child_status_list.any?
   def units(count = 2) = unit.pluralize(count)
   def search_text = [Binders::Markdown.plain(description), kind, tag_options, statuses].join(" ")
 
@@ -361,6 +380,18 @@ class Record < ApplicationRecord
   belongs_to :binder
   belongs_to :assignee, class_name: "User", optional: true
   has_many :checklist_items, -> { order(:done, :position, :id) }, dependent: :delete_all
+  # A record is sometimes a heading over other records — a project over its
+  # tasks, a release over its tickets. A child is a record like any other: it
+  # lives in the binder, it is searched and exported with the rest, and it is
+  # nested as well — it is only *read* somewhere else.
+  #
+  # A list is part of the record it is on, so deleting the record deletes it,
+  # however deep it runs. Left behind, those records would be in the binder with
+  # nothing over them and nothing that named them — found only by searching for
+  # a name nobody remembers. The page that deletes one says what goes with it.
+  belongs_to :parent, class_name: "Record", optional: true
+  has_many :child_records, -> { order(:position, :id) }, class_name: "Record",
+                           foreign_key: :parent_id, inverse_of: :parent, dependent: :destroy
   has_many :comments, -> { order(:created_at, :id) }, dependent: :delete_all
   has_many :attachments, -> { order(created_at: :desc) }, as: :owner, dependent: :destroy
   has_many :subscriptions, dependent: :delete_all
@@ -372,6 +403,7 @@ class Record < ApplicationRecord
   validates :title, presence: true
   validates :priority, inclusion: { in: PRIORITIES }
   validate :status_within_workflow
+  validate :parent_is_not_its_own_descendant
   validate :tags_within_vocabulary
   before_validation :inherit_binder_defaults
   before_validation :apply_tag_template, on: :create
@@ -416,18 +448,39 @@ class Record < ApplicationRecord
   # the CSV columns and the AI schema are all built per binder. Every other
   # field is on every record: a binder with no workflow is the only thing that
   # takes one away.
-  def self.fields_for(binder)
+  def self.fields_for(binder, nested: false)
+    statuses = (nested ? binder&.child_status_list : binder&.status_list).to_a
+    vocab = (nested ? binder&.child_tag_vocabulary : binder&.tag_vocabulary).to_a
     fields.filter_map do |f|
       case f.name
-      when :status then binder&.workflow? ? f.with(options: binder.status_list) : nil
-      when :tags then f.with(options: binder&.tag_vocabulary.presence)
+      when :status then statuses.any? ? f.with(options: statuses) : nil
+      # A binder that hasn't said what a record on a list may be tagged with has
+      # said it carries none, so there is nothing to ask. Everywhere else a
+      # binder with no vocabulary still takes whatever word you type.
+      when :tags then nested && vocab.empty? ? nil : f.with(options: vocab.presence)
       else f
       end
     end
   end
 
-  # A record lives inside its binder, and its address says so.
-  def link = "#{binder&.link || "/b/-"}/r/#{slug}"
+  # The words this record may use. A record nested under another one is a
+  # different kind of thing from the ones its binder lists, so it speaks the
+  # vocabulary the binder set up for lists. A binder that set none up leaves it
+  # with no status and no tags — the honest answer, rather than the wrong words.
+  #
+  # `status_list` and `tag_vocabulary` are the names a binder answers to, so
+  # anything that can colour a status or a tag — `status_pill`, `tag_chip` — can
+  # be handed the record itself and get the right ones.
+  def nested? = parent_id.present?
+  def status_list = (nested? ? binder&.child_status_list : binder&.status_list).to_a
+  def tag_vocabulary = (nested? ? binder&.child_tag_vocabulary : binder&.tag_vocabulary).to_a
+  def workflow? = status_list.any?
+  def unit = nested? ? binder&.child_unit_name : (binder&.unit || "record")
+
+  # A record lives inside its binder, and its address says so — and a nested one
+  # lives on the record it hangs off, which the address says too, however deep
+  # the nesting runs: /b/clients/r/harbor-group/r/ada-lovelace.
+  def link = parent_id ? "#{parent.link}/r/#{slug}" : "#{binder&.link || "/b/-"}/r/#{slug}"
   def public? = binder&.published? || false
   def public_link = "/p/r/#{id}-#{slug}"
   def open? = status.blank? || CLOSED.exclude?(status)
@@ -453,6 +506,18 @@ class Record < ApplicationRecord
   def linked_records = ::Record.where(id: RecordLink.linked_ids(id))
   def link_to!(other) = RecordLink.connect!(self, other)
   def unlink!(other) = RecordLink.disconnect!(self, other)
+
+  # Every record under this one, however deep: what a move may not land inside,
+  # because a record can't be put on a list it is already over.
+  def descendant_ids
+    found = []
+    frontier = [id]
+    until frontier.empty?
+      frontier = ::Record.where(parent_id: frontier).pluck(:id) - found
+      found.concat(frontier)
+    end
+    found
+  end
 
   def checklist_progress = checklist_items.empty? ? 0 : (100 * checklist_items.count(&:done) / checklist_items.size)
   def guest_users = memberships.active.includes(:user).map(&:user)
@@ -545,8 +610,30 @@ class Record < ApplicationRecord
 
   def inherit_binder_defaults
     self.priority = "normal" if priority.blank?
-    self.status = binder.status_list.first if status.blank? && binder&.workflow?
-    self.status = nil if status.present? && binder && !binder.workflow?
+    # Moving a record onto a list, or off one, changes which words it may use,
+    # because the vocabulary belongs to where it lands. A status or a tag the
+    # new one hasn't got can't come along — the same rule as moving between
+    # binders — and then the default below fills in what is missing.
+    if persisted? && parent_id_changed?
+      self.status = nil unless status_list.include?(status)
+      self.tags = (tag_list & tag_vocabulary).join(", ") if nested? || tag_vocabulary.any?
+    end
+    self.status = status_list.first if status.blank? && workflow?
+    self.status = nil if status.present? && binder && !workflow?
+  end
+
+  # A record can't be nested inside itself, at any remove. Making one always
+  # nests it under a record that already exists, so only a move can ask for a
+  # loop — and a loop is an address that never ends.
+  def parent_is_not_its_own_descendant
+    return if parent_id.blank?
+    seen = [id].compact
+    node = parent
+    while node
+      return errors.add(:parent_id, "can't be a record this one is already over") if seen.include?(node.id)
+      seen << node.id
+      node = node.parent
+    end
   end
 
   # A tag can carry a Markdown template. A new record that picks the tag and
@@ -558,13 +645,16 @@ class Record < ApplicationRecord
   end
 
   def status_within_workflow
-    return if status.blank? || binder.nil? || !binder.workflow?
-    return if binder.status_list.include?(status)
-    errors.add(:status, "must be one of #{binder.status_list.to_sentence(last_word_connector: " or ")}")
+    return if status.blank? || binder.nil? || !workflow?
+    return if status_list.include?(status)
+    errors.add(:status, "must be one of #{status_list.to_sentence(last_word_connector: " or ")}")
   end
 
   def tags_within_vocabulary
-    vocab = binder&.tag_vocabulary
+    vocab = tag_vocabulary
+    if nested? && vocab.blank? && tag_list.any?
+      return errors.add(:tags, "aren't something a record on a list in #{binder&.name} carries")
+    end
     return if vocab.blank?
     bad = tag_list - vocab
     errors.add(:tags, "can only be #{vocab.to_sentence(last_word_connector: " or ")} in #{binder.name}") if bad.any?

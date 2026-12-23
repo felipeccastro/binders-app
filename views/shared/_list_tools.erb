@@ -94,12 +94,28 @@
           <%== icon :transfer %><span class="visually-hidden">Import and export</span>
         </summary>
         <div class="pop-panel wide" role="menu">
+          <%# A binder reads at two levels, so it exports at two: the page, and the
+              page with everything on its records' lists. Each row says how many
+              records it carries, which is the whole of the choice — and the second
+              row isn't there at all when nothing is on a list. %>
           <p class="pop-label">Export <%= applied.positive? ? "these #{@records.size}" : "all #{@records.size}" %></p>
           <div class="pop-row">
             <a class="pop-chip" role="menuitem" href="<%= path %>.csv?<%= query_string %>">CSV</a>
             <a class="pop-chip" role="menuitem" href="<%= path %>.json?<%= query_string %>">JSON</a>
             <a class="pop-chip" role="menuitem" href="<%= path %>.md?<%= query_string %>">Markdown</a>
           </div>
+          <% if @with_lists.to_i > @records.size %>
+            <p class="pop-label">With the <%= @with_lists - @records.size %> on their lists — <%= @with_lists %></p>
+            <div class="pop-row">
+              <a class="pop-chip" role="menuitem" href="<%= path %>.csv?<%= query_string("lists" => "1") %>">CSV</a>
+              <a class="pop-chip" role="menuitem" href="<%= path %>.json?<%= query_string("lists" => "1") %>">JSON</a>
+              <a class="pop-chip" role="menuitem" href="<%= path %>.md?<%= query_string("lists" => "1") %>">Markdown</a>
+            </div>
+          <% end %>
+          <%# Export and import are two tools that happen to share a glyph, so a
+              hairline across the panel keeps the file picker from reading as the
+              last field of the export above it. %>
+          <hr class="pop-split">
           <p class="pop-label">Import</p>
           <form method="post" action="<%= path %>/import" enctype="multipart/form-data" class="pop-import">
             <%== csrf_field %>
@@ -108,7 +124,8 @@
             <button class="btn ghost small">Import CSV</button>
           </form>
           <p class="pop-hint">Columns: <code><%= Binders::CsvIO.columns(binder).join(", ") %></code>.
-            Rows match by id, then slug, then title.</p>
+            Rows match by id, then slug, then title. A <code>parent</code> column puts a row on that
+            record's list, named by slug and written above it.</p>
         </div>
       </details>
     <% end %>

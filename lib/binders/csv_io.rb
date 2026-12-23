@@ -8,7 +8,9 @@ module Binders
   # Import always targets one binder, and the columns are that binder's own
   # fields. Rows match existing records by `id`, then `slug`, then `title`;
   # everything else is created. An `assignee` column accepts a name or an
-  # email as well as `assignee_id`.
+  # email as well as `assignee_id`, and a `parent` column names — by slug — the
+  # record a row hangs off, so an export that carries a binder's lists can be
+  # read back as the lists it came from.
   module CsvIO
     Report = Data.define(:created, :updated, :errors)
 
@@ -17,16 +19,29 @@ module Binders
     def fields(binder) = ::Record.fields_for(binder)
     def columns(binder) = ["id"] + fields(binder).map { _1.name.to_s } + %w[created_at updated_at]
 
+    # Parents before the records on their lists, so a file that carries lists
+    # reads top-down and can be imported in the order it is written.
+    def parents_first(records)
+      children = records.group_by(&:parent_id)
+      held = records.to_h { [_1.id, true] }
+      ordered = []
+      walk = ->(r) { ordered << r; children[r.id].to_a.each { walk.call(_1) } }
+      records.each { |r| walk.call(r) unless held[r.parent_id] }
+      ordered + (records - ordered)
+    end
+
     def export_csv(records, binder)
       cols = columns(binder)
       CSV.generate do |csv|
-        csv << cols + ["assignee"]
-        records.each { |r| csv << cols.map { format(r[_1]) } + [r.assignee&.name] }
+        csv << cols + %w[assignee parent]
+        records.each { |r| csv << cols.map { format(r[_1]) } + [r.assignee&.name, r.parent&.slug] }
       end
     end
 
     def export_json(records, binder)
-      JSON.pretty_generate(records.map { |r| r.attributes.slice(*columns(binder)).merge("assignee" => r.assignee&.name) })
+      JSON.pretty_generate(records.map do |r|
+        r.attributes.slice(*columns(binder)).merge("assignee" => r.assignee&.name, "parent" => r.parent&.slug)
+      end)
     end
 
     # One Markdown document for the whole list: the binder, then a section per
@@ -45,7 +60,8 @@ module Binders
           (("**Tags** #{r.tag_list.map(&:humanize).join(", ")}" if r.tag_list.any?) if names.include?(:tags)),
           (("**Assignee** #{r.assignee.name}" if r.assignee) if names.include?(:assignee_id)),
           (("**Due** #{r.due_on.iso8601}" if r.due_on) if names.include?(:due_on)),
-          (("**Email** #{r.email}" if r.email.present?) if names.include?(:email))
+          (("**Email** #{r.email}" if r.email.present?) if names.include?(:email)),
+          ("**On the list on** #{r.parent.title}" if r.parent)
         ].compact
         out << "## #{r.title}"
         out << facts.join(" · ") if facts.any?
@@ -69,8 +85,14 @@ module Binders
           person = ::User.visible_to(m).where("lower(name) = ? OR lower(email) = ?", attrs["assignee"].downcase, attrs["assignee"].downcase).first
           person ? attrs["assignee_id"] = person.id : (errors << "Row #{line}: nobody on the team called “#{attrs["assignee"]}”")
         end
+        # The record this row hangs off has to be there already, which is how an
+        # export writes it: a parent above the records on its list.
+        if attrs["parent"].present?
+          up = ::Record.visible_to(m).in_binder(binder).find_by(slug: attrs["parent"].to_s.strip.downcase)
+          up ? attrs["parent_id"] = up.id : (errors << "Row #{line}: no record in #{binder.name} with the slug “#{attrs["parent"]}” to hang it off")
+        end
         existing = find_existing(m, binder, attrs)
-        clean = attrs.slice(*names)
+        clean = attrs.slice(*names, "parent_id")
         if existing
           Actions.run(:update_record, m, clean.merge("id" => existing.id))
           updated += 1

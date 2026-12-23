@@ -9,7 +9,9 @@ module Binders
   # and confirms that referenced records are visible to the actor.
   #
   # Fields can depend on context: a record's statuses and tags come from its
-  # binder, so `action.fields(binder)` is what a form or a validation uses.
+  # binder — and from whether it is nested, because a record on a list speaks
+  # the vocabulary the binder set up for lists. `action.fields(binder, nested:)`
+  # is what a form or a validation uses.
   module Actions
     class Denied < StandardError; end
 
@@ -17,13 +19,17 @@ module Binders
       def allowed?(m) = roles.include?(m.role)
       def path = "/actions/#{name}"
 
-      def fields(context = nil)
+      def fields(context = nil, nested: false)
         return params unless params.respond_to?(:call)
-        params.arity.zero? ? params.call : params.call(context)
+        case params.arity
+        when 0 then params.call
+        when 1 then params.call(context)
+        else params.call(context, nested)
+        end
       end
 
-      def json_schema(context = nil)
-        list = fields(context)
+      def json_schema(context = nil, nested: false)
+        list = fields(context, nested:)
         { type: "object", properties: list.to_h { [_1.name, _1.json_schema] }, required: list.select(&:required).map(&:name) }
       end
     end
@@ -59,7 +65,7 @@ module Binders
       action = self[name] or raise Denied, "Unknown action #{name}"
       raise Denied, "You can't #{action.title.downcase}" unless action.allowed?(m)
       params = params.to_h.stringify_keys
-      fields = action.fields(context_for(m, params)) # a record's options come from its binder
+      fields = action.fields(context_for(m, params), nested: nested_for(m, params))
       clean = fields.each_with_object({}) do |f, out|
         next unless params.key?(f.name.to_s)
         v = params[f.name.to_s]
@@ -80,6 +86,16 @@ module Binders
       missing = fields.select { _1.required && clean[_1.name].nil? }
       raise ArgumentError, "#{missing.map(&:label).to_sentence} required" if missing.any?
       ActiveRecord::Base.transaction { action.runner.call(m, clean) }
+    end
+
+    # Whether a set of params is about a record on a list: one being made under
+    # a parent, or one that is already nested. With the binder, it is what
+    # decides which statuses and tags are allowed.
+    def nested_for(m, params)
+      return true if params["parent_id"].present? || params["to_parent_id"].present?
+      id = params["id"].presence || params["record_id"].presence ||
+           Array(params["ids"]).join(",").split(",").first.to_s.strip.presence
+      id.present? && find(m, "records", id)&.nested? || false
     end
 
     # The binder a set of params is about: named outright, or the binder of the
@@ -149,6 +165,12 @@ module Binders
       if model == ::Record
         binder = binder_from(m, f["binder"])
         rel = rel.in_binder(binder) if binder
+        # A record nested under another one is read on that record, so a caller
+        # can say which level it means: `none` for the records that hang off
+        # nothing, or a record for its list. Said nothing, it means all of them —
+        # a search, an export or a count is about what the binder holds.
+        rel = rel.where(parent_id: nil) if f["parent"].to_s == "none"
+        rel = rel.where(parent_id: f["parent"]) if f["parent"].to_s.match?(/\A\d+\z/)
         rel = rel.where(status: f["status"]) if f["status"]
         rel = rel.unresolved if truthy?(f["open"])
         rel = rel.tagged(f["tag"]) if f["tag"]
@@ -280,24 +302,34 @@ module Binders
       Result.ok(on ? "#{b.name} takes submissions at #{Mailer.url(b.form_link)}" : "#{b.name}'s form is closed", record: b)
     end
 
+    # `parent_id` is the one field nobody is asked for: a record is nested by
+    # being made from another record's list, which is where the parent comes
+    # from, so the form carries it rather than offering it.
     define :create_record, title: "Create record", description: "Add a record to a binder", roles: Membership::ROLES,
-                           params: ->(binder) {
-                             [field(:binder_id, :ref, to: "Binder", label: "Binder", required: true)] + ::Record.fields_for(binder)
+                           params: ->(binder, nested) {
+                             [field(:binder_id, :ref, to: "Binder", label: "Binder", required: true),
+                              field(:parent_id, :ref, to: "Record", label: "On the list on")] + ::Record.fields_for(binder, nested:)
                            } do |m, p|
       binder = ::Binder.visible_to(m).find(p[:binder_id])
       if m.guest?
         raise Denied, "You can't add records to #{binder.name}" unless binder.visibility == "shared"
         p = p.slice(:binder_id, :title, :body, :priority, :tags)
       end
-      r = ::Record.create!(p.merge(org_id: m.org_id, binder_id: binder.id))
+      parent = (::Record.visible_to(m).find(p[:parent_id]) if p[:parent_id].present?)
+      r = ::Record.create!(p.merge(org_id: m.org_id, binder_id: binder.id, parent_id: parent&.id))
+      parent&.log_event("note", note: "Added “#{r.title}” to the list")
       # A guest's record is linked to the record they act for, so both sides see it.
       r.link_to!(m.record) if m.guest? && m.record && m.record.id != r.id
       Result.ok("Created #{r.title} in #{binder.name}", record: r)
     end
 
-    define :update_record, title: "Update record", description: "Change a record's status, assignee, tags or details", roles: Membership::ROLES,
-                           params: ->(binder) {
-                             [field(:id, :ref, to: "Record", label: "Record", required: true)] + optional(::Record.fields_for(binder))
+    # `parent_id` moves a record onto another record's list, or off every list
+    # when it is sent empty — which is the only way nesting is ever undone.
+    define :update_record, title: "Update record", description: "Change a record's status, assignee, tags, details or the record it is nested under",
+                           roles: Membership::ROLES,
+                           params: ->(binder, nested) {
+                             [field(:id, :ref, to: "Record", label: "Record", required: true),
+                              field(:parent_id, :ref, to: "Record", label: "On the list on")] + optional(::Record.fields_for(binder, nested:))
                            } do |m, p|
       r = ::Record.visible_to(m).find(p.delete(:id))
       p = p.slice(:title, :body) if m.guest?
@@ -312,19 +344,27 @@ module Binders
     # half of it applied.
     define :bulk_update, title: "Change several records", roles: %w[admin member],
                          description: "Apply a status, priority, assignee or tag to every selected record, or move them to another binder",
-                         params: ->(binder) {
+                         params: ->(binder, nested) {
+                           statuses = (nested ? binder&.child_status_list : binder&.status_list).presence
+                           vocab = (nested ? binder&.child_tag_vocabulary : binder&.tag_vocabulary).presence
                            [field(:ids, required: true, label: "Records", hint: "comma-separated record ids"),
-                            field(:status, :select, options: binder&.status_list.presence),
+                            field(:status, :select, options: statuses),
                             field(:priority, :select, options: ::Record::PRIORITIES),
                             field(:assignee_id, :ref, to: "User", label: "Assign to"),
-                            field(:add_tags, :tags, options: binder&.tag_vocabulary.presence, label: "Add tags"),
-                            field(:remove_tags, :tags, options: binder&.tag_vocabulary.presence, label: "Remove tags"),
-                            field(:to_binder_id, :ref, to: "Binder", label: "Move to")]
+                            field(:add_tags, :tags, options: vocab, label: "Add tags"),
+                            field(:remove_tags, :tags, options: vocab, label: "Remove tags"),
+                            field(:to_binder_id, :ref, to: "Binder", label: "Move to"),
+                            field(:to_parent_id, :ref, to: "Record", label: "Onto the list on")]
                          } do |m, p|
       ids = Listed.split(p[:ids]).map(&:to_i).uniq
       records = ::Record.visible_to(m).where(id: ids).includes(:binder).to_a
       raise ArgumentError, "Select some records first" if records.empty?
       target = p[:to_binder_id] && ::Binder.visible_to(m).find(p[:to_binder_id])
+      # Moving a set onto another record's list — "put these employees under
+      # company B". The records land in that record's binder too, because a list
+      # is read on the record it hangs off.
+      onto = p[:to_parent_id] && ::Record.visible_to(m).find(p[:to_parent_id])
+      target ||= onto&.binder
       add = Listed.split(Listed.normalize(p[:add_tags]))
       drop = Listed.split(Listed.normalize(p[:remove_tags]))
       source = records.first.binder
@@ -333,27 +373,39 @@ module Binders
       records.each do |r|
         from = r.binder
         binder = target || from
+        moving = (target && target.id != from.id) || (onto && onto.id != r.parent_id)
+        # Which of the binder's two vocabularies these records will be speaking
+        # once they land: its own, or the one it set up for lists.
+        on_a_list = onto ? true : r.nested?
+        statuses = on_a_list ? binder.child_status_list : binder.status_list
+        vocab = on_a_list ? binder.child_tag_vocabulary : binder.tag_vocabulary
         attrs = {}
         attrs[:priority] = p[:priority] if p[:priority]
         attrs[:assignee_id] = p[:assignee_id] if p[:assignee_id]
-        attrs[:status] = p[:status] if p[:status] && binder.status_list.include?(p[:status])
+        attrs[:status] = p[:status] if p[:status] && statuses.include?(p[:status])
         tags = r.tag_list + add - drop
-        if target && target.id != from.id
-          attrs[:binder_id] = target.id
-          # The binder a record lands in owns its vocabulary: a status or a tag
-          # it doesn't use can't come along.
-          attrs[:status] = nil unless target.status_list.include?(attrs.fetch(:status, r.status))
-          tags &= target.tag_vocabulary if target.tag_vocabulary.any?
+        attrs[:binder_id] = target.id if target && target.id != from.id
+        if onto && onto.id != r.parent_id
+          raise Denied, "#{onto.to_label} is already on #{r.to_label}'s list" if onto.id == r.id || r.descendant_ids.include?(onto.id)
+          attrs[:parent_id] = onto.id
+        end
+        # Where a record lands owns its vocabulary — another binder, or a list
+        # inside one: a status or a tag it doesn't use can't come along.
+        if moving
+          attrs[:status] = nil unless statuses.include?(attrs.fetch(:status, r.status))
+          tags &= vocab if vocab.any? || on_a_list
         end
         attrs[:tags] = tags.uniq.join(", ") if tags.uniq != r.tag_list
         next if attrs.empty?
         r.update!(attrs)
         r.log_event("moved", from: from.name, to: target.name) if attrs[:binder_id]
+        onto&.log_event("note", note: "Added “#{r.title}” to the list") if attrs[:parent_id]
         changed += 1
       end
 
       what = "#{changed} #{"record".pluralize(changed)}"
-      Result.ok(target ? "Moved #{what} to #{target.name}" : "Updated #{what}", link: (target || source).link)
+      moved_to = onto&.to_label || target&.name
+      Result.ok(moved_to ? "Moved #{what} to #{moved_to}" : "Updated #{what}", link: (onto || target || source).link)
     end
 
     define :assign_record, title: "Assign record", description: "Assign a record to a team member, with a comment for them",
@@ -472,6 +524,9 @@ module Binders
                              field(:date, :select, options: DATE_FIELDS.keys, label: "Date range on",
                                                   hint: "which date `from` and `to` are about"),
                              field(:from, :date, label: "From"), field(:to, :date, label: "To"),
+                             field(:parent, label: "On the list on",
+                                          hint: "a record id for the records on its list, or \"none\" for the ones no list holds; " \
+                                                "omit for every record, nested or not"),
                              field(:order, :select, options: ORDERS.keys), field(:limit, hint: "1-500")]
                           } do |m, p|
       recs = query(m, "records", p)

@@ -249,6 +249,21 @@ module Binders
         # A checklist is a plain list of steps. Dates belong to the record the
         # list is on, not to the steps inside it.
         remove_column :checklist_items, :due_on if column_exists?(:checklist_items, :due_on)
+
+        # A record nested under another one. One pointer, the child's: a parent
+        # reads its list back through it, and a record with no parent — which is
+        # nearly all of them — carries a null and nothing else.
+        add_column :records, :parent_id, :bigint unless column_exists?(:records, :parent_id)
+        add_index :records, :parent_id unless index_exists?(:records, :parent_id)
+
+        # What a record on one of its records' lists is: a company's list holds
+        # its people, not more companies, so the words belong to the binder but
+        # not to the vocabulary its own records use. Set up once, for every list
+        # in the binder; left empty, a record on a list carries no status and no
+        # tags rather than borrowing ones that mean nothing.
+        add_column :binders, :child_unit, :string unless column_exists?(:binders, :child_unit)
+        add_column :binders, :child_statuses, :text unless column_exists?(:binders, :child_statuses)
+        add_column :binders, :child_tag_options, :text unless column_exists?(:binders, :child_tag_options)
       end
 
       # Roles were renamed with the pivot: agents became members of the team,

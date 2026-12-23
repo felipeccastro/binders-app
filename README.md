@@ -52,8 +52,9 @@ Every seeded account uses the password `password123`:
   optional **workflow** (statuses, in order), a default presentation, and
   whether guests can see it.
 - **A record** has a title, a description, tags, a priority, an optional status
-  from its binder's workflow, an assignee, a due date, a checklist, files and a
-  discussion. **Every record can do all of it** — there is nothing to switch on
+  from its binder's workflow, an assignee, a due date, a checklist, a list of
+  records nested under it — its employees, its tasks, whatever the binder says a
+  list holds — files and a discussion. **Every record can do all of it** — there is nothing to switch on
   first, and what a record hasn't got takes up no room on the page. There is no
   custom-field designer and no schema to draw. It lives inside its binder and is
   addressed through it — `/b/clients/r/harbor-coffee-co` — so two binders can
@@ -138,7 +139,7 @@ ruby -Itest test/journeys_test.rb
 DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ```
 
-The 37 journeys cover:
+The 47 journeys cover:
 
 - an admin setting up a workspace and working a record end to end: a binder from the omnibar, a record with an embedded upload, tags checked against the binder's vocabulary, status history, a checklist, a link read from both ends, filtered export and a round-trip import
 - a binder with no workflow behaving as a plain collection, and becoming a board when statuses are added
@@ -148,6 +149,8 @@ The 37 journeys cover:
 - a filtered binder exported as one Markdown document
 - every record being able to be assigned, scheduled, broken into steps and discussed, whatever binder it is in
 - a checklist arriving only when somebody asks for one
+- a record becoming a heading over other records: made from the list through the ordinary new-record dialog, addressed under the record it hangs off, read there rather than in the binder, exported either way, and deleted with the record it is on
+- a list speaking the binder's own words for a list — its employees' workflow and tags, not its companies' — including what a move onto a list leaves behind, and a record that can't be put on a list it is already over
 - remembered filters and views, the last binder becoming home, and list, board and table
 - a selection tagged, moved to another binder and refused when the change doesn't suit it
 - drag-and-drop reordering and moving cards between columns

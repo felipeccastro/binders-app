@@ -169,6 +169,9 @@ you last used per binder and the last binder you opened.
 | `kind` | select | `general`, `people`, `work`, `docs`. Only the accent colour the binder is drawn in, inherited by its records. Nobody is asked for one; see below. |
 | `tag_options` | tags | this binder's own tag vocabulary |
 | `statuses` | tags | the workflow, in order. Blank means no workflow. |
+| `child_unit` | string | what one record on a record's list is called — an employee, a task. Blank means "record" (§Nesting) |
+| `child_statuses` | tags | the workflow for records on a list, in order. Blank means they carry no status |
+| `child_tag_options` | tags | the tag vocabulary for records on a list. Blank means they carry no tags |
 | `view` | select | the default presentation |
 | `visibility` | select | `team` or `shared` (shared binders can hold guests) |
 | `description` | markdown | |
@@ -196,7 +199,8 @@ A binder used to carry a list of features switched on for it — assignment,
 checklists, comments, attachments, scheduling, an email address — and a record
 showed only the sections its binder had enabled. That is gone. **Every record
 can do everything:** it can be assigned, given a due date, broken into steps,
-discussed, and have files dropped on its description.
+made the heading over a list of other records, discussed, and have files dropped
+on its description.
 
 The question "does this binder do checklists?" was one more thing to settle
 before anybody could use the binder, and the answer turned out to be yes the
@@ -214,22 +218,23 @@ has no statuses to pick from.
 | Field | Type | Notes |
 |---|---|---|
 | `title` | string | required |
-| `status` | select | from the binder's workflow; the first status if blank; dropped if the binder has none |
+| `status` | select | from the binder's workflow — or, on a record's list, from the binder's list workflow; the first status if blank; dropped if there isn't one |
 | `priority` | select | `low`, `normal`, `high`, `urgent` |
 | `assignee_id` | ref → User | only with `assignment` |
-| `tags` | tags | held to the binder's vocabulary |
+| `tags` | tags | held to whichever vocabulary applies: the binder's own, or the one it set up for lists |
 | `due_on` | date | only with `scheduling` |
-| `slug` | string | worked out from the title and never asked for on a form; unique **per binder**, which is why a record is addressed as `/b/:binder/r/:record` |
+| `slug` | string | worked out from the title and never asked for on a form; unique **per binder**, which is why a record is addressed as `/b/:binder/r/:record` — and under its ancestry when it is nested (§Nesting) |
 | `body` | markdown | the description. Also where relationships live (below) |
 
 Also: `source` (provenance — `public form`, or an import's filename),
-`position`, `assigned_at` / `assignee_seen_at` / `assignment_note`,
-`published_at`, timestamps.
+`position`, `parent_id` (the record this one is nested under — below),
+`assigned_at` / `assignee_seen_at` / `assignment_note`, `published_at`,
+timestamps.
 
-`Record.fields_for(binder)` is the authoritative field list for a binder: it
-fills `status` and `tags` options from the binder's vocabulary and drops the
-all of them. Forms, CSV columns, AI schemas and the public
-form all come from it.
+`Record.fields_for(binder, nested:)` is the authoritative field list: it fills
+`status` and `tags` from whichever vocabulary applies — the binder's own, or the
+one it set up for records on a list — and drops a field that vocabulary hasn't
+got. Forms, CSV columns, AI schemas and the public form all come from it.
 
 **Open or finished** can't be a fixed list when statuses are a binder's own
 words, so these words mean finished wherever a workflow uses them: `done`,
@@ -271,6 +276,107 @@ address bar, and the short `/r/:slug` form records had before they were
 addressed through their binder. Links cross binders freely; a record can't link
 to itself or across organizations.
 
+### Nesting
+
+**A record can be a heading over other records** — a project over its tasks, a
+release over its tickets, a client over the jobs done for them. The nesting is
+one pointer, `records.parent_id`: a child knows its parent, and a parent reads
+its list back through it. A record with no parent carries a null, which is
+nearly all of them.
+
+A child is a record like any other. It opens on its own page, with its own
+checklist, its own discussion and its own list, and it is searched and charted
+with the rest of the binder. Nesting is something a record *also* is, not a
+different kind of thing.
+
+**A list is part of the record it is on**, so deleting that record deletes it,
+however deep it runs (`dependent: :destroy`), and the confirmation says how many
+go with it. Left behind they would sit in the binder with nothing over them and
+nothing naming them — findable only by searching for a name nobody remembers.
+
+**A record is read in one place.** A nested record reads on the record it hangs
+off, so the binder's own pages — all six presentations — show the records that
+hang off nothing. That is `parent=none`, a filter the binder route adds to the
+page's query the way a calendar adds its month; it is not in `FILTER_KEYS`, so
+nothing else picks it up. Search, charts, the AI and the count behind a deletion
+still see every record the binder holds: what changed is how a binder is *read*,
+not what it holds. `Binder#listed_records` is the top level, and is what a tile
+and a binder row count, so the number on the way in matches the page.
+
+**Exports come at both levels**, because a binder now reads at two. The three
+format links in the export pop carry the page — the same filters, `parent=none`
+— and a second row of the same three carries that and everything on its records'
+lists (`?lists=1`). Each row says how many records it is, which is the whole of
+the choice; the second row isn't drawn at all when nothing is on a list. A file
+that carries lists is written parents-first (`CsvIO.parents_first`) and every row
+names what it hangs off in a `parent` column, by slug — which the CSV import
+reads back, so a binder's lists survive the round trip.
+
+**A list has its own words.** What goes on a record's list is a different kind
+of thing from what the binder lists — a company's list holds its people, not
+more companies — so a binder keeps *two* vocabularies, and sets the second up
+once for every list in it: `child_unit` (what one is called), `child_statuses`
+(their workflow) and `child_tag_options` (their tags), on the settings page
+under **Lists**. Set up none and a record on a list is called a record and
+carries no status and no tags at all — the honest answer rather than the
+binder's own words, which mean nothing about an employee.
+
+A record answers to whichever applies: `Record#status_list`, `#tag_vocabulary`,
+`#workflow?` and `#unit` resolve through `parent_id`, and they are the names a
+binder answers to as well, so `status_pill` and `tag_chip` can be handed the
+record itself and colour it from the right list. `Record.fields_for(binder,
+nested:)` builds a form from the same two, and `action.fields(binder, nested:)`
+is how an action's params reach it — `Actions.nested_for` reads the nesting out
+of the params (`parent_id`, `to_parent_id`, or the record being changed) the way
+`context_for` reads the binder out of them.
+
+Where a record lands owns its vocabulary, so moving one onto a list — or off one
+— drops the status and the tags the new vocabulary hasn't got, exactly as moving
+between binders does, and then takes the first status of the new workflow.
+
+Nesting and relationships are different claims and are kept apart. A relation is
+symmetrical and is said in the prose; nesting has a direction and is said by
+making the record from the list it belongs on. There is no verb of its own:
+`create_record` takes a `parent_id`, the list's plus puts it in the link
+(`/b/:slug/new?parent_id=…`), and the form carries it as a hidden field — asked
+for nowhere, since every other way of making a record means the top level. The
+dialog is the ordinary new-record dialog, in the list's words: "Name this
+employee", "New employee", "Add to Harbor Group" under a second crumb.
+`update_record` takes `parent_id` and `bulk_update` takes `to_parent_id`, which
+is how a record (or a selection) is moved onto another record's list or off
+every list — and the only way nesting is ever undone. A record can't be put on a
+list it is already over, however deep (`Record#descendant_ids`).
+
+On the page the list arrives the way the checklist does: the stack in the
+record's rail links to `#list`, and `:target` puts the section there. Ten rows
+read on the record and the rest are a link away (`?list=all`), because a page
+that is mostly one list is not a record any more. An empty list says in words
+what goes on it and offers the way in; a list that exists keeps a plus at its
+end. A record with a list under it says so wherever it is listed — a glyph and a
+count beside its row, in every presentation (`nested_note`, counted for the
+whole page in one query by `nested_counts!`).
+
+**Its address says what it hangs off.** `Record#link` is built through the
+parent, however deep: `/b/clients/r/harbor-group/r/ada-lovelace`. The last slug
+is the record — a slug is unique per binder, so the ancestry is how it is read
+rather than how it is found — and `RECORD_PATH` in app.rb is the one pattern the
+record routes share. Any other address for the same record (the flat one it had
+before it was nested, an ancestry it has since left) still finds it and redirects
+to the one it lives at. Its crumb leads to the record it is on, not to the
+binder; the binder is one more step up, from the parent. `Markdown::RECORD_LINK`
+matches the ancestry and captures the last slug, so pasting a nested record's
+address into a description relates *that* record and not its parent.
+
+Away from its own page a record says where it sits: the command bar finds every
+record, nested or not, and labels each hit "employee of Demo Bakery" or "client
+in Clients" (`record_where`). The AI reads the same from `summary` (`unit`,
+`on_the_list_on`), gets a record's list in `get_record` and both vocabularies
+from `get_binder`, and filters with `parent`.
+
+The published pages are the exception: `/p/b/:id-:slug` lists every published
+record flat, because a published record page carries no list and nesting there
+would put a record behind a page that can't reach it.
+
 ### The rest
 
 | | |
@@ -289,8 +395,8 @@ to itself or across organizations.
 | `orgs` | name |
 | `users` | name, email, phone, password_digest, invite_token |
 | `memberships` | user_id, org_id, role, record_id (for guests), deactivated_at, preferences |
-| `binders` | org_id, name, slug, description, kind, statuses, tag_options, view, visibility, position, published_at, form_at |
-| `records` | org_id, binder_id, title, slug, body, status, tags, priority, assignee_id, email, due_on, position, assigned_at, assignee_seen_at, assignment_note, source, published_at |
+| `binders` | org_id, name, slug, description, kind, statuses, tag_options, child_unit, child_statuses, child_tag_options, view, visibility, position, published_at, form_at |
+| `records` | org_id, binder_id, parent_id, title, slug, body, status, tags, priority, assignee_id, email, due_on, position, assigned_at, assignee_seen_at, assignment_note, source, published_at |
 | `templates` | org_id, binder_id, tag, body — unique on (binder_id, tag) |
 | `record_links` | org_id, record_id, linked_record_id — unique on the pair |
 | `checklist_items` | record_id, title, done, position |
@@ -391,6 +497,7 @@ the same slice.
 | `binder` | a binder slug, name or id |
 | `status`, `tag`, `priority` | exact matches; tag matches one of a record's tags |
 | `assignee_id`, `mine`, `unassigned` | who has it (`mine` means the person asking) |
+| `parent` | which level: `none` for the records nested under nothing, a record id for its list. Said nothing, every record |
 | `open` | only records that aren't finished |
 | `q` | full-text search, intersected with the other filters |
 | `date`, `from`, `to` | a date range (below) |
@@ -442,9 +549,9 @@ options, checks required fields, and runs the body in a transaction.
 | `set_template` | admin | binder_id*, tag*, body — blank body clears it |
 | `publish_binder` | admin | id*, public* |
 | `open_form` | admin | id*, open* |
-| `create_record` | admin, member, guest | binder_id*, title*, priority, assignee_id, tags, email, due_on, slug, body |
-| `update_record` | admin, member, guest | id*, and any record field |
-| `bulk_update` | admin, member | ids*, status, priority, assignee_id, add_tags, remove_tags, to_binder_id |
+| `create_record` | admin, member, guest | binder_id*, title*, priority, assignee_id, tags, email, due_on, slug, body, parent_id (nests it — §Nesting) |
+| `update_record` | admin, member, guest | id*, parent_id (moves it onto a record's list, or off every list when empty), and any record field |
+| `bulk_update` | admin, member | ids*, status, priority, assignee_id, add_tags, remove_tags, to_binder_id, to_parent_id |
 | `assign_record` | admin, member | record_id*, assignee_id, comment |
 | `add_checklist_item` | admin, member | record_id*, title* |
 | `link_records` | admin, member | record_id*, linked_record_id* |
@@ -582,9 +689,14 @@ guess.
 
 | URL | Format |
 |---|---|
-| `/b/:slug.csv` | id, the binder's own fields, timestamps, assignee name |
+| `/b/:slug.csv` | id, the binder's own fields, timestamps, assignee name, the slug of the record it is on |
 | `/b/:slug.json` | the same columns as JSON |
 | `/b/:slug.md` | one document: the binder, then a section per record with its metadata and Markdown |
+
+Each takes `?lists=1` for the records on the listed records' lists as well —
+offered as a second row of the same three formats in the export pop, labelled
+with what it carries (§Nesting). Without it an export is the page: the records
+the binder lists. A file that carries lists is written parents-first.
 
 **Read a file.** Drop a spreadsheet, a PDF, a Markdown document or a text file
 on the command bar and `Binders::Extract` turns it into text with nothing but
@@ -607,7 +719,8 @@ importers stamp the file's name into `source`.
 **Import** CSV into one binder. Columns are that binder's own fields; rows match
 existing records by `id`, then `slug`, then `title`, and everything else is
 created. An `assignee` column accepts a name or an email as well as
-`assignee_id`. Rows go through the same `create_record` / `update_record`
+`assignee_id`, and a `parent` column names by slug the record a row hangs off —
+which has to be written above it, as an export writes it. Rows go through the same `create_record` / `update_record`
 actions as the UI, so permissions and the binder's vocabulary hold, and a bad
 row is reported by line number instead of aborting the file. Imported records
 keep their provenance in `source`.
@@ -756,7 +869,7 @@ both call `Binders::Mentions.record!`.
 | POST | `/intake` | login — a confirmed import proposal |
 | GET | `/binders/new` | admin |
 | GET | `/b/:slug` | login — the binder, in whichever presentation |
-| GET | `/b/:slug.csv`, `.json`, `.md` | staff |
+| GET | `/b/:slug.csv`, `.json`, `.md` — the page's records, or `?lists=1` for those and everything on their lists | staff |
 | POST | `/b/:slug/import` | staff |
 | GET | `/b/:slug/new` | login |
 | GET | `/b/:slug/edit` | admin |
@@ -764,7 +877,7 @@ both call `Binders::Mentions.record!`.
 | GET | `/b/:slug/templates`, `/b/:slug/templates/:tag/edit` | admin |
 | GET | `/b/:slug/template` | login — what a tag would fill a new record with |
 | POST | `/b/:slug/reorder` | staff |
-| GET | `/b/:binder/r/:slug` | login |
+| GET | `/b/:binder/r/:slug`, and under any ancestry — `/b/:binder/r/:parent/r/:slug`. Another address for the same record redirects to the one it lives at | login |
 | GET | `/b/:binder/r/:slug/edit` | login |
 | POST | `/b/:binder/r/:slug/delete` | admin |
 | POST | `/b/:binder/r/:slug/text` | login — the name and description, saved as they are typed |

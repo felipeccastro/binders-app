@@ -14,7 +14,7 @@ module Binders
     # address out of the address bar, and the short form from before records
     # were addressed through their binder — and naming it is what relates the
     # two. Record reads its relations with this pattern; keep the two in step.
-    RECORD_LINK = %r{(?:https?://[^\s/]+)?(?:/b/([a-z0-9][a-z0-9-]*))?/r/([a-z0-9][a-z0-9-]*)}i
+    RECORD_LINK = %r{(?:https?://[^\s/]+)?(?:/b/([a-z0-9][a-z0-9-]*))?(?:/r/[a-z0-9][a-z0-9-]*)*/r/([a-z0-9][a-z0-9-]*)}i
     RECORD_URL = /\A#{RECORD_LINK.source}\z/i
 
     module_function

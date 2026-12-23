@@ -146,13 +146,155 @@ class AdminJourneyTest < JourneyTest
     post_form "/actions/create_record", binder_id: binder("support").id, title: "A ticket"
     follow_redirect!
     assert_includes_text %(href="#checklist"), "the rail offers one"
-    assert_includes_text %(class="sheet when-asked"), "but it isn't on the page until it is asked for"
+    assert_includes_text %(id="checklist" class="sheet when-asked"), "but it isn't on the page until it is asked for"
 
     ticket = record("A ticket")
     post_form "#{ticket.link}/checklist", title: "Reproduce it"
     follow_redirect!
     assert_includes_text "Reproduce it"
-    refute_includes_text "when-asked", "once there are steps it is simply there"
+    refute_includes_text %(id="checklist" class="sheet when-asked"), "once there are steps it is simply there"
+  end
+
+  # A record is sometimes a heading over other records. The stack in the rail
+  # puts the list on the page, the plus on it makes a record that is already
+  # nested under this one, and a list too long to read keeps the rest back.
+  def test_a_list_of_records_arrives_when_it_is_asked_for
+    sign_up
+    clients = binder("clients")
+    post_form "/actions/create_record", binder_id: clients.id, title: "Harbor Group"
+    follow_redirect!
+    assert_includes_text %(href="#list"), "the rail offers one"
+    assert_includes_text %(title="Insert a List")
+
+    group = record("Harbor Group")
+
+    # The plus opens the dialog a new record anywhere else opens — what goes on
+    # the list is a record in its own right, not another of whatever the parent
+    # is — with the parent carried in the link and nothing about it to fill in.
+    xhr_get "#{clients.link}/new", parent_id: group.id
+    assert_includes_text %(<input type="hidden" name="parent_id" value="#{group.id}">)
+    assert_includes_text "Add to Harbor Group", "which says where it is going"
+    assert_includes_text %(placeholder="Name this record"), "and doesn't call it another client"
+
+    post_form "/actions/create_record", binder_id: clients.id, parent_id: group.id, title: "Harbor Coffee Co."
+    follow_redirect!
+    cafe = record("Harbor Coffee Co.")
+    assert_equal group.id, cafe.parent_id, "nested on the way in"
+    assert_equal ["Added “Harbor Coffee Co.” to the list"], group.events.where(kind: "note").map(&:note)
+
+    get group.link
+    assert_includes_text %(href="#{cafe.link}"), "it reads on the record it hangs off"
+    assert_includes_text %(title="1 record on this list")
+
+    get cafe.link
+    assert_equal "#{group.link}/r/harbor-coffee-co", cafe.link, "its address says what it hangs off"
+    assert_includes_text %(<a class="crumb" href="#{group.link}">Harbor Group</a>),
+                         "and the way back out is the record it is on, not the binder"
+
+    # The address it had before it was nested still finds it, and hands back the
+    # one it lives at now.
+    get "/b/clients/r/harbor-coffee-co"
+    assert_equal 302, last_response.status
+    assert_equal cafe.link, last_response.headers["location"].sub(%r{\Ahttps?://[^/]+}, "")
+
+    # An ordinary new record is asked nothing about parents.
+    xhr_get "#{clients.link}/new"
+    refute_includes_text "parent_id"
+
+    # A binder's pages show the records that hang off nothing, and so does an
+    # export of them — the one that carries the lists as well is asked for.
+    visit clients.link
+    assert_includes_text "Harbor Group"
+    refute_includes_text "Harbor Coffee Co.", "a nested record reads on its own record, not in the binder"
+    get "/b/clients.csv"
+    refute_includes_text "Harbor Coffee Co.", "an export of the page is the page"
+    get "/b/clients.csv?lists=1"
+    assert_includes_text "Harbor Coffee Co.", "and the other one carries what is on the lists"
+    assert_match(/Harbor Group.*\n.*Harbor Coffee Co\./, html, "parents above the records on their lists")
+    assert_match(/,harbor-group\n/, html, "which each name by slug")
+
+    # Ten of them read on the page; the rest are a link away.
+    10.times { |i| ::Record.create!(org_id: group.org_id, binder_id: clients.id, parent_id: group.id, title: "Harbor #{i}") }
+    assert_equal [1, 12], [clients.listed_records.size, clients.records.size],
+                 "a binder lists its top level and holds the lot, so the count on the way in matches the page"
+
+    get group.link
+    assert_equal 10, html.scan(/class="record-row/).size
+    assert_includes_text "Show all 11 records"
+
+    get "#{group.link}?list=all"
+    assert_equal 11, html.scan(/class="record-row/).size
+    assert_includes_text "Show the first ten"
+
+    # A list is part of the record it is on, and goes with it.
+    get group.link
+    assert_includes_text "The 11 records on its list go with it."
+    post_form "#{group.link}/delete"
+    assert_nil ::Record.find_by(id: cafe.id), "the list goes with the record it was on"
+    assert_equal 0, ::Record.where(parent_id: group.id).count
+  end
+
+  # What goes on a record's list is a different kind of thing from what the
+  # binder lists — a company's list holds its people — so a list has its own
+  # words, set up once on the binder.
+  def test_records_on_a_list_speak_the_binders_list_vocabulary
+    sign_up
+    post_form "/actions/create_binder", name: "Companies", kind: "people"
+    companies = binder("companies")
+    post_form "/actions/update_binder", id: companies.id, tag_options: "prospect, customer", statuses: "lead, active",
+                                        child_unit: "Employee", child_tag_options: "sales, engineering",
+                                        child_statuses: "probation, permanent"
+    assert_equal %w[probation permanent], companies.reload.child_status_list
+
+    post_form "/actions/create_record", binder_id: companies.id, title: "Demo Bakery"
+    bakery = record("Demo Bakery")
+    assert_equal "lead", bakery.status, "the binder's own workflow"
+
+    # A record on its list starts in the list's workflow and takes the list's tags.
+    post_form "/actions/create_record", binder_id: companies.id, parent_id: bakery.id,
+                                        title: "John Snow", tags: ["", "engineering"]
+    john = record("John Snow")
+    assert_equal "probation", john.status, "the list's workflow, not the binder's"
+    assert_equal "engineering", john.tags
+
+    # The binder's own words are not the list's.
+    post_form "/actions/update_record", id: john.id, tags: ["", "prospect"]
+    assert_equal 403, last_response.status
+    assert_includes_text "can only be sales and engineering"
+
+    # And the dialog asks in the list's words.
+    xhr_get "#{companies.link}/new", parent_id: bakery.id
+    assert_includes_text %(placeholder="Name this employee")
+    assert_includes_text %(<option value="probation")
+    refute_includes_text %(<option value="lead")
+
+    # A CSV that names a parent by slug reads back as the list it came from.
+    post_form "/b/companies/import",
+              file: Rack::Test::UploadedFile.new(StringIO.new("title,parent\nMona Patel,demo-bakery\n"),
+                                                 "text/csv", original_filename: "staff.csv")
+    mona = record("Mona Patel")
+    assert_equal [bakery.id, "probation"], [mona.parent_id, mona.status], "on the list, in the list's workflow"
+
+    # The command bar finds it wherever it is, and says where that is.
+    xhr_get "/search", q: "John Snow"
+    assert_includes_text "employee of Demo Bakery"
+
+    # A whole list can be moved onto another record.
+    post_form "/actions/create_record", binder_id: companies.id, title: "Rival Bakery"
+    rival = record("Rival Bakery")
+    post_form "/actions/bulk_update", ids: john.id.to_s, to_parent_id: rival.id
+    assert_equal rival.id, john.reload.parent_id
+    assert_equal %w[probation engineering], [john.status, john.tags], "the same words on the other side of the move"
+
+    # A record moved onto a list leaves behind the words a list doesn't speak.
+    post_form "/actions/bulk_update", ids: bakery.id.to_s, to_parent_id: rival.id
+    assert_equal "probation", bakery.reload.status, "a company's stages aren't an employee's"
+
+    # And a record can't be put on a list it is already over.
+    post_form "/actions/bulk_update", ids: rival.id.to_s, to_parent_id: bakery.id
+    assert_equal 403, last_response.status
+    assert_includes_text "already on"
+    assert_nil rival.reload.parent_id
   end
 
   def test_csv_dropped_on_the_omnibar_offers_an_import
