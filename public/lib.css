@@ -1462,6 +1462,10 @@ details.pop > summary::-webkit-details-marker { display: none; }
    to the edges to read as a break in the panel rather than a line in a form. */
 .pop-split { border: 0; border-top: 1px solid var(--line); margin: 7px -6px 3px; }
 
+/* A word the binder hasn't got yet, offered where you noticed it was missing. */
+.pop-new-tag { margin: 0; gap: 6px; }
+.pop-new-tag input { font-size: var(--fs-sm); }
+
 /* ── Keys: shown once, then a digest ─────────────────────────────────── */
 
 .key-fresh {

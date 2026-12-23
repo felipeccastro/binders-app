@@ -112,7 +112,7 @@ LICENSE.md                 source-available: free to run for yourself, paid to r
 views/                     ERB, escape-by-default (`<%= %>` escapes, `<%== %>` is raw)
 public/lib.css, lib.js     the application
 public/landing.css, landing.js  the logged-out front door only
-test/journeys_test.rb      57 end-to-end journeys
+test/journeys_test.rb      58 end-to-end journeys
 ```
 
 ### A request
@@ -555,6 +555,7 @@ options, checks required fields, and runs the body in a transaction.
 |---|---|---|
 | `create_binder` | admin | name*, kind, tag_options, statuses, view, visibility, description |
 | `update_binder` | admin | id*, and any binder field |
+| `add_tag` | admin | binder_id*, tag*, record_id — the word joins the binder's vocabulary (its lists' vocabulary, for a nested record) and lands on the record |
 | `set_template` | admin | binder_id*, tag*, body — blank body clears it |
 | `publish_binder` | admin | id*, public* |
 | `open_form` | admin | id*, open* |

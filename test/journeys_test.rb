@@ -536,6 +536,48 @@ class AdminJourneyTest < JourneyTest
                  "the page lists the tools the server has, in the order it has them"
   end
 
+  # The tag you want isn't always in the binder yet. The picker on the record is
+  # where you find that out, so it is where the word can be added.
+  def test_a_tag_the_binder_hasnt_got_is_added_from_the_picker
+    sign_up
+    support = binder("support")
+    post_form "/actions/create_record", binder_id: support.id, title: "Card reader offline"
+    rec = record("Card reader offline")
+
+    get rec.link
+    assert_includes_text %(action="/actions/add_tag"), "the picker offers the word it hasn't got"
+    assert_includes_text %(placeholder="Not here? Add a word…")
+
+    post_form "/actions/add_tag", binder_id: support.id, record_id: rec.id, tag: "Card Reader"
+    follow_redirect! while last_response.redirect?
+    assert_equal %w[question bug feature card_reader], support.reload.tag_vocabulary, "it joins the binder's words"
+    assert_equal ["card_reader"], rec.reload.tag_list, "and lands on the record it was added from"
+    assert_includes_text "card_reader", "which the page then draws as a chip"
+
+    # A record on a list speaks the list's vocabulary, so a word for an employee
+    # joins the employees' list and not the binder's own.
+    clients = binder("clients")
+    post_form "/actions/create_record", binder_id: clients.id, title: "Harbor Coffee Co."
+    harbor = record("Harbor Coffee Co.")
+    post_form "/actions/create_record", binder_id: clients.id, parent_id: harbor.id, title: "Priya Shah"
+    priya = record("Priya Shah")
+    post_form "/actions/add_tag", binder_id: clients.id, record_id: priya.id, tag: "signatory"
+    follow_redirect! while last_response.redirect?
+    assert_includes clients.reload.child_tag_vocabulary, "signatory"
+    refute_includes clients.tag_vocabulary, "signatory", "a client is not tagged with an employee's word"
+
+    # A word is a word.
+    post_form "/actions/add_tag", binder_id: support.id, record_id: rec.id, tag: "!!!"
+    assert_equal 422, last_response.status
+    assert_includes_text "A tag is a word"
+
+    # And the vocabulary is the admin's to set: a member only picks from it.
+    token = invite_member("Ana Lima", "ana@example.com", role: "member")
+    accept_invite(token)
+    get record("Card reader offline").link
+    refute_includes_text %(action="/actions/add_tag"), "a member picks words, they don't write them"
+  end
+
   def test_csv_dropped_on_the_omnibar_offers_an_import
     sign_up
     post_form "/uploads", file: Rack::Test::UploadedFile.new(StringIO.new("title,tags\nBo's Beans,prospect\n"), "text/csv", original_filename: "clients.csv")

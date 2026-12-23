@@ -139,7 +139,7 @@ lib/binders/mcp.rb         the MCP server: the same reach, through a key
 lib/binders/templates.rb   the landing page's examples, built in memory
 views/                     ERB, escape-by-default
 public/lib.css, lib.js     one stylesheet, one script, custom elements
-test/journeys_test.rb      57 end-to-end journeys (Rack::Test)
+test/journeys_test.rb      58 end-to-end journeys (Rack::Test)
 ```
 
 **Adding a field:** a column in `lib/binders/database.rb` and a `field` line on

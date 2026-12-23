@@ -255,6 +255,37 @@ module Binders
       Result.ok("Updated #{b.name}", record: b)
     end
 
+    # The word you wanted wasn't in the binder's vocabulary. Adding it was a trip
+    # to the settings page and back, which is a long way to go for one word — so
+    # the tag picker on a record offers it, and this is the verb behind that: the
+    # word joins the vocabulary and lands on the record in one go.
+    #
+    # Which vocabulary depends on the record: a record on a list speaks the words
+    # the binder set up for lists, so a new tag for an employee joins the
+    # employees' list and not the clients'.
+    define :add_tag, title: "Add a tag", roles: %w[admin],
+                     description: "Add a word to a binder's tag vocabulary and put it on a record",
+                     params: -> {
+                       [field(:binder_id, :ref, to: "Binder", label: "Binder", required: true),
+                        field(:tag, required: true, hint: "one word, which joins the binder's vocabulary"),
+                        field(:record_id, :ref, to: "Record", label: "Put it on")]
+                     } do |m, p|
+      binder = ::Binder.visible_to(m).find(p[:binder_id])
+      record = p[:record_id].present? ? ::Record.visible_to(m).find(p[:record_id]) : nil
+      word = Listed.normalize(p[:tag].to_s.split(",").first).to_s.gsub(/[^a-z0-9_-]/, "")
+      raise ArgumentError, "A tag is a word — letters, numbers, - or _." if word.blank?
+
+      nested = record&.nested? || false
+      column = nested ? :child_tag_options : :tag_options
+      vocabulary = nested ? binder.child_tag_vocabulary : binder.tag_vocabulary
+      binder.update!(column => (vocabulary + [word]).join(", ")) unless vocabulary.include?(word)
+      record&.update!(tags: (record.tag_list + [word]).uniq.join(", "))
+
+      where = nested ? "#{binder.name}'s #{binder.child_units}" : binder.name
+      Result.ok(record ? "Tagged #{record.to_label} “#{word}”, and added it to #{where}" : "Added “#{word}” to #{where}",
+                record: record || binder)
+    end
+
     define :set_template, title: "Set tag template", roles: %w[admin],
                           description: "Write the Markdown a new record with a given tag starts from (blank clears it)",
                           params: ->(binder) {

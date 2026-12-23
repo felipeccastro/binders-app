@@ -85,6 +85,24 @@
             <% end %>
             <button class="btn ghost small">Save tags</button>
           </form>
+
+          <%# The word you want isn't always in the binder yet. Rather than send
+              you to the settings page and back for one word, the picker takes it:
+              it joins the binder's vocabulary and lands on this record at once.
+              Only an admin sees it, because the vocabulary is theirs to set —
+              and a record on a list extends the list's words, not the binder's. %>
+          <% if vocab.present? && Binders::Actions[:add_tag].allowed?(m) %>
+            <hr class="pop-split">
+            <form method="post" action="/actions/add_tag" class="inline-form pop-new-tag">
+              <%== csrf_field %>
+              <input type="hidden" name="binder_id" value="<%= b.id %>">
+              <input type="hidden" name="record_id" value="<%= r.id %>">
+              <label class="grow"><span class="visually-hidden">A tag that isn't here yet</span>
+                <input name="tag" required autocomplete="off" spellcheck="false"
+                       placeholder="<%= r.nested? ? "A word for #{b.child_units}…" : "Not here? Add a word…" %>"></label>
+              <button class="btn ghost small">Add</button>
+            </form>
+          <% end %>
         </div>
       </details>
     <% elsif r.tag_list.any? %>
