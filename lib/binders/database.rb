@@ -256,6 +256,10 @@ module Binders
         add_column :records, :parent_id, :bigint unless column_exists?(:records, :parent_id)
         add_index :records, :parent_id unless index_exists?(:records, :parent_id)
 
+        # Dark or light, or whatever the browser is set to. A person's, not a
+        # workspace's: the same eyes in every organization they belong to.
+        add_column :users, :theme, :string unless column_exists?(:users, :theme)
+
         # What a record on one of its records' lists is: a company's list holds
         # its people, not more companies, so the words belong to the binder but
         # not to the vocabulary its own records use. Set up once, for every list

@@ -45,26 +45,29 @@
   color-scheme: dark;
 }
 
+/* The same two skies the app has: night and the aurora across it, or the hour
+   after — snow holding the sky's green. The manila label stock stays warm,
+   because paper is the one thing here that isn't weather. */
 @media (prefers-color-scheme: light) {
   :root {
-    --ink: #f7f7f9;
-    --ink-2: #edecea;
+    --ink: #f3f7f5;
+    --ink-2: #e9efec;
     --card: #ffffff;
-    --rule: rgb(16 16 24 / .1);
-    --rule-strong: rgb(16 16 24 / .2);
-    --text: #121216;
-    --muted: #5c5e69;
-    --faint: #8d8f99;
+    --rule: rgb(10 40 33 / .11);
+    --rule-strong: rgb(10 40 33 / .20);
+    --text: #0c2019;
+    --muted: #4a5f58;
+    --faint: #6f8982;
     --paper: #e7e0cd;
     --paper-2: #d4cbb0;
-    --stage-todo: #62646f;
-    --stage-progress: #d89a00;
-    --stage-done: #5b47f5;
-    --cy: #0097b2;
-    --vi: #5b47f5;
-    --pk: #d1338f;
-    --am: #a06c00;
-    --mi: #0a8f5e;
+    --stage-todo: #4a5f58;
+    --stage-progress: #a9760a;
+    --stage-done: #4b3bd8;
+    --cy: #00829b;
+    --vi: #4b3bd8;
+    --pk: #c42d93;
+    --am: #a9760a;
+    --mi: #0a8a62;
     --co: #c2451a;
     color-scheme: light;
   }
@@ -424,9 +427,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .lp-foot nav a:hover { color: var(--text); }
 
 @media (prefers-color-scheme: light) {
-  .lp-bar { box-shadow: 0 22px 46px -30px rgb(18 18 30 / .5), 0 1px 2px rgb(18 18 30 / .07); }
-  .lp-bar:hover { box-shadow: 0 26px 54px -28px rgb(18 18 30 / .55), 0 1px 2px rgb(18 18 30 / .07); }
-  .lp-template { box-shadow: 0 1px 2px rgb(18 18 30 / .05); }
+  .lp-bar { box-shadow: 0 22px 46px -30px rgb(10 40 33 / .42), 0 1px 2px rgb(10 40 33 / .07); }
+  .lp-bar:hover { box-shadow: 0 26px 54px -28px rgb(10 40 33 / .46), 0 1px 2px rgb(10 40 33 / .07); }
+  .lp-template { box-shadow: 0 1px 2px rgb(10 40 33 / .06); }
 }
 
 /* ── Reveal on scroll, and the quality floor ─────────────────────────── */

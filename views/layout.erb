@@ -1,10 +1,15 @@
 <!doctype html>
-<html lang="en" data-page="<%= @home ? "home" : (@record ? "detail" : "list") %>">
+<%# A person who has asked for dark or light is given it outright; everyone
+    else gets whatever their browser is set to, which is most people and the
+    right default. The attribute is rendered by the server, so the page never
+    starts in the wrong theme and changes its mind. %>
+<% forced = current_user&.forced_theme %>
+<html lang="en" data-page="<%= @home ? "home" : (@record ? "detail" : "list") %>"<%== %( data-theme="#{forced}") if forced %>>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="csrf-token" content="<%= csrf_token %>">
-  <meta name="color-scheme" content="dark light">
+  <meta name="color-scheme" content="<%= forced || "dark light" %>">
   <title><%= [@title || @record&.to_label || @binder&.name, m&.org&.name || "Binders"].compact.join(" · ") %></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

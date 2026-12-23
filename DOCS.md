@@ -1045,10 +1045,37 @@ animations to wait for, so that closes at once too.
 
 `public/lib.css` is the application; `public/landing.css` is the logged-out
 front door and is never loaded by the app. Both are plain CSS with custom
-properties: a cool dark ground with a light-scheme override, a neon trio
-(`--neon-a/b/c`), per-kind accents (`--entity`), status stages, six tag hues
-and five validated chart slots. Asset URLs carry an mtime query so a new page
-never pairs with a stale stylesheet.
+properties: a neon trio (`--neon-a/b/c`), per-kind accents (`--entity`), status
+stages, six tag hues and five validated chart slots. Asset URLs carry an mtime
+query so a new page never pairs with a stale stylesheet.
+
+**Two skies.** Dark is the aurora itself — night, and the green-violet-magenta
+run across it. Light is the hour after: snow holding the sky's faint green,
+spruce ink, and the same three colours pressed down until they sink into paper
+instead of glowing off glass. Cold and a little green on purpose, because snow
+under an aurora is never warm and never cream.
+
+A theme is a list of token values and never a second set of rules, which is what
+keeps one stylesheet honest. Four tokens exist only so that stays true:
+`--glow` (how much of a colour its own glow carries — 70% on night, 26% on snow,
+so every glow on the page tints rather than smudges), `--shade` (how a lifted
+surface falls on the ground below it), `--scrim` and `--sheen`. Every glow and
+every drop shadow reads one of them.
+
+The light palette is written **twice**: once for `@media (prefers-color-scheme:
+light)` under `:root:not([data-theme="dark"])`, and once for
+`:root[data-theme="light"]`. CSS has no way to say "this palette, under either
+of these two conditions", and resolving it in JavaScript would mean the page
+starting in the wrong theme and changing its mind. A journey parses the
+stylesheet and asserts the two lists are the same list.
+
+**Who decides.** Nobody is asked when they sign up: `users.theme` is null, no
+attribute is rendered, and the browser's own setting wins — which is right for
+most people. A person who asks for one outright (Settings → Account →
+Appearance, three swatches each drawn in its own theme's colours) gets
+`data-theme` stamped on `<html>` by the server, along with a matching
+`color-scheme` meta, so the first paint is already correct. The choice is on the
+*person*, not the membership, so it follows them into every organization.
 
 **Tag colours.** Every tag carries a coloured dot, because one without reads as
 somehow less of a tag. The words can't be known in advance, so a table of them

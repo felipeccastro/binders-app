@@ -374,6 +374,47 @@ class AdminJourneyTest < JourneyTest
                     mails_to("pending1@example.test").size + mails_to("pending2@example.test").size
   end
 
+  # Dark is the default; a browser set to light gets light; and a person who
+  # asked for one outright gets it whatever their browser says.
+  def test_a_person_can_choose_the_light_or_the_dark
+    sign_up
+    get "/settings"
+    assert_includes_text %(action="/profile/theme"), "the choice is on the account tab"
+    assert_includes_text %(value="system" data-autosubmit checked), "and starts at whatever the device says"
+    refute_includes_text "data-theme=", "which is no attribute at all — the browser decides"
+    assert_includes_text %(<meta name="color-scheme" content="dark light">)
+
+    post_form "/profile/theme", theme: "light"
+    follow_redirect! while last_response.redirect?
+    assert_includes_text %(data-theme="light"), "asked for outright, stamped by the server"
+    assert_includes_text %(<meta name="color-scheme" content="light">), "so the browser's own chrome agrees"
+
+    post_form "/profile/theme", theme: "dark"
+    follow_redirect! while last_response.redirect?
+    assert_includes_text %(data-theme="dark"), "which is also how a dark choice beats a light browser"
+
+    post_form "/profile/theme", theme: "aurora"
+    assert_equal 422, last_response.status, "and nothing else is a theme"
+    assert_equal "dark", User.find_by!(email: "morgan@example.com").theme, "so the choice is untouched"
+  end
+
+  # The light palette is written twice, because CSS can't say "this palette,
+  # under either of these two conditions". The two lists have to stay the same
+  # list, so this is what says they do.
+  def test_the_two_light_palettes_are_the_same_palette
+    css = File.read(File.expand_path("../public/lib.css", __dir__))
+    tokens = lambda do |opener|
+      from = css.index("#{opener} {") or flunk("#{opener} isn't in lib.css")
+      body = css[from..]
+      stop = [body.index("\n}"), body.index("\n  }")].compact.min
+      body[0, stop].scan(/(--[\w-]+):\s*([^;]+);/).to_h
+    end
+    by_browser = tokens.call(':root:not([data-theme="dark"])')
+    by_choice = tokens.call(':root[data-theme="light"]')
+    assert_operator by_browser.size, :>, 20, "a palette, not a couple of leftovers"
+    assert_equal by_browser, by_choice, "the two light palettes have drifted apart"
+  end
+
   def test_csv_dropped_on_the_omnibar_offers_an_import
     sign_up
     post_form "/uploads", file: Rack::Test::UploadedFile.new(StringIO.new("title,tags\nBo's Beans,prospect\n"), "text/csv", original_filename: "clients.csv")

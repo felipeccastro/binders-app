@@ -140,6 +140,9 @@ class Org < ApplicationRecord
 end
 
 class User < ApplicationRecord
+  # Dark, light, or whatever the browser says. Nobody is asked when they sign
+  # up: "system" is the answer that is already right.
+  THEMES = %w[system light dark].freeze
   has_secure_password
   has_many :memberships, dependent: :destroy
   has_many :orgs, through: :memberships
@@ -149,6 +152,11 @@ class User < ApplicationRecord
   validates :name, presence: true
   validates :email, presence: true, uniqueness: true, format: { with: /\A[^@\s]+@[^@\s]+\z/ }
   validates :password, length: { minimum: 8 }, allow_nil: true
+  validates :theme, inclusion: { in: THEMES }, allow_nil: true
+
+  # What to stamp on the page, or nothing at all when the browser decides.
+  def theme_choice = THEMES.include?(theme) ? theme : "system"
+  def forced_theme = theme_choice == "system" ? nil : theme_choice
 
   # Team members are platform users, not business records: the people a record
   # can be assigned to are the staff of this org.

@@ -972,6 +972,17 @@ class App < Sinatra::Base
     redirect "/settings#account"
   end
 
+  # Dark, light, or the browser's own setting. A person's own, so it follows
+  # them into every organization they belong to.
+  post "/profile/theme" do
+    require_login!
+    theme = params[:theme].to_s
+    halt 422, "Unknown theme" unless ::User::THEMES.include?(theme)
+    current_user.update!(theme:)
+    notice! "Appearance saved"
+    redirect "/settings#account"
+  end
+
   post "/profile/password" do
     require_login!
     if !current_user.authenticate(params[:current_password].to_s)

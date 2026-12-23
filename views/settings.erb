@@ -83,6 +83,27 @@
       <footer class="form-actions"><button class="btn primary">Save contact details</button></footer>
     </form>
 
+    <%# Three little skies. Each one shows its own ground and its own aurora
+        whatever the page is currently in, because a swatch drawn in the theme
+        you are already using says nothing about the one you aren't. %>
+    <h2 class="sheet-h">Appearance</h2>
+    <p class="hint">Dark is the night and the aurora across it. Light is the hour after, snow still
+      holding the colour. Or follow whatever your device is set to, which most people should.</p>
+    <form method="post" action="/profile/theme" class="theme-pick">
+      <%== csrf_field %>
+      <% [["system", "Match my device", "Follows your browser, hour by hour"],
+          ["dark", "Dark", "Night, and the aurora across it"],
+          ["light", "Light", "Snow under a green sky"]].each do |value, label, note| %>
+        <label class="theme-opt" data-swatch="<%= value %>">
+          <input type="radio" name="theme" value="<%= value %>" data-autosubmit<%== " checked" if current_user.theme_choice == value %>>
+          <span class="theme-face" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="theme-name"><%= label %></span>
+          <span class="theme-note"><%= note %></span>
+        </label>
+      <% end %>
+      <noscript><button class="btn ghost small">Save appearance</button></noscript>
+    </form>
+
     <h2 class="sheet-h">Password</h2>
     <form method="post" action="/profile/password" class="record-form">
       <%== csrf_field %>
