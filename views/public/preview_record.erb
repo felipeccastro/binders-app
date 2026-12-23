@@ -5,7 +5,8 @@
 <% b = @binder %>
 <article class="preview preview-detail" data-kind="<%= b.kind %>">
   <header class="record-head" data-kind="<%= b.kind %>">
-    <a class="crumb" href="<%= @template.path %>">← <%= b.name %></a>
+    <% up = r.parent %>
+    <a class="crumb" href="<%= up ? "#{@template.path}/r/#{up.slug}" : @template.path %>">← <%= up ? up.title : b.name %></a>
     <h1 class="record-name"><%= r.title %></h1>
   </header>
 
@@ -38,6 +39,12 @@
       <div class="prose"><%== md(r.body.presence || "_No description yet._") %></div>
     </div>
   </section>
+
+  <% if r.child_records.any? %>
+    <section class="sheet" aria-label="<%= b.child_units.capitalize %>">
+      <%== partial :record_list, records: r.child_records, binder: b, preview: true, base: @template.path %>
+    </section>
+  <% end %>
 
   <% if r.checklist_items.any? %>
     <section class="sheet">

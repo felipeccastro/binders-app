@@ -298,6 +298,9 @@ class App < Sinatra::Base
     # query before it is drawn; a page that never asks — a template preview,
     # where the records were never saved — draws no notes and runs none.
     def nested_counts!(records)
+      # A preview's records were never saved, so their lists are already in hand
+      # and there is nothing to ask the database for.
+      return @nested_counts = records.to_h { [_1.id, _1.child_records.size] } if records.any?(&:new_record?)
       ids = records.map(&:id)
       @nested_counts = ids.empty? ? {} : ::Record.visible_to(m).where(parent_id: ids).group(:parent_id).count
     end
@@ -786,6 +789,7 @@ class App < Sinatra::Base
   get "/t/:key" do
     @template = Binders::Templates[params[:key]] or halt 404, erb(:not_found, layout: :layout_public)
     @binder, @records = Binders::Templates.preview(@template)
+    nested_counts!(@records)
     @filters = {}
     @view = @binder.views.include?(params[:view]) ? params[:view] : @binder.presentation
     @month = month_from(params[:month])

@@ -313,6 +313,29 @@ class AdminJourneyTest < JourneyTest
     assert_includes ::Binder::KINDS, binder("shipments").kind, "and one nobody asked for takes the next along"
   end
 
+  # A preview is built in memory and reads nothing. Its records carry an id so
+  # the markup and the links are stable — which is also enough for Active Record
+  # to go looking for record 1's checklist and record 1's list, in a workspace
+  # that has a record 1 of its own.
+  def test_a_preview_reads_nothing_from_the_database
+    sign_up
+    clients = binder("clients")
+    # A real record with the same id as the first record of each preview, which
+    # is the collision the preview has to not notice.
+    clash = Binders::Templates.preview(Binders::Templates["crm"]).last.first.id
+    real = ::Record.create!(id: clash, org_id: clients.org_id, binder_id: clients.id, title: "A real client")
+    ::Record.create!(org_id: clients.org_id, binder_id: clients.id, parent_id: real.id, title: "A real employee")
+    real.checklist_items.create!(title: "A real step")
+
+    get "/t/crm/r/harbor-coffee-co"
+    assert_includes_text "Priya Shah", "the list on the preview's own record"
+    refute_includes_text "A real employee", "and nothing out of the database"
+
+    get "/t/product/r/checkout-fails-on-safari-17"
+    assert_includes_text "Reproduce in Safari 17"
+    refute_includes_text "A real step"
+  end
+
   def test_csv_dropped_on_the_omnibar_offers_an_import
     sign_up
     post_form "/uploads", file: Rack::Test::UploadedFile.new(StringIO.new("title,tags\nBo's Beans,prospect\n"), "text/csv", original_filename: "clients.csv")

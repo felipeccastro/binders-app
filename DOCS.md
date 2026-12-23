@@ -779,9 +779,24 @@ There is no per-IP rate limiting; put that in front of the app if you need it.
 Invoices, Content Calendar, Product Catalogue, Company Wiki — by building its
 binder and records **in memory** and passing them through the real presentation
 partials. `/t/:key/r/:slug` opens one of those records the way the application
-would. Nothing is written or read: the presentations take `preview: true` (no
-links into the app, no "+" that posts anywhere) and `base:` (where a view's own
-navigation points).
+would, whether the binder lists it or another record does. Nothing is written or
+read: the presentations take `preview: true` (no links into the app, no "+" that
+posts anywhere) and `base:` (where a view's own navigation points).
+
+Each example is nine or ten records deep, each carrying the fields the person
+who keeps it would look up, and each binder sets up its own words for what goes
+on a record's list: a client's employees, a bug's tasks, an invoice's lines, a
+campaign's assets, a product's variants, a handbook page's sections. Three of
+them give a list no statuses and no tags, which is what a binder that hasn't set
+one up looks like.
+
+**Nothing read** takes saying twice. A preview's records carry an id, so the
+markup and the links are stable — and an id is enough for Active Record to go
+looking for record 1's checklist and record 1's list in a workspace that has a
+record 1 of its own. Assigning a collection is what asks: it loads the target to
+work out the difference. `Templates.hold` hands the association what it already
+has and marks it loaded, so the preview reads nothing, and a journey holds it to
+that by giving the database a record at the same id.
 
 ---
 
