@@ -727,7 +727,11 @@ class Attachment < ApplicationRecord
   end
 
   def path = File.join(Binders.uploads_dir, storage_key)
-  def url = "/files/#{id}"
+  # An upload is served through the app, which checks who may read it. A file
+  # the app *ships* — the pictures on the landing page's examples — has a path
+  # for a key and is served from where it sits: nothing uploaded can have one,
+  # because a key is hex and an extension.
+  def url = storage_key.to_s.start_with?("/") ? storage_key : "/files/#{id}"
   def image? = content_type.to_s.start_with?("image/")
   def csv? = filename.to_s.downcase.end_with?(".csv") || content_type.to_s.include?("csv")
 

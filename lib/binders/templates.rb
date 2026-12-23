@@ -329,7 +329,7 @@ module Binders
                   statuses: "", tag_options: "beans, equipment, merch",
                   child_unit: "Variant", child_statuses: "", child_tag_options: "" },
         records: [
-          { title: "Harbor House Blend", tags: "beans",
+          { title: "Harbor House Blend", tags: "beans", cover: "house-blend",
             body: "Brazil and Ethiopia, medium roast. Chocolate and orange. Roasted Tuesdays, shipped Wednesdays.\n\n" \
                   "- **From** £11.00\n- **Roast** Medium\n- **Tastes of** Chocolate, orange, a little hazelnut\n- **Best for** Everything",
             list: [
@@ -337,48 +337,48 @@ module Binders
               { title: "1 kg, whole bean", body: "**£24.00** · Works out cheaper by the cup." },
               { title: "1 kg, ground for filter", body: "**£24.00** · Ground the morning it ships." }
             ] },
-          { title: "Single Origin — Yirgacheffe", tags: "beans",
+          { title: "Single Origin — Yirgacheffe", tags: "beans", cover: "yirgacheffe",
             body: "Washed Ethiopian, picked in November. Jasmine, bergamot, a long finish.\n\n" \
                   "- **From** £16.00\n- **Roast** Light\n- **Tastes of** Jasmine, bergamot\n- **Best for** Filter, not espresso",
             list: [
               { title: "250 g, whole bean", body: "**£16.00**" },
               { title: "400 g, whole bean", body: "**£32.00** · The size the farm packs." }
             ] },
-          { title: "Decaf, Swiss Water", tags: "beans",
+          { title: "Decaf, Swiss Water", tags: "beans", cover: "decaf",
             body: "Good enough that nobody asks whether it is decaf.\n\n" \
                   "- **From** £13.00\n- **Roast** Medium\n- **Process** Swiss Water, no solvents",
             list: [
               { title: "250 g, whole bean", body: "**£13.00**" },
               { title: "1 kg, whole bean", body: "**£26.00**" }
             ] },
-          { title: "Pour-over kit", tags: "equipment",
+          { title: "Pour-over kit", tags: "equipment", cover: "pour-over",
             body: "Dripper, carafe, 100 filters, and a card with the recipe on it.\n\n" \
                   "- **Price** £58.00\n- **Includes** Dripper, 600 ml carafe, filters, recipe card\n- **Makes** Two cups at a time",
             list: [
               { title: "Glass", body: "**£58.00** · The one in the photograph." },
               { title: "Ceramic", body: "**£64.00** · Holds its heat better; chips if you are careless." }
             ] },
-          { title: "Burr grinder, hand", tags: "equipment",
+          { title: "Burr grinder, hand", tags: "equipment", cover: "grinder",
             body: "Stainless burrs, 40 clicks. The one we use in the roastery.\n\n" \
                   "- **Price** £95.00\n- **Burrs** 38 mm stainless\n- **Settings** 40 clicks, filter to espresso" },
-          { title: "Scales", tags: "equipment",
+          { title: "Scales", tags: "equipment", cover: "scales",
             body: "0.1 g, a timer, and nothing else. No app.\n\n- **Price** £42.00\n- **Reads** 0.1 g to 2 kg" },
-          { title: "Enamel mug", tags: "merch",
+          { title: "Enamel mug", tags: "merch", cover: "mug",
             body: "350 ml, navy, with the harbour mark. Survives being dropped.\n\n- **Price** £14.00\n- **Holds** 350 ml",
             list: [
               { title: "Navy", body: "**£14.00**" },
               { title: "Cream", body: "**£14.00** · Shows the coffee, which some people like." }
             ] },
-          { title: "Subscription — whole bean", tags: "beans",
+          { title: "Subscription — whole bean", tags: "beans", cover: "subscription",
             body: "Whatever we are proudest of that week, every two weeks or every month.\n\n" \
                   "- **From** £22.00 a month\n- **Skip or pause** Any time, from the account page",
             list: [
               { title: "Monthly, 1 kg", body: "**£22.00** a month" },
               { title: "Fortnightly, 500 g", body: "**£24.00** a month · For people who drink it faster." }
             ] },
-          { title: "Tote bag", tags: "merch",
+          { title: "Tote bag", tags: "merch", cover: "tote",
             body: "Heavy cotton, printed one colour. Carries about four kilos of coffee before it complains.\n\n- **Price** £18.00" },
-          { title: "Gift card", tags: "merch",
+          { title: "Gift card", tags: "merch", cover: "gift-card",
             body: "Any amount from £10. Arrives as a card, not an email.\n\n- **From** £10.00\n- **Valid** Two years" }
         ]
       ),
@@ -474,12 +474,21 @@ module Binders
     # `checklist_progress`, initials and nesting.
     def build_record(binder, attrs, index, ids)
       due = attrs[:in] && Date.current.beginning_of_month + attrs[:in]
-      record = ::Record.new(attrs.except(:in, :owner, :steps, :list).merge(
+      record = ::Record.new(attrs.except(:in, :owner, :steps, :list, :cover).merge(
         id: ids.next, org_id: 0, binder:, position: index, due_on: due,
         slug: attrs[:title].parameterize, priority: attrs[:priority] || "normal",
         created_at: Time.current - (index + 1).days, updated_at: Time.current - index.hours
       ))
       record.assignee = ::User.new(name: attrs[:owner]) if attrs[:owner]
+      # The gallery leads a card with the first image attached to the record, so
+      # a preview's picture is an attachment like any other — one the app ships
+      # rather than one anybody uploaded.
+      if attrs[:cover]
+        hold(record, :attachments, [::Attachment.new(
+          org_id: 0, filename: "#{attrs[:cover]}.svg", content_type: "image/svg+xml",
+          storage_key: "/samples/#{attrs[:cover]}.svg", private: false
+        )])
+      end
       hold(record, :checklist_items, Array(attrs[:steps]).each_with_index.map { |(title, done), i| ::ChecklistItem.new(title:, done:, position: i) })
       kids = Array(attrs[:list]).each_with_index.map { build_record(binder, _1, _2, ids) }
       hold(record, :child_records, kids)

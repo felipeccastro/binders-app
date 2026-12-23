@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="A bag of single-origin Yirgacheffe">
+  <rect width="320" height="240" fill="#241b17"/><circle cx="84" cy="40" r="124" fill="#2e231d"/>
+  <path d="M106 70h108l-11-16H117Z" fill="#cdbfa8"/><path d="M112 70h96a10 10 0 0 1 10 10v114a10 10 0 0 1-10 10h-96a10 10 0 0 1-10-10V80a10 10 0 0 1 10-10Z" fill="#f1e7d6"/><rect x="120" y="100" width="80" height="48" rx="5" fill="#8fae91"/><rect x="129" y="113" width="54" height="6" rx="3" fill="#241b17" opacity=".7"/><rect x="129" y="127" width="34" height="6" rx="3" fill="#241b17" opacity=".4"/><path d="M206 108c-14 6-20 18-18 30" stroke="#f1e7d6" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="200" cy="172" r="7" fill="#cdbfa8"/><path d="M112 186h96" stroke="#cdbfa8" stroke-width="3" stroke-linecap="round"/>
+</svg>

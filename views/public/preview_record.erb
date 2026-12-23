@@ -35,6 +35,10 @@
   </aside>
 
   <section class="sheet" data-kind="<%= b.kind %>">
+    <%# The picture a gallery would lead the card with, at the size a page can
+        give it. A record that carries no image simply has none. %>
+    <% cover = r.attachments.find { _1.image? } %>
+    <% if cover %><img class="preview-cover" src="<%= cover.url %>" alt="" loading="lazy"><% end %>
     <div class="body-wrap">
       <div class="prose"><%== md(r.body.presence || "_No description yet._") %></div>
     </div>

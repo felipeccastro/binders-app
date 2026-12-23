@@ -1371,6 +1371,13 @@ class TemplateGalleryTest < JourneyTest
     assert_includes_text "March customer newsletter"
     get "/t/catalogue"
     assert_includes_text %(<div class="gallery">)
+    # A gallery leads each card with the first image attached to the record, so
+    # the catalogue ships a picture per product — a file the app serves rather
+    # than an upload, which is what a storage key that is a path means.
+    assert_includes_text %(<img src="/samples/house-blend.svg")
+    refute_includes_text "gallery-blank", "every product in the catalogue has one"
+    get "/samples/house-blend.svg"
+    assert last_response.ok?
     get "/t/wiki"
     assert_includes_text "document-record"
     get "/t/crm"
@@ -1398,6 +1405,15 @@ class TemplateGalleryTest < JourneyTest
     assert_includes_text "In progress", "and where it sits in the workflow"
     assert_includes_text %(href="/t/product">), "with the way back to the binder"
     assert_equal 0, ::Record.count
+
+    # The records on its list, each on its own page under the record it is on.
+    assert_includes_text %(href="/t/product/r/say-something-on-the-payment-page")
+    get "/t/product/r/say-something-on-the-payment-page"
+    assert_includes_text %(href="/t/product/r/checkout-fails-on-safari-17">← Checkout fails on Safari 17)
+
+    # And the picture a gallery would lead with, at the size a page can give it.
+    get "/t/catalogue/r/pour-over-kit"
+    assert_includes_text %(<img class="preview-cover" src="/samples/pour-over.svg")
 
     # A binder with no workflow has no status to show, and a catalogue has no
     # assignee to name.

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="A gift card, from ten pounds">
+  <rect width="320" height="240" fill="#241b17"/><circle cx="84" cy="40" r="124" fill="#2e231d"/>
+  <rect x="78" y="90" width="164" height="100" rx="12" fill="#f1e7d6"/><rect x="78" y="124" width="164" height="14" fill="#e3a24e"/><rect x="160" y="90" width="14" height="100" fill="#e3a24e"/><path d="M167 90c-14-18-34-10-30 4 3 10 16 12 30-4Zm0 0c14-18 34-10 30 4-3 10-16 12-30-4Z" fill="#e3a24e"/><rect x="96" y="156" width="46" height="6" rx="3" fill="#241b17" opacity=".35"/>
+</svg>

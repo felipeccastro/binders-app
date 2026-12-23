@@ -388,7 +388,7 @@ would put a record behind a page that can't reach it.
 |---|---|
 | **Checklist items** | title, done, manual order. `checklist_progress` is a percentage. |
 | **Comments** | `kind`: `comment` (internal) or `email_in` (a guest writing back). `email_out` is a dead value kept so old rows still read. Carries the inbound filter's verdict and note. |
-| **Attachments** | polymorphic owner (a record, a binder, or nothing yet), `private` flag, stored under `UPLOADS_DIR` with a random key. A record claims the uploads its description references, so an image dropped into a body belongs to that record. |
+| **Attachments** | polymorphic owner (a record, a binder, or nothing yet), `private` flag, stored under `UPLOADS_DIR` with a random key. A record claims the uploads its description references, so an image dropped into a body belongs to that record. A key that is a path instead of a key — `/samples/mug.svg` — is a file the app ships, served from where it sits rather than through `/files/:id`; nothing uploaded can have one, because an upload's key is hex and an extension. |
 | **Events** | the history: `created`, `status`, `assigned`, `linked`, `unlinked`, `moved`, `published`, `unpublished`, `note`. Written by the `Historied` concern on create and on status/assignee changes, and explicitly by the verbs. |
 | **Subscriptions** | who hears about a record. Creators and assignees are subscribed automatically; anyone can subscribe. |
 | **Mentions** | one row per person per record, with `seen_at` (§14). |
@@ -789,6 +789,13 @@ on a record's list: a client's employees, a bug's tasks, an invoice's lines, a
 campaign's assets, a product's variants, a handbook page's sections. Three of
 them give a list no statuses and no tags, which is what a binder that hasn't set
 one up looks like.
+
+The catalogue carries pictures, because a gallery with nothing in it sells
+nothing. A gallery leads every card with the first image attached to the record
+(an image dropped into a description is one of those), so a preview's picture is
+an ordinary attachment whose storage key is the path the app serves it from —
+`public/samples/*.svg`, drawn rather than photographed, one per product. The
+record's own page shows the same picture at the size a page can give it.
 
 **Nothing read** takes saying twice. A preview's records carry an id, so the
 markup and the links are stable — and an id is enough for Active Record to go
