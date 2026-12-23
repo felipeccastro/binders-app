@@ -11,11 +11,19 @@
       <%== partial :field, f:, value: fd["value"], name: "values[#{fd["name"]}]" %>
     <% end %>
   </div>
+  <%# A step that stands for a set says how many it stands for, counted now and
+      counted again when the button is pressed — a record that has left the set
+      by then isn't in it. %>
+  <% runs = block[:steps].sum { _1["count"] || 1 } %>
   <details class="plan">
-    <summary>What this will do (<%= block[:steps].size %> <%= "step".pluralize(block[:steps].size) %>)</summary>
+    <summary>What this will do (<%= runs %> <%= "step".pluralize(runs) %>)</summary>
     <ol>
       <% block[:steps].each do |s| %>
-        <li><strong><%= Binders::Actions[s["action"]].title %></strong> <code><%= s["params"].map { |k, v| "#{k}: #{v}" }.join(", ") %></code></li>
+        <li>
+          <strong><%= Binders::Actions[s["action"]].title %></strong>
+          <% if s["each"] %><span class="plan-each">× <%= s["count"] %>, one per record</span><% end %>
+          <code><%= s["params"].map { |k, v| "#{k}: #{v}" }.join(", ") %></code>
+        </li>
       <% end %>
     </ol>
   </details>

@@ -111,6 +111,19 @@
       </p>
     <% end %>
 
+    <% if pick %>
+      <form method="post" action="/actions/update_record" class="fact type">
+        <%== csrf_field %>
+        <input type="hidden" name="id" value="<%= r.id %>">
+        <%== icon :mail, size: 14 %>
+        <label><span class="visually-hidden">Email</span>
+          <input type="email" name="email" value="<%= r.email %>" placeholder="Email" data-autosubmit title="Email"></label>
+        <noscript><button class="btn ghost small">Set</button></noscript>
+      </form>
+    <% elsif r.email.present? %>
+      <p class="fact" title="Email"><%== icon :mail, size: 14 %><%= r.email %></p>
+    <% end %>
+
     <% late = r.due_on && r.due_on < Date.current && r.open? %>
     <% if pick %>
       <form method="post" action="/actions/update_record" class="fact type<%= " late" if late %>">

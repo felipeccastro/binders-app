@@ -228,6 +228,7 @@ has no statuses to pick from.
 | `assignee_id` | ref → User | only with `assignment` |
 | `tags` | tags | held to whichever vocabulary applies: the binder's own, or the one it set up for lists |
 | `due_on` | date | only with `scheduling` |
+| `email` | email | the person the record is about — who an invite or a reply goes to. A public form writes one; so does anyone with the record open |
 | `slug` | string | worked out from the title and never asked for on a form; unique **per binder**, which is why a record is addressed as `/b/:binder/r/:record` — and under its ancestry when it is nested (§Nesting) |
 | `body` | markdown | the description. Also where relationships live (below) |
 
@@ -659,8 +660,19 @@ exactly once.
 | `list` | re-fetches every id the model found through the asker's own scopes |
 | `chart` | tallies and draws it (§10); an invented grouping is dropped |
 | `form` | one registered mutating action, prefilled, if the role allows it |
-| `custom_form` | several registered actions as signed steps with `{{field}}` inputs |
+| `custom_form` | registered actions as signed steps with `{{field}}` inputs — up to 50 of them, or one step with `each` (below) |
 | `intake` | a dropped file's records, as a signed plan to confirm (§11) |
+
+**One verb over a set.** A plan is signed and travels in a form, so a list of
+steps is capped (`STEP_LIMIT`, 50) — but "invite every client at onboarding" is
+one verb, not ninety, and shouldn't have to be written out. A step with `each`
+carries `list_records` filters instead: it runs once for every record those
+filters name, with `{{record_id}}`, `{{record_title}}`, `{{record_slug}}` and
+`{{record_email}}` standing for each one. The set is resolved when the form is
+*submitted*, through the submitter's own scopes — so a record that has left it
+since, or that this person can't see, isn't in it — capped at `SWEEP_LIMIT`
+(500) and run in the same single transaction as everything else. The form says
+how many it will touch before the button is pressed, counted the same way.
 
 The prompt is told each binder's statuses and tags, so it can't
 invent a vocabulary; a status that isn't in the binder comes back as an error
@@ -808,11 +820,12 @@ with motion turned down) the first scene is the section.
 
 It is held to what the thing does. The assistant has no tool that changes
 anything: it reads, and it renders blocks (§9). Anything that would write
-arrives as a `form`, an `intake` or a `custom_form` — a signed plan of at most
-ten registered actions, bound to the person and run in one transaction when they
-submit it — which is why every scene on the page ends in a button the reader has
-to press, and why the invites are a real claim rather than a nice sentence. The
-chart is a donut because the model is told never to draw one out of text.
+arrives as a `form`, an `intake` or a `custom_form` — a signed plan of registered
+actions, bound to the person and run in one transaction when they submit it —
+which is why every scene on the page ends in a button the reader has to press,
+and why the invites are a real claim rather than a nice sentence: one step with
+`each`, run once per client, which is what the page says it is. The chart is a
+donut because the model is told never to draw one out of text.
 
 **Nothing read** takes saying twice. A preview's records carry an id, so the
 markup and the links are stable — and an id is enough for Active Record to go

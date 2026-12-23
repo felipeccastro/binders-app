@@ -1393,6 +1393,9 @@ details.pop > summary::-webkit-details-marker { display: none; }
    to the edges to read as a break in the panel rather than a line in a form. */
 .pop-split { border: 0; border-top: 1px solid var(--line); margin: 7px -6px 3px; }
 
+/* A generated step that stands for a set, and how big the set is. */
+.plan-each { font: 400 var(--fs-xs) var(--mono); color: var(--entity); margin-left: 6px; }
+
 .pop-item {
   display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 7px;
   color: var(--muted); font-size: var(--fs-sm); cursor: pointer;

@@ -93,6 +93,7 @@
                 <% end %>
               </ol>
             </section>
+
           <% end %>
         </div>
 
@@ -108,246 +109,12 @@
           </span>
         </div>
       </div>
-      <p class="lp-demo-note">Ask in plain language. Binders answers — or fills the work in and waits for you.</p>
+      <p class="lp-demo-note">Ask in plain language. Binders answers, or does the work.</p>
 
     </div>
   </section>
 
-  <section class="lp-section lp-section-alt" id="operations">
-    <div class="lp-wrap">
-      <div class="lp-reveal">
-        <p class="lp-eyebrow">The problem</p>
-        <h2>Your business doesn't need another complicated system.</h2>
-        <div class="lp-section-intro">
-          <p>
-            Startups don't have everything figured out. Processes change, responsibilities evolve,
-            and new challenges appear every week.
-          </p>
-          <p>
-            Binders gives you the tools to organize your business without forcing you into rigid
-            processes or complicated software.
-          </p>
-        </div>
-      </div>
-
-      <div class="lp-areas lp-reveal">
-        <article class="lp-area">
-          <p class="lp-eyebrow">Customers</p>
-          <h3>Manage customers and relationships</h3>
-          <p>
-            Keep track of clients, conversations, important details and ongoing requests. Know the
-            history of every relationship without digging through emails and scattered documents.
-          </p>
-        </article>
-        <article class="lp-area">
-          <p class="lp-eyebrow">Support</p>
-          <h3>Handle support and requests</h3>
-          <p>
-            Give customer questions, internal requests and problems a place to live. Assign
-            responsibilities, track progress and make sure nothing gets lost.
-          </p>
-        </article>
-        <article class="lp-area">
-          <p class="lp-eyebrow">Operations</p>
-          <h3>Organize how your team works</h3>
-          <p>
-            Coordinate everyday operations, maintain checklists, share information and establish
-            lightweight workflows. No need to introduce a full project management methodology.
-          </p>
-        </article>
-        <article class="lp-area">
-          <p class="lp-eyebrow">Knowledge</p>
-          <h3>Build your company's knowledge</h3>
-          <p>
-            Keep documentation, decisions and useful information accessible. Let AI help turn
-            conversations, completed work and existing documents into knowledge your team can reuse.
-          </p>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <section class="lp-section" id="examples">
-    <div class="lp-wrap">
-      <div class="lp-reveal">
-        <p class="lp-eyebrow">Examples</p>
-        <h2>A sample of what you can build.</h2>
-        <div class="lp-section-intro">
-          <p>None of these is a separate product, or a starter kit you have to adopt. Each one is a binder with
-            its own words, a workflow where it earns its place, and the presentation that suits what it holds.</p>
-        </div>
-      </div>
-
-      <div class="lp-templates lp-reveal">
-        <% Binders::Templates.all.each do |t| %>
-          <a class="lp-template" href="<%= t.path %>" data-accent="<%= t.accent %>">
-            <span class="lp-template-head">
-              <h3 class="lp-template-name"><%= t.name %></h3>
-              <span class="lp-template-view"><%= t.opens_on %></span>
-            </span>
-            <span class="lp-template-line"><%= t.tagline %></span>
-            <span class="lp-shows">
-              <% t.shows.each do |feature| %><span><%= feature %></span><% end %>
-            </span>
-            <span class="lp-template-go">Preview <span class="lp-arrow" aria-hidden="true">→</span></span>
-          </a>
-        <% end %>
-      </div>
-      <p class="lp-section-note lp-reveal">Every one of them is the same handful of parts — binders, records, tags, a workflow, the views that suit it — arranged differently.</p>
-    </div>
-  </section>
-
-  <section class="lp-section lp-section-alt" id="views">
-    <div class="lp-wrap">
-      <div class="lp-reveal">
-        <p class="lp-eyebrow">One set of records</p>
-        <h2>Six ways to look at the same thing.</h2>
-        <div class="lp-section-intro">
-          <p>Nothing is duplicated and nothing is rebuilt. The same records, read the way the question needs them —
-            and each binder only offers what it can actually draw.</p>
-        </div>
-      </div>
-
-      <%# Six miniatures of the real presentations rather than six descriptions
-          of them. Decorative: every real affordance is in the copy. %>
-      <div class="lp-views lp-reveal">
-        <% [["list", "List", "Everything in the order you work it, newest first or dragged into place."],
-            ["board", "Board", "A column per status. Drag a card across and it moves on."],
-            ["table", "Table", "Dense and sortable, for comparing rather than reading."],
-            ["calendar", "Calendar", "Anything with a due date, on the day it falls due."],
-            ["gallery", "Gallery", "Led by the picture, for what you know by sight."],
-            ["document", "Document", "The whole binder read top to bottom, like a handbook."]].each do |key, name, line| %>
-          <article class="lp-view" data-view="<%= key %>">
-            <div class="lp-view-art" aria-hidden="true">
-              <% case key %>
-              <% when "list" %>
-                <% [%w[w7 done], %w[w5 progress], %w[w8 todo], %w[w6 done]].each do |width, stage| %>
-                  <span class="lp-mini-row"><i class="lp-mini-dot" data-stage="<%= stage %>"></i><i class="lp-mini-bar <%= width %>"></i><i class="lp-mini-tag"></i></span>
-                <% end %>
-              <% when "board" %>
-                <% [["todo", 2], ["progress", 1], ["done", 2]].each do |stage, cards| %>
-                  <span class="lp-mini-col">
-                    <i class="lp-mini-dot" data-stage="<%= stage %>"></i>
-                    <% cards.times do %><i class="lp-mini-card"></i><% end %>
-                  </span>
-                <% end %>
-              <% when "table" %>
-                <span class="lp-mini-table">
-                  <% 20.times do |i| %><i class="lp-mini-cell<%= " head" if i < 4 %>"></i><% end %>
-                </span>
-              <% when "calendar" %>
-                <span class="lp-mini-month">
-                  <% 28.times do |i| %>
-                    <i class="lp-mini-day<%= " today" if i == 10 %>"><%== '<b></b>' if [3, 10, 11, 18, 24].include?(i) %></i>
-                  <% end %>
-                </span>
-              <% when "gallery" %>
-                <% 4.times do %><span class="lp-mini-tile"><i></i></span><% end %>
-              <% when "document" %>
-                <span class="lp-mini-doc">
-                  <i class="lp-mini-head"></i>
-                  <i class="lp-mini-line w9"></i><i class="lp-mini-line w7"></i>
-                  <i class="lp-mini-head short"></i>
-                  <i class="lp-mini-line w8"></i><i class="lp-mini-line w5"></i>
-                </span>
-              <% end %>
-            </div>
-            <h3><%= name %></h3>
-            <p><%= line %></p>
-          </article>
-        <% end %>
-      </div>
-      <p class="lp-section-note lp-reveal">Pick one from a dropdown. Each binder remembers the view and the filters you left it with — and only offers the ones it can actually draw: no workflow, no board; no due dates, no calendar.</p>
-    </div>
-  </section>
-
-  <section class="lp-section" id="shape">
-    <div class="lp-wrap">
-      <div class="lp-reveal">
-        <p class="lp-eyebrow">Write it down once</p>
-        <h2>Every tag can carry a Markdown template.</h2>
-        <div class="lp-section-intro">
-          <p>A binder's tags are its own vocabulary — <em>bug</em>, <em>question</em>, <em>policy</em>, <em>supplier</em>.
-            Write a template for one of them, in Markdown, and every record that picks that tag opens with it already
-            there: the sections it should have, the questions it should answer, the things people forget to say.</p>
-          <p>Nobody has to remember the format, and nobody has to be chased for the missing half of it.</p>
-        </div>
-      </div>
-
-      <div class="lp-pair lp-reveal">
-        <article class="lp-pane">
-          <header>
-            <span class="lp-chip lp-chip-tag">bug</span>
-            <span class="lp-pane-label">the template, written once</span>
-          </header>
-          <pre class="lp-code">## What happens
-
-## What should happen
-
-## Steps to reproduce
-1.
-2.
-
-## Where it happens
-Browser, device, account:</pre>
-        </article>
-
-        <span class="lp-flow-arrow lp-pair-arrow">every bug from then on</span>
-
-        <article class="lp-pane">
-          <header>
-            <span class="lp-pane-title">Checkout fails on Safari 17</span>
-            <span class="lp-chip lp-chip-tag">bug</span>
-          </header>
-          <div class="lp-doc">
-            <h4>What happens</h4>
-            <p>The payment token comes back empty.</p>
-            <h4>What should happen</h4>
-            <p>The card is charged and the order lands in Orders.</p>
-            <h4>Steps to reproduce</h4>
-            <p>1. Safari 17, private window<br>2. Add anything to the cart<br>3. Pay</p>
-            <h4>Where it happens</h4>
-            <p>Safari 17.4 on macOS and iOS. Chrome and Firefox are fine.</p>
-          </div>
-        </article>
-      </div>
-
-      <p class="lp-section-note lp-reveal">It applies however the record is made — the form, the command bar, a CSV import,
-        or the AI reading a file you dropped. Tags without a template just make a record, and anything the template wrote
-        can be changed or deleted on the way past.</p>
-    </div>
-  </section>
-
-  <section class="lp-section lp-section-alt" id="import">
-    <div class="lp-wrap lp-reveal">
-      <p class="lp-eyebrow">Day one</p>
-      <h2>Bring your existing information.</h2>
-      <div class="lp-section-intro">
-        <p>Don't start from an empty workspace.</p>
-        <p>
-          Import spreadsheets, PDFs, Markdown documents and other files. Binders uses AI to
-          understand their contents, identify useful information and suggest how to organize it.
-        </p>
-        <p>You see what it proposes — these records, in this binder — and nothing is written until you say yes.</p>
-        <p>Turn scattered documents and spreadsheets into something your team can actually work with.</p>
-      </div>
-      <div class="lp-flow">
-        <div class="lp-files">
-          <span class="lp-chip">customers.xlsx</span>
-          <span class="lp-chip">contract.pdf</span>
-          <span class="lp-chip">playbook.md</span>
-        </div>
-        <span class="lp-flow-arrow">Binders reads</span>
-        <div class="lp-recs">
-          <span class="lp-chip">42 clients</span>
-          <span class="lp-chip">1 agreement</span>
-          <span class="lp-chip">9 procedures</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="lp-section" id="ai">
+  <section class="lp-section lp-section-alt" id="ai">
     <div class="lp-wrap lp-reveal">
       <p class="lp-eyebrow">Binders AI</p>
       <h2>AI that understands your business.</h2>
@@ -463,11 +230,12 @@ Browser, device, account:</pre>
           <div class="lp-scene" hidden>
             <p class="lp-ask-text">
               Five clients sit at <strong>Onboarding</strong> — your Clients binder's word for
-              pending — and each carries an address. One button invites all five, and each of
-              them gets a link to their own records and nothing else.
+              pending — and each carries an address. One step, run once per client, whether
+              that is these five or next quarter's ninety. Each gets a link to their own
+              records and nothing else.
             </p>
-            <h3 class="lp-ask-head">Invite 5 guests <small>a form with one button on it</small></h3>
-            <p class="lp-mini-head">What the button runs, in order</p>
+            <h3 class="lp-ask-head">Invite 5 guests <small>one step, one per record</small></h3>
+            <p class="lp-mini-head">What the button runs</p>
             <ol class="lp-runs">
               <% [["Harbor Coffee Co.", "priya@harbor.test"], ["Lumen Studio", "marco@lumen.test"],
                   ["Demo Bakery", "sam@demobakery.test"], ["Marrow &amp; Sons", "ben@marrowandsons.test"],
@@ -511,6 +279,240 @@ Browser, device, account:</pre>
         Binders AI works across your business information, helping you find context and take action
         without navigating through dozens of screens.
       </p>
+    </div>
+  </section>
+
+  <section class="lp-section" id="operations">
+    <div class="lp-wrap">
+      <div class="lp-reveal">
+        <p class="lp-eyebrow">The problem</p>
+        <h2>Your business doesn't need another complicated system.</h2>
+        <div class="lp-section-intro">
+          <p>
+            Startups don't have everything figured out. Processes change, responsibilities evolve,
+            and new challenges appear every week.
+          </p>
+          <p>
+            Binders gives you the tools to organize your business without forcing you into rigid
+            processes or complicated software.
+          </p>
+        </div>
+      </div>
+
+      <div class="lp-areas lp-reveal">
+        <article class="lp-area">
+          <p class="lp-eyebrow">Customers</p>
+          <h3>Manage customers and relationships</h3>
+          <p>
+            Keep track of clients, conversations, important details and ongoing requests. Know the
+            history of every relationship without digging through emails and scattered documents.
+          </p>
+        </article>
+        <article class="lp-area">
+          <p class="lp-eyebrow">Support</p>
+          <h3>Handle support and requests</h3>
+          <p>
+            Give customer questions, internal requests and problems a place to live. Assign
+            responsibilities, track progress and make sure nothing gets lost.
+          </p>
+        </article>
+        <article class="lp-area">
+          <p class="lp-eyebrow">Operations</p>
+          <h3>Organize how your team works</h3>
+          <p>
+            Coordinate everyday operations, maintain checklists, share information and establish
+            lightweight workflows. No need to introduce a full project management methodology.
+          </p>
+        </article>
+        <article class="lp-area">
+          <p class="lp-eyebrow">Knowledge</p>
+          <h3>Build your company's knowledge</h3>
+          <p>
+            Keep documentation, decisions and useful information accessible. Let AI help turn
+            conversations, completed work and existing documents into knowledge your team can reuse.
+          </p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-section lp-section-alt" id="examples">
+    <div class="lp-wrap">
+      <div class="lp-reveal">
+        <p class="lp-eyebrow">Examples</p>
+        <h2>A sample of what you can build.</h2>
+        <div class="lp-section-intro">
+          <p>None of these is a separate product, or a starter kit you have to adopt. Each one is a binder with
+            its own words, a workflow where it earns its place, and the presentation that suits what it holds.</p>
+        </div>
+      </div>
+
+      <div class="lp-templates lp-reveal">
+        <% Binders::Templates.all.each do |t| %>
+          <a class="lp-template" href="<%= t.path %>" data-accent="<%= t.accent %>">
+            <span class="lp-template-head">
+              <h3 class="lp-template-name"><%= t.name %></h3>
+              <span class="lp-template-view"><%= t.opens_on %></span>
+            </span>
+            <span class="lp-template-line"><%= t.tagline %></span>
+            <span class="lp-shows">
+              <% t.shows.each do |feature| %><span><%= feature %></span><% end %>
+            </span>
+            <span class="lp-template-go">Preview <span class="lp-arrow" aria-hidden="true">→</span></span>
+          </a>
+        <% end %>
+      </div>
+      <p class="lp-section-note lp-reveal">Every one of them is the same handful of parts — binders, records, tags, a workflow, the views that suit it — arranged differently.</p>
+    </div>
+  </section>
+
+  <section class="lp-section" id="views">
+    <div class="lp-wrap">
+      <div class="lp-reveal">
+        <p class="lp-eyebrow">One set of records</p>
+        <h2>Six ways to look at the same thing.</h2>
+        <div class="lp-section-intro">
+          <p>Nothing is duplicated and nothing is rebuilt. The same records, read the way the question needs them —
+            and each binder only offers what it can actually draw.</p>
+        </div>
+      </div>
+
+      <%# Six miniatures of the real presentations rather than six descriptions
+          of them. Decorative: every real affordance is in the copy. %>
+      <div class="lp-views lp-reveal">
+        <% [["list", "List", "Everything in the order you work it, newest first or dragged into place."],
+            ["board", "Board", "A column per status. Drag a card across and it moves on."],
+            ["table", "Table", "Dense and sortable, for comparing rather than reading."],
+            ["calendar", "Calendar", "Anything with a due date, on the day it falls due."],
+            ["gallery", "Gallery", "Led by the picture, for what you know by sight."],
+            ["document", "Document", "The whole binder read top to bottom, like a handbook."]].each do |key, name, line| %>
+          <article class="lp-view" data-view="<%= key %>">
+            <div class="lp-view-art" aria-hidden="true">
+              <% case key %>
+              <% when "list" %>
+                <% [%w[w7 done], %w[w5 progress], %w[w8 todo], %w[w6 done]].each do |width, stage| %>
+                  <span class="lp-mini-row"><i class="lp-mini-dot" data-stage="<%= stage %>"></i><i class="lp-mini-bar <%= width %>"></i><i class="lp-mini-tag"></i></span>
+                <% end %>
+              <% when "board" %>
+                <% [["todo", 2], ["progress", 1], ["done", 2]].each do |stage, cards| %>
+                  <span class="lp-mini-col">
+                    <i class="lp-mini-dot" data-stage="<%= stage %>"></i>
+                    <% cards.times do %><i class="lp-mini-card"></i><% end %>
+                  </span>
+                <% end %>
+              <% when "table" %>
+                <span class="lp-mini-table">
+                  <% 20.times do |i| %><i class="lp-mini-cell<%= " head" if i < 4 %>"></i><% end %>
+                </span>
+              <% when "calendar" %>
+                <span class="lp-mini-month">
+                  <% 28.times do |i| %>
+                    <i class="lp-mini-day<%= " today" if i == 10 %>"><%== '<b></b>' if [3, 10, 11, 18, 24].include?(i) %></i>
+                  <% end %>
+                </span>
+              <% when "gallery" %>
+                <% 4.times do %><span class="lp-mini-tile"><i></i></span><% end %>
+              <% when "document" %>
+                <span class="lp-mini-doc">
+                  <i class="lp-mini-head"></i>
+                  <i class="lp-mini-line w9"></i><i class="lp-mini-line w7"></i>
+                  <i class="lp-mini-head short"></i>
+                  <i class="lp-mini-line w8"></i><i class="lp-mini-line w5"></i>
+                </span>
+              <% end %>
+            </div>
+            <h3><%= name %></h3>
+            <p><%= line %></p>
+          </article>
+        <% end %>
+      </div>
+      <p class="lp-section-note lp-reveal">Pick one from a dropdown. Each binder remembers the view and the filters you left it with — and only offers the ones it can actually draw: no workflow, no board; no due dates, no calendar.</p>
+    </div>
+  </section>
+
+  <section class="lp-section lp-section-alt" id="shape">
+    <div class="lp-wrap">
+      <div class="lp-reveal">
+        <p class="lp-eyebrow">Write it down once</p>
+        <h2>Every tag can carry a Markdown template.</h2>
+        <div class="lp-section-intro">
+          <p>A binder's tags are its own vocabulary — <em>bug</em>, <em>question</em>, <em>policy</em>, <em>supplier</em>.
+            Write a template for one of them, in Markdown, and every record that picks that tag opens with it already
+            there: the sections it should have, the questions it should answer, the things people forget to say.</p>
+          <p>Nobody has to remember the format, and nobody has to be chased for the missing half of it.</p>
+        </div>
+      </div>
+
+      <div class="lp-pair lp-reveal">
+        <article class="lp-pane">
+          <header>
+            <span class="lp-chip lp-chip-tag">bug</span>
+            <span class="lp-pane-label">the template, written once</span>
+          </header>
+          <pre class="lp-code">## What happens
+
+## What should happen
+
+## Steps to reproduce
+1.
+2.
+
+## Where it happens
+Browser, device, account:</pre>
+        </article>
+
+        <span class="lp-flow-arrow lp-pair-arrow">every bug from then on</span>
+
+        <article class="lp-pane">
+          <header>
+            <span class="lp-pane-title">Checkout fails on Safari 17</span>
+            <span class="lp-chip lp-chip-tag">bug</span>
+          </header>
+          <div class="lp-doc">
+            <h4>What happens</h4>
+            <p>The payment token comes back empty.</p>
+            <h4>What should happen</h4>
+            <p>The card is charged and the order lands in Orders.</p>
+            <h4>Steps to reproduce</h4>
+            <p>1. Safari 17, private window<br>2. Add anything to the cart<br>3. Pay</p>
+            <h4>Where it happens</h4>
+            <p>Safari 17.4 on macOS and iOS. Chrome and Firefox are fine.</p>
+          </div>
+        </article>
+      </div>
+
+      <p class="lp-section-note lp-reveal">It applies however the record is made — the form, the command bar, a CSV import,
+        or the AI reading a file you dropped. Tags without a template just make a record, and anything the template wrote
+        can be changed or deleted on the way past.</p>
+    </div>
+  </section>
+
+  <section class="lp-section" id="import">
+    <div class="lp-wrap lp-reveal">
+      <p class="lp-eyebrow">Day one</p>
+      <h2>Bring your existing information.</h2>
+      <div class="lp-section-intro">
+        <p>Don't start from an empty workspace.</p>
+        <p>
+          Import spreadsheets, PDFs, Markdown documents and other files. Binders uses AI to
+          understand their contents, identify useful information and suggest how to organize it.
+        </p>
+        <p>You see what it proposes — these records, in this binder — and nothing is written until you say yes.</p>
+        <p>Turn scattered documents and spreadsheets into something your team can actually work with.</p>
+      </div>
+      <div class="lp-flow">
+        <div class="lp-files">
+          <span class="lp-chip">customers.xlsx</span>
+          <span class="lp-chip">contract.pdf</span>
+          <span class="lp-chip">playbook.md</span>
+        </div>
+        <span class="lp-flow-arrow">Binders reads</span>
+        <div class="lp-recs">
+          <span class="lp-chip">42 clients</span>
+          <span class="lp-chip">1 agreement</span>
+          <span class="lp-chip">9 procedures</span>
+        </div>
+      </div>
     </div>
   </section>
 

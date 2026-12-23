@@ -336,6 +336,44 @@ class AdminJourneyTest < JourneyTest
     refute_includes_text "A real step"
   end
 
+  # A generated form can carry one verb over a whole set rather than a verb per
+  # record, which is what "invite every client at onboarding" has to mean when
+  # there are ninety of them. The set is read when the button is pressed, not
+  # when the form was made.
+  def test_a_generated_form_runs_one_verb_over_a_whole_set
+    sign_up
+    clients = binder("clients")
+    3.times do |i|
+      post_form "/actions/create_record", binder_id: clients.id, title: "Pending #{i}",
+                                          status: "onboarding", email: "pending#{i}@example.test"
+    end
+    post_form "/actions/create_record", binder_id: clients.id, title: "Already signed up",
+                                        status: "active", email: "signed@example.test"
+
+    me = membership("morgan@example.com")
+    form = Binders::AI.custom_form(me, {
+      "title" => "Invite everyone at onboarding",
+      "steps" => [{ "action" => "invite_guest", "each" => { "binder" => "clients", "status" => "onboarding" },
+                    "params" => { "record_id" => "{{record_id}}", "email" => "{{record_email}}" } }]
+    })
+    assert_equal 1, form[:steps].size, "one step, not one per record"
+    assert_equal 3, form[:steps].first["count"], "counted for the person to read before pressing"
+
+    # A record leaves the set between the form being made and the button being
+    # pressed, so the button acts on three, not on the four that were there.
+    post_form "/actions/create_record", binder_id: clients.id, title: "Pending late",
+                                        status: "onboarding", email: "late@example.test"
+    post_form "/custom", token: form[:token]
+    follow_redirect! while last_response.redirect?
+
+    invited = Membership.where(role: "guest").includes(:user).map { _1.user.email }.sort
+    assert_equal %w[late@example.test pending0@example.test pending1@example.test pending2@example.test], invited,
+                 "every record in the set when the button was pressed, and only those"
+    refute_includes invited, "signed@example.test", "a record the filters never named"
+    assert_equal 4, mails_to("late@example.test").size + mails_to("pending0@example.test").size +
+                    mails_to("pending1@example.test").size + mails_to("pending2@example.test").size
+  end
+
   def test_csv_dropped_on_the_omnibar_offers_an_import
     sign_up
     post_form "/uploads", file: Rack::Test::UploadedFile.new(StringIO.new("title,tags\nBo's Beans,prospect\n"), "text/csv", original_filename: "clients.csv")

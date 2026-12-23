@@ -61,6 +61,12 @@ module Binders
         "add a client and open a kickoff task for them"): render a `custom_form` with the
         inputs the person should confirm and `steps` that call registered actions, using
         {{field_name}} to insert a form input into a step param.
+      - The same verb over a set ("invite every client at onboarding", "ask each overdue
+        invoice's owner for an update"): give that one step an `each` with the filters that
+        name the set, rather than one step per record. It runs once for every record those
+        filters return, with {{record_id}}, {{record_title}}, {{record_slug}} and
+        {{record_email}} standing for each one — one step, whether the set holds five
+        records or five hundred. Say in `note` how many it will touch.
       - Distributions, breakdowns, "how many by X": use a `chart` block (group_by and
         filters). The server tallies and draws it — never draw a chart out of text,
         markdown tables or bars, and never put counts you guessed in text.
@@ -273,7 +279,11 @@ module Binders
                                 value: { type: "string" }, required: { type: "boolean" } } } },
                 steps: { type: "array", description: "custom_form: registered actions run in order", items: {
                   type: "object", required: %w[action params],
-                  properties: { action: { type: "string", enum: action_names }, params: { type: "object" } } } },
+                  properties: { action: { type: "string", enum: action_names }, params: { type: "object" },
+                                each: filters.except(:required).merge(
+                                  description: "run this one step once per record these filters name, instead of repeating it: " \
+                                               "{{record_id}}, {{record_title}}, {{record_slug}} and {{record_email}} stand for each one"
+                                ) } } },
                 new_binder: { type: "object", description: "intake blocks: a binder to create for these records",
                               properties: { name: { type: "string" }, kind: { type: "string", enum: ::Binder::KINDS },
                                             statuses: { type: "string", description: "comma separated, in order; omit for a plain collection" },
@@ -429,8 +439,18 @@ module Binders
       end.uniq
     end
 
+    # A list of verbs is capped because a plan is signed and travels in a form;
+    # a verb over a *set* isn't, because it is one step however many records the
+    # set holds. `each` carries list_records filters, resolved when the form is
+    # submitted — through the submitter's own scopes, so it is whatever they can
+    # see at that moment — and the step runs once per record, with
+    # {{record_id}}, {{record_title}}, {{record_slug}} and {{record_email}}
+    # standing for each one.
+    STEP_LIMIT = 50
+    SWEEP_LIMIT = 500
+
     def custom_form(m, b)
-      steps = Array(b["steps"]).first(10).select { |s| (a = Actions[s["action"]]) && a.mutating && a.allowed?(m) }
+      steps = Array(b["steps"]).first(STEP_LIMIT).select { |s| (a = Actions[s["action"]]) && a.mutating && a.allowed?(m) }
       return nil if steps.empty?
       fields = Array(b["fields"]).first(12).map do |f|
         { "name" => f["name"].to_s.parameterize(separator: "_").presence || "field", "label" => f["label"].to_s.first(80),
@@ -438,10 +458,21 @@ module Binders
           "options" => Array(f["options"]).map(&:to_s).first(30), "to" => %w[Record Binder User].include?(f["to"]) ? f["to"] : nil,
           "value" => f["value"].to_s, "required" => !!f["required"] }
       end
-      plan = { "steps" => steps.map { { "action" => _1["action"], "params" => _1["params"].to_h } }, "fields" => fields.map { _1["name"] },
+      plan = { "steps" => steps.map { |s|
+                 step = { "action" => s["action"], "params" => s["params"].to_h }
+                 sweep = (s["each"] || {}).to_h.stringify_keys.slice(*Actions::FILTER_KEYS).compact_blank
+                 step["each"] = sweep if sweep.any?
+                 step
+               }, "fields" => fields.map { _1["name"] },
                "membership_id" => m.id, "expires" => 30.minutes.from_now.to_i }
-      { type: "custom_form", title: b["title"].presence || "Custom action", note: b["note"], fields:, steps: plan["steps"], token: AI.verifier.generate(plan) }
+      # The plan is signed, so it can't carry a count the person might read and
+      # the server wouldn't honour: what a sweep would touch is counted here,
+      # for the form to show, and counted again when it runs.
+      shown = plan["steps"].map { |s| s["each"] ? s.merge("count" => sweep_count(m, s["each"])) : s }
+      { type: "custom_form", title: b["title"].presence || "Custom action", note: b["note"], fields:, steps: shown, token: AI.verifier.generate(plan) }
     end
+
+    def sweep_count(m, filters) = Actions.query(m, "records", filters).limit(SWEEP_LIMIT).count
 
     # ── Intake: a file, read, proposed as records ────────────────────────────
     # The model reads what was dropped and says what it should become. Nothing
@@ -514,13 +545,27 @@ module Binders
       raise Actions::Denied, "This form belongs to someone else." if plan["membership_id"] != m.id
       values = values.to_h.stringify_keys.slice(*plan["fields"])
       ActiveRecord::Base.transaction do
-        plan["steps"].map do |step|
-          params = step["params"].transform_values { |v| v.is_a?(String) ? v.gsub(/\{\{\s*(\w+)\s*\}\}/) { values[Regexp.last_match(1)].to_s } : v }
-          Actions.run(step["action"], m, params)
+        plan["steps"].flat_map do |step|
+          next [run_step(m, step, values)] if step["each"].blank?
+          # The set is read now, not when the form was made: a record that has
+          # moved out of it since, or that this person can't see, isn't in it.
+          Actions.query(m, "records", step["each"]).limit(SWEEP_LIMIT).map { run_step(m, step, values, _1) }
         end
       end
     rescue ActiveSupport::MessageVerifier::InvalidSignature
       raise Actions::Denied, "This form was changed after it was generated."
+    end
+
+    # One step, with what the person typed — and, for a step that stands for a
+    # set, the record it is being run for — filled into its params.
+    def run_step(m, step, values, record = nil)
+      about = record ? { "record_id" => record.id.to_s, "record_title" => record.title.to_s,
+                         "record_slug" => record.slug.to_s, "record_email" => record.email.to_s } : {}
+      params = step["params"].transform_values do |v|
+        next v unless v.is_a?(String)
+        v.gsub(/\{\{\s*(\w+)\s*\}\}/) { about[Regexp.last_match(1)] || values[Regexp.last_match(1)].to_s }
+      end
+      Actions.run(step["action"], m, params)
     end
 
     def plain(obj) = JSON.parse(JSON.generate(obj))

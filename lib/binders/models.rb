@@ -381,6 +381,10 @@ class Record < ApplicationRecord
   field :assignee_id, :ref, to: "User", label: "Assignee"
   field :tags, :tags
   field :due_on, :date, label: "Due"
+  # The person this record is about. A public form has always written one and
+  # the lists have always shown it; it took being able to invite everyone at
+  # onboarding in one go to notice that nothing could *set* one.
+  field :email, :email, hint: "the person this record is about — who an invite or a reply goes to"
   field :slug, hint: "worked out from the title; only a CSV import sets one"
   field :body, :markdown, label: "Description"
 

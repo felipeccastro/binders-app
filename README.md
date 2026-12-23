@@ -139,7 +139,7 @@ ruby -Itest test/journeys_test.rb
 DATABASE_URL=postgres://localhost/binders_test ruby -Itest test/journeys_test.rb
 ```
 
-The 50 journeys cover:
+The 51 journeys cover:
 
 - an admin setting up a workspace and working a record end to end: a binder from the omnibar, a record with an embedded upload, tags checked against the binder's vocabulary, status history, a checklist, a link read from both ends, filtered export and a round-trip import
 - a binder with no workflow behaving as a plain collection, and becoming a board when statuses are added
@@ -161,6 +161,7 @@ The 50 journeys cover:
 - a guest seeing their record and what's linked to it and nothing else, raising something new, and writing back
 - the template gallery on the landing page, and a preview rendering real presentations over records that are never saved
 - the landing page's AI section asking its own questions, in the shapes the assistant really answers in — and naming the verbs its buttons would run
+- a generated form running one verb over a whole set, read when the button is pressed rather than when the form was made
 - a record inside a preview opening on its own page, with its checklist and its place in the workflow
 - a preview reading nothing from the database, even when a real record shares an id with one of its own
 - a binder taking a record from a stranger through its public form, and refusing a robot, a stale token and an invented tag
