@@ -185,6 +185,8 @@ class Membership < ApplicationRecord
   def staff? = admin? || member?
   def active? = deactivated_at.nil?
 
+  has_many :api_tokens, dependent: :destroy
+
   # Small per-person settings (last binder opened, filters per binder).
   def prefs = @prefs ||= (JSON.parse(preferences.to_s) rescue {}) || {}
   def pref(*path) = prefs.dig(*path.map(&:to_s))
@@ -766,6 +768,43 @@ class Attachment < ApplicationRecord
     return m.staff? if private?
     owner.class.visible_to(m).exists?(owner.id)
   end
+end
+
+# A key for somebody's own tools — an editor, an agent, a script — to act as
+# them through the MCP server. One key, one membership: the role it carries and
+# the organization it can see are the ones it was made in, and nothing about a
+# key widens either.
+class ApiToken < ApplicationRecord
+  PREFIX = "bnd"
+  belongs_to :membership
+
+  validates :name, presence: true
+  scope :live, -> { where(revoked_at: nil) }
+
+  # The key is random enough that a digest is all the protection it needs: 160
+  # bits, hashed once, never stored and never recoverable. A password needs
+  # bcrypt because people choose it; this one nobody chose.
+  def self.digest_of(key) = Digest::SHA256.hexdigest("binders-api:#{key}")
+
+  # Returns [token, key]. The key is the only time it exists in the clear.
+  def self.issue!(membership, name)
+    key = "#{PREFIX}_#{SecureRandom.alphanumeric(32)}"
+    [create!(membership:, name: name.to_s.strip.presence || "Untitled key", digest: digest_of(key)), key]
+  end
+
+  # The membership a key acts as, or nil. Deactivated people and revoked keys
+  # resolve to nobody, so taking someone off the team takes their keys with it.
+  def self.membership_for(key)
+    return nil if key.to_s.strip.empty?
+    token = live.find_by(digest: digest_of(key.to_s.strip))
+    return nil unless token&.membership&.active?
+    token.update_column(:last_used_at, Time.current)
+    token.membership
+  end
+
+  def revoke! = update!(revoked_at: Time.current)
+  def revoked? = revoked_at.present?
+  def tail = "#{PREFIX}_…"
 end
 
 class Event < ApplicationRecord

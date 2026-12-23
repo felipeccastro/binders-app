@@ -12,6 +12,22 @@ require_relative "lib/binders"
 # Two nouns, two URL spaces: /b/:binder is a collection, /r/:record is one
 # thing in it. Everything administrative lives under /settings.
 class App < Sinatra::Base
+  # A CSRF token answers one question: did a browser send this because a page on
+  # another site told it to? The MCP endpoint can't be made to — it carries a key
+  # in a header, which no browser attaches on anybody's behalf, and it reads no
+  # cookie. Rack::Protection has no path filter, so the check is wired around it
+  # here rather than switched off anywhere.
+  class CsrfExceptKeys
+    EXEMPT = "/mcp"
+
+    def initialize(app)
+      @plain = app
+      @guarded = Rack::Protection::AuthenticityToken.new(app)
+    end
+
+    def call(env) = (env["PATH_INFO"] == EXEMPT ? @plain : @guarded).call(env)
+  end
+
   configure do
     set :root, __dir__
     set :views, File.join(__dir__, "views")
@@ -21,7 +37,7 @@ class App < Sinatra::Base
     set :session_secret, Binders.secret
     set :show_exceptions, false
     set :raise_errors, ENV["RACK_ENV"] == "test"
-    use Rack::Protection::AuthenticityToken
+    use CsrfExceptKeys
     Binders::Database.connect! unless ActiveRecord::Base.connected?
   end
 
@@ -559,6 +575,61 @@ class App < Sinatra::Base
     @message = e.message
     status 422
     erb(:"shared/_error", layout: false)
+  end
+
+  # ── MCP ─────────────────────────────────────────────────────────────────────
+  # Somebody else's tools, acting as them. One POST of JSON-RPC per call, a key
+  # in the Authorization header, and no state kept between calls — so there is
+  # nothing to keep in sync and nothing to expire but the key.
+  #
+  # The key names a membership, which is the whole of the authorisation: every
+  # tool behind here reads through that person's own scopes and runs verbs their
+  # role allows. `Current.membership` is set from it the same way the session
+  # sets it for a browser, so events, subscriptions and mentions are written as
+  # them and not as nobody.
+  post "/mcp" do
+    content_type "application/json"
+    key = request.env["HTTP_AUTHORIZATION"].to_s[/\ABearer\s+(.+)\z/i, 1]
+    mem = key && ApiToken.membership_for(key)
+    halt(401, { jsonrpc: "2.0", id: nil,
+                error: { code: -32001, message: "This needs a Binders key: Authorization: Bearer bnd_…" } }.to_json) unless mem
+    Current.reset
+    Current.membership = mem
+
+    begin
+      message = JSON.parse(request.body.read.to_s)
+    rescue JSON::ParserError => e
+      halt 400, { jsonrpc: "2.0", id: nil, error: { code: -32700, message: e.message } }.to_json
+    end
+
+    # The spec allows a batch, which is an array of the same thing.
+    replies = Array(message.is_a?(Array) ? message : [message]).filter_map { Binders::MCP.handle(mem, _1) }
+    return (status 202; "") if replies.empty? # notifications only: nothing to answer
+    (message.is_a?(Array) ? replies : replies.first).to_json
+  end
+
+  # The other half of Streamable HTTP is a server-opened stream, which this
+  # server has no use for: every answer fits in the reply to the call.
+  get("/mcp") { halt 405, { jsonrpc: "2.0", id: nil, error: { code: -32000, message: "POST only" } }.to_json }
+
+  # ── Keys ────────────────────────────────────────────────────────────────────
+  # A key is shown once, on the page that made it, and never again: what is kept
+  # is a digest. Revoking is the only other thing you can do to one.
+  post "/profile/keys" do
+    require_login!
+    token, @key = ApiToken.issue!(m, params[:name])
+    notice! "Key made. Copy it now — it isn't shown again."
+    session[:fresh_key] = @key
+    session[:fresh_key_id] = token.id
+    redirect "/settings#keys"
+  end
+
+  post "/profile/keys/:id/revoke" do
+    require_login!
+    token = m.api_tokens.find(params[:id])
+    token.revoke!
+    notice! "Revoked #{token.name}. Anything using it stops now."
+    redirect "/settings#keys"
   end
 
   # ── Binders ─────────────────────────────────────────────────────────────────

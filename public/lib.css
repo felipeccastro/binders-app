@@ -1462,6 +1462,24 @@ details.pop > summary::-webkit-details-marker { display: none; }
    to the edges to read as a break in the panel rather than a line in a form. */
 .pop-split { border: 0; border-top: 1px solid var(--line); margin: 7px -6px 3px; }
 
+/* ── Keys: shown once, then a digest ─────────────────────────────────── */
+
+.key-fresh {
+  margin: 0 0 16px; padding: 14px 16px; border-radius: var(--r-lg);
+  border: 1px solid color-mix(in oklab, var(--ok) 45%, var(--line)); background: var(--surface);
+}
+.key-value { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 8px; }
+.key-value code {
+  font: 400 var(--fs-sm) var(--mono); padding: 7px 10px; border-radius: 7px;
+  background: var(--surface-2); border: 1px solid var(--line); overflow-wrap: anywhere;
+}
+.key-copy[data-copied] { color: var(--ok); border-color: color-mix(in oklab, var(--ok) 55%, var(--line-strong)); }
+.key-snippet {
+  margin: 0 0 14px; padding: 12px 14px; border-radius: var(--r); overflow-x: auto;
+  background: var(--surface-2); border: 1px solid var(--line);
+}
+.key-snippet code { font: 400 var(--fs-xs)/1.7 var(--mono); color: var(--text); white-space: pre; }
+
 /* ── Appearance: three little skies ──────────────────────────────────── */
 /*    Every swatch carries its own theme's ground and its own aurora as
       literal colours, because a swatch drawn in the theme you are already in

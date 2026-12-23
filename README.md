@@ -59,6 +59,18 @@ verbs, run in one transaction when you press it. One step can stand for a whole
 set, so *invite every client at onboarding* is one verb over a filter rather than
 ninety steps, and the set is read when the button is pressed.
 
+**Your binders, in whatever you already work in.** Binders is an MCP server as
+well as an app: make a key in Settings, point Claude Code (or anything else that
+speaks MCP) at `/mcp`, and it gets nine tools — search, the binders, one binder,
+the records, one record, a chart, the verbs your role allows, what each verb
+takes, and running one. A key carries exactly one membership's reach, so it can
+read and do precisely what you can, and nothing more.
+
+```sh
+claude mcp add --transport http binders https://binders.app/mcp \
+  --header "Authorization: Bearer bnd_…"
+```
+
 **Charts it can't fake.** A distribution comes back as a donut with a legend:
 the model picks the grouping, the server does the tallying, through the same
 visibility scopes as any list.
@@ -123,10 +135,11 @@ app.rb                     routes: thin, fragment-aware
 lib/binders/models.rb      Binder and Record, `field` declarations, `visible_to` scopes
 lib/binders/actions.rb     the verbs: one registry for forms, the bar, the AI and the console
 lib/binders/ai.rb          the tool loop: read tools in, render blocks out
+lib/binders/mcp.rb         the MCP server: the same reach, through a key
 lib/binders/templates.rb   the landing page's examples, built in memory
 views/                     ERB, escape-by-default
 public/lib.css, lib.js     one stylesheet, one script, custom elements
-test/journeys_test.rb      54 end-to-end journeys (Rack::Test)
+test/journeys_test.rb      57 end-to-end journeys (Rack::Test)
 ```
 
 **Adding a field:** a column in `lib/binders/database.rb` and a `field` line on

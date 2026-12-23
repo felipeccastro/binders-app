@@ -119,7 +119,13 @@ document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-copy]");
   if (!el?.dataset.copy) return;
   navigator.clipboard?.writeText(el.dataset.copy)
-    .then(() => { try { sessionStorage.setItem(COPIED, "1"); } catch {} })
+    .then(() => {
+      try { sessionStorage.setItem(COPIED, "1"); } catch {}
+      // A button that stays on screen says so itself; the ones that hand over a
+      // link are gone by the time the page comes back, and the note covers those.
+      el.dataset.copied = "";
+      setTimeout(() => delete el.dataset.copied, 1600);
+    })
     .catch(() => {});
 });
 

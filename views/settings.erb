@@ -8,6 +8,7 @@
     <% if m.staff? %><a href="#team">Team <small><%= @memberships.count { _1.staff? } %></small></a><% end %>
     <% if m.staff? %><a href="#guests">Guests <small><%= @memberships.count(&:guest?) %></small></a><% end %>
     <a href="#account">Account</a>
+    <a href="#keys">Keys <small><%= m.api_tokens.live.size %></small></a>
     <a href="#organizations">Organizations <small><%= @orgs.size %></small></a>
   </tab-nav>
 
@@ -114,6 +115,73 @@
       </div>
       <footer class="form-actions"><button class="btn primary">Change password</button></footer>
     </form>
+  </section>
+
+  <%# A key is the whole of the authorisation for the MCP server, so this page
+      says what one can do before it offers to make one. It is shown once: what
+      is kept is a digest, which is why nobody can read it back — including us. %>
+  <section id="keys" class="sheet">
+    <h2 class="sheet-h">Keys</h2>
+    <p class="hint">A key lets your own tools — an editor, an agent, a script — work in Binders as you,
+      through its MCP server. It carries this organization and this role and nothing else: a key can do
+      what you can do. Make one per tool, and revoke it when that tool is done with it.</p>
+
+    <% if (fresh = session.delete(:fresh_key)) %>
+      <div class="key-fresh">
+        <p class="pop-label">Your new key — copy it now</p>
+        <p class="key-value"><code><%= fresh %></code>
+          <button type="button" class="btn ghost small key-copy" data-copy="<%= fresh %>">Copy</button></p>
+        <p class="hint">This is the only time it is shown. What is kept is a digest, so it can't be read back
+          out of the database — if you lose it, revoke it and make another.</p>
+      </div>
+    <% end %>
+
+    <% keys = m.api_tokens.live.order(created_at: :desc).to_a %>
+    <% if keys.any? %>
+      <ul class="org-list">
+        <% keys.each do |key| %>
+          <li>
+            <span>
+              <strong><%= key.name %></strong>
+              <small class="muted">made <%== ago(key.created_at) %><%== " · last used #{ago(key.last_used_at)}" if key.last_used_at %><%= " · never used" unless key.last_used_at %></small>
+            </span>
+            <span class="org-actions">
+              <form method="post" action="/profile/keys/<%= key.id %>/revoke" data-confirm="Revoke <%= key.name %>? Anything using it stops working.">
+                <%== csrf_field %>
+                <button class="link-btn danger">Revoke</button>
+              </form>
+            </span>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="empty">No keys yet. Make one when you want to reach your binders from somewhere else.</p>
+    <% end %>
+
+    <form method="post" action="/profile/keys" class="inline-form">
+      <%== csrf_field %>
+      <label class="grow"><span class="visually-hidden">What it is for</span>
+        <input name="name" required placeholder="Claude Code on my laptop"></label>
+      <button class="btn ghost">Make a key</button>
+    </form>
+
+    <h2 class="sheet-h">Connecting a tool</h2>
+    <p class="hint">The server speaks MCP over HTTP at <code><%= Binders::Mailer.url("/mcp") %></code>. In Claude
+      Code, one line:</p>
+    <pre class="key-snippet"><code>claude mcp add --transport http binders <%= Binders::Mailer.url("/mcp") %> \
+  --header "Authorization: Bearer <%= ApiToken::PREFIX %>_your_key_here"</code></pre>
+    <p class="hint">Anything else that speaks MCP wants the same two things — the URL and the header:</p>
+    <pre class="key-snippet"><code>{
+  "mcpServers": {
+    "binders": {
+      "type": "http",
+      "url": "<%= Binders::Mailer.url("/mcp") %>",
+      "headers": { "Authorization": "Bearer <%= ApiToken::PREFIX %>_your_key_here" }
+    }
+  }
+}</code></pre>
+    <p class="hint">It brings nine tools: search, the binders, one binder, the records, one record, a chart,
+      the verbs this key may run, what each verb takes, and running one. Everything but the last reads.</p>
   </section>
 
   <section id="organizations" class="sheet">

@@ -428,6 +428,114 @@ class AdminJourneyTest < JourneyTest
     assert_includes_text "Read the licence"
   end
 
+  # The MCP server: somebody else's tools, acting as them. A key is the whole of
+  # the authorisation, and it carries exactly one membership's reach.
+  def test_a_key_works_the_binders_through_mcp
+    sign_up
+    support = binder("support")
+    post_form "/actions/create_record", binder_id: support.id, title: "Checkout fails", tags: ["", "bug"], priority: "urgent"
+    bug = record("Checkout fails")
+
+    get "/settings"
+    assert_includes_text "A key lets your own tools"
+    post_form "/profile/keys", name: "Claude Code on my laptop"
+    follow_redirect! while last_response.redirect?
+    key = html[/bnd_[A-Za-z0-9]{32}/] or flunk("the page never showed a key")
+    assert_includes_text "only time it is shown"
+
+    get "/settings"
+    refute_includes_text key, "and it is never shown again"
+
+    # Nothing without one.
+    post "/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" }.to_json, "CONTENT_TYPE" => "application/json"
+    assert_equal 401, last_response.status
+
+    rpc = lambda do |method, params = {}, bearer: key|
+      post "/mcp", { jsonrpc: "2.0", id: 7, method:, params: }.to_json,
+           "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer #{bearer}"
+      JSON.parse(html)
+    end
+    tool = ->(name, args = {}) { JSON.parse(rpc.call("tools/call", { "name" => name, "arguments" => args }).dig("result", "content", 0, "text")) }
+
+    hello = rpc.call("initialize")
+    assert_equal "2025-06-18", hello.dig("result", "protocolVersion")
+    assert_equal "binders", hello.dig("result", "serverInfo", "name")
+    assert_includes hello.dig("result", "instructions"), "never invent a status"
+
+    assert_equal %w[search list_binders get_binder list_records get_record chart list_actions describe_action run_action],
+                 rpc.call("tools/list").dig("result", "tools").map { _1["name"] }
+
+    # Reading: the same scopes, the same serialisers the assistant answers with.
+    assert_includes tool.call("search", "query" => "checkout").map { _1["label"] }, "Checkout fails"
+    assert_includes tool.call("list_binders").map { _1["slug"] }, "support"
+    assert_equal "triage", tool.call("get_record", "id" => bug.id.to_s)["status"]
+    assert_equal 1, tool.call("list_records", "binder" => "support", "priority" => "urgent").size
+    assert_equal({ "label" => "bug", "count" => 1, "percent" => 100 },
+                 tool.call("chart", "group_by" => "tag", "filters" => { "binder" => "support" })["slices"].first)
+
+    # Writing: the one tool that does, through the verb registry.
+    assert_includes tool.call("list_actions").map { _1["name"] }, "update_record"
+    assert_equal "resolved", tool.call("describe_action", "action" => "update_record", "binder" => "support")
+                                 .dig("schema", "properties", "status", "enum").last
+    ran = tool.call("run_action", "action" => "update_record", "params" => { "id" => bug.id.to_s, "status" => "resolved" })
+    assert_equal "resolved", bug.reload.status
+    assert_equal "Updated Checkout fails", ran["said"]
+
+    # A verb the binder's own vocabulary refuses comes back as a reason, not a crash.
+    refused = rpc.call("tools/call", { "name" => "run_action",
+                                       "arguments" => { "action" => "update_record",
+                                                        "params" => { "id" => bug.id.to_s, "status" => "invented" } } })
+    assert refused.dig("result", "isError"), "a refusal is a tool error, so the model can read it and retry"
+    assert_includes refused.dig("result", "content", 0, "text"), "must be one of"
+
+    # A revoked key is nobody.
+    post_form "/profile/keys/#{membership("morgan@example.com").api_tokens.live.first!.id}/revoke"
+    post "/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" }.to_json,
+         "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer #{key}"
+    assert_equal 401, last_response.status
+  end
+
+  # A guest's key reaches exactly as far as the guest does, which is the point
+  # of hanging the key on a membership rather than on a person.
+  def test_a_guests_key_sees_what_the_guest_sees
+    sign_up
+    post_form "/actions/create_record", binder_id: binder("clients").id, title: "Harbor Coffee Co.", status: "active"
+    harbor = record("Harbor Coffee Co.")
+    post_form "/actions/create_record", binder_id: binder("clients").id, title: "Someone else"
+    token = invite_guest(harbor, "priya@harbor.test")
+    accept_invite(token)
+
+    post_form "/profile/keys", name: "Priya's own tools"
+    follow_redirect! while last_response.redirect?
+    key = html[/bnd_[A-Za-z0-9]{32}/]
+
+    post "/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call",
+                   params: { name: "list_records", arguments: {} } }.to_json,
+         "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer #{key}"
+    seen = JSON.parse(JSON.parse(html).dig("result", "content", 0, "text")).map { _1["label"] }
+    assert_equal ["Harbor Coffee Co."], seen, "their own record, and nothing else in the binder"
+
+    post "/mcp", { jsonrpc: "2.0", id: 2, method: "tools/call",
+                   params: { name: "run_action", arguments: { action: "invite_guest", params: { record_id: harbor.id.to_s, email: "x@y.test" } } } }.to_json,
+         "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer #{key}"
+    answer = JSON.parse(html)
+    assert answer.dig("result", "isError"), "a guest's key can't run an admin's verb"
+  end
+
+  # The page boasts about the MCP server, so the boast has to match the server:
+  # the same nine tools, named the same way.
+  def test_the_landing_page_names_the_tools_the_server_actually_has
+    get "/"
+    assert_includes_text %(id="mcp")
+    assert_includes_text "claude mcp add --transport http binders"
+    assert_includes_text "9 tools"
+    named = html.scan(%r{<li><code>([a-z_]+)</code>}).flatten
+
+    sign_up # a membership, so the server can be asked what it really has
+    assert_equal Binders::MCP.tools(membership("morgan@example.com")).map { _1[:name] }, named,
+                 "the page lists the tools the server has, in the order it has them"
+  end
+
   def test_csv_dropped_on_the_omnibar_offers_an_import
     sign_up
     post_form "/uploads", file: Rack::Test::UploadedFile.new(StringIO.new("title,tags\nBo's Beans,prospect\n"), "text/csv", original_filename: "clients.csv")

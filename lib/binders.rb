@@ -22,6 +22,9 @@ require "csv"
 require "fileutils"
 
 module Binders
+  # Said out loud in one place only: the MCP handshake, where a server has to
+  # name itself and its version to whatever is connecting.
+  VERSION = "1.0"
   ROOT = File.expand_path("..", __dir__)
 
   def self.root(*parts) = File.join(ROOT, *parts)
@@ -53,3 +56,4 @@ require_relative "binders/csv_io"
 require_relative "binders/forms"
 require_relative "binders/mentions"
 require_relative "binders/extract"
+require_relative "binders/mcp"

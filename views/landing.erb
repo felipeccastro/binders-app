@@ -282,7 +282,43 @@
     </div>
   </section>
 
-  <section class="lp-section" id="operations">
+  <%# The same reach, somewhere else. The boast is the scope line at the end:
+      a key is one membership, so what a tool can touch is what its owner can. %>
+  <section class="lp-section" id="mcp">
+    <div class="lp-wrap lp-reveal">
+      <p class="lp-eyebrow">Binders MCP</p>
+      <h2>And the same thing, from wherever you work.</h2>
+      <div class="lp-section-intro">
+        <p>Binders is an MCP server as well as an app. Make a key, point your editor or your agent at
+          it, and your binders are in there with you — the same records, the same verbs, the same
+          limits. Two lines, no install, nothing to keep in sync.</p>
+      </div>
+
+      <pre class="lp-term"><code><span class="lp-term-dim">$</span> claude mcp add --transport http binders https://binders.app/mcp \
+    --header "Authorization: Bearer bnd_…"
+<span class="lp-term-ok">✓</span> binders · 9 tools</code></pre>
+
+      <ul class="lp-tools">
+        <% [["search", "every word matching, across what you can see"],
+            ["list_binders", "what you keep, and the words each one uses"],
+            ["get_binder", "one binder: its workflow, its tags, its lists"],
+            ["list_records", "the same filters the app filters with"],
+            ["get_record", "fields, checklist, its list, relations, history"],
+            ["chart", "the tallies — counted by the server, not guessed"],
+            ["list_actions", "the verbs your role allows"],
+            ["describe_action", "what one takes before you run it"],
+            ["run_action", "runs it. The one that writes"]].each do |name, what| %>
+          <li><code><%= name %></code><span><%= what %></span></li>
+        <% end %>
+      </ul>
+
+      <p class="lp-section-note">A key is one person in one organization: it reads what they read and
+        runs what their role allows, and the page that makes one says so before it does. Revoke it and
+        whatever was holding it stops, mid-sentence.</p>
+    </div>
+  </section>
+
+  <section class="lp-section lp-section-alt" id="operations">
     <div class="lp-wrap">
       <div class="lp-reveal">
         <p class="lp-eyebrow">The problem</p>
@@ -336,7 +372,7 @@
     </div>
   </section>
 
-  <section class="lp-section lp-section-alt" id="examples">
+  <section class="lp-section" id="examples">
     <div class="lp-wrap">
       <div class="lp-reveal">
         <p class="lp-eyebrow">Examples</p>
@@ -366,7 +402,7 @@
     </div>
   </section>
 
-  <section class="lp-section" id="views">
+  <section class="lp-section lp-section-alt" id="views">
     <div class="lp-wrap">
       <div class="lp-reveal">
         <p class="lp-eyebrow">One set of records</p>
@@ -430,7 +466,7 @@
     </div>
   </section>
 
-  <section class="lp-section lp-section-alt" id="shape">
+  <section class="lp-section" id="shape">
     <div class="lp-wrap">
       <div class="lp-reveal">
         <p class="lp-eyebrow">Write it down once</p>
@@ -487,7 +523,7 @@ Browser, device, account:</pre>
     </div>
   </section>
 
-  <section class="lp-section" id="import">
+  <section class="lp-section lp-section-alt" id="import">
     <div class="lp-wrap lp-reveal">
       <p class="lp-eyebrow">Day one</p>
       <h2>Bring your existing information.</h2>
@@ -516,7 +552,7 @@ Browser, device, account:</pre>
     </div>
   </section>
 
-  <section class="lp-section lp-section-alt" id="share">
+  <section class="lp-section" id="share">
     <div class="lp-wrap">
       <div class="lp-reveal">
         <p class="lp-eyebrow">Both directions</p>
@@ -551,7 +587,7 @@ Browser, device, account:</pre>
     </div>
   </section>
 
-  <section class="lp-section" id="growth">
+  <section class="lp-section lp-section-alt" id="growth">
     <div class="lp-wrap lp-reveal">
       <p class="lp-eyebrow">How you begin</p>
       <h2>Start small. Grow naturally.</h2>
@@ -579,7 +615,7 @@ Browser, device, account:</pre>
   <%# Pricing: three columns, hairlines between them like every other band on
       this page. The middle one carries the aurora along its top edge because it
       is the one most people want, and nothing else on the page does that. %>
-  <section class="lp-section lp-section-alt" id="pricing">
+  <section class="lp-section" id="pricing">
     <div class="lp-wrap lp-reveal">
       <p class="lp-eyebrow">Pricing</p>
       <h2>Pay when it is running your business.</h2>

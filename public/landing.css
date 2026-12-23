@@ -395,6 +395,30 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .lp-coda { margin: clamp(36px, 5vw, 52px) 0 0; max-width: 46ch; font-size: clamp(1.0625rem, 1rem + .3vw, 1.25rem); color: var(--text); }
 
+/* ── MCP: a terminal line, and the nine things it brings ─────────────── */
+
+.lp-term {
+  margin: clamp(36px, 5vw, 52px) 0 0; padding: 16px 18px; border-radius: var(--r);
+  background: var(--card); border: 1px solid var(--rule); overflow-x: auto;
+}
+.lp-section-alt .lp-term { background: var(--ink); }
+.lp-term code { font: 400 .8125rem/1.8 var(--mono); color: var(--text); white-space: pre; }
+.lp-term-dim { color: var(--faint); }
+.lp-term-ok { color: var(--mi); }
+
+.lp-tools {
+  margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 1px;
+  background: var(--rule); border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden;
+}
+@media (min-width: 760px) { .lp-tools { grid-template-columns: 1fr 1fr; } }
+.lp-tools li {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+  padding: 11px 16px; background: var(--ink);
+}
+.lp-section-alt .lp-tools li { background: var(--ink-2); }
+.lp-tools code { font: 400 .8125rem/1.5 var(--mono); color: var(--vi); }
+.lp-tools span { font-size: .8125rem; color: var(--muted); }
+
 /* ── Pricing: three columns, one of them carrying the aurora ──────────── */
 
 .lp-plans {

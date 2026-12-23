@@ -365,13 +365,18 @@ module Binders
         unit: r.unit, on_the_list_on: r.parent&.to_label }.compact
     end
 
+    # One key per fact. The summary is written with symbols and the record's own
+    # columns come back as strings, so without this a record answered with
+    # "status" twice — which a model reads as noise and a strict JSON parser
+    # reads as a mistake. The MCP server hands this to other people's tools,
+    # where it is a contract rather than a convenience.
     def detail(r)
-      data = summary(r).merge(r.attributes.slice(*::Record.field_names.map(&:to_s)))
-      data[:checklist] = r.checklist_items.map { { title: _1.title, done: _1.done } }
-      data[:linked] = r.linked_records.map { summary(_1) }
-      data[:list] = r.child_records.map { summary(_1) }.presence
-      data[:comments] = r.comments.last(10).map { "#{_1.user&.name}: #{_1.body.to_s.truncate(200)}" }
-      data[:history] = r.events.limit(10).map { "#{_1.created_at.to_date}: #{_1.sentence}" }
+      data = summary(r).transform_keys(&:to_s).merge(r.attributes.slice(*::Record.field_names.map(&:to_s)))
+      data["checklist"] = r.checklist_items.map { { title: _1.title, done: _1.done } }
+      data["linked"] = r.linked_records.map { summary(_1) }
+      data["list"] = r.child_records.map { summary(_1) }.presence
+      data["comments"] = r.comments.last(10).map { "#{_1.user&.name}: #{_1.body.to_s.truncate(200)}" }
+      data["history"] = r.events.limit(10).map { "#{_1.created_at.to_date}: #{_1.sentence}" }
       data
     end
 

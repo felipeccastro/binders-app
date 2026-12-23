@@ -256,6 +256,21 @@ module Binders
         add_column :records, :parent_id, :bigint unless column_exists?(:records, :parent_id)
         add_index :records, :parent_id unless index_exists?(:records, :parent_id)
 
+        # A key somebody's own tools sign in with. It belongs to a membership
+        # rather than to a person, because everything in here is scoped by one:
+        # a key carries exactly the role and the organization it was made in.
+        # Only the digest is kept — the key itself is shown once and never
+        # again, because a key you can read back out of a database is a
+        # password lying in a table.
+        create_table :api_tokens, if_not_exists: true do |t|
+          t.references :membership, null: false, foreign_key: { on_delete: :cascade }
+          t.string :name, null: false
+          t.string :digest, null: false, index: { unique: true }
+          t.datetime :last_used_at
+          t.datetime :revoked_at
+          t.timestamps
+        end
+
         # Dark or light, or whatever the browser is set to. A person's, not a
         # workspace's: the same eyes in every organization they belong to.
         add_column :users, :theme, :string unless column_exists?(:users, :theme)

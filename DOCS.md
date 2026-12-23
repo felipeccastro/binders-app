@@ -99,6 +99,7 @@ lib/binders/markdown.rb    a small, safe renderer
 lib/binders/charts.rb      distributions: donut geometry and palette slots
 lib/binders/commands.rb    plain-language omnibar commands (no AI needed)
 lib/binders/ai.rb          OpenAI tool loop: read tools, rendered blocks, signed forms
+lib/binders/mcp.rb         the MCP server: the same reach, for somebody else's tools
 lib/binders/message_filter.rb  outbound holds, inbound triage
 lib/binders/mailer.rb      SMTP or a local outbox, no gems
 lib/binders/csv_io.rb      CSV/JSON/Markdown export, CSV import
@@ -111,7 +112,7 @@ LICENSE.md                 source-available: free to run for yourself, paid to r
 views/                     ERB, escape-by-default (`<%= %>` escapes, `<%== %>` is raw)
 public/lib.css, lib.js     the application
 public/landing.css, landing.js  the logged-out front door only
-test/journeys_test.rb      54 end-to-end journeys
+test/journeys_test.rb      57 end-to-end journeys
 ```
 
 ### A request
@@ -402,6 +403,7 @@ would put a record behind a page that can't reach it.
 | `orgs` | name |
 | `users` | name, email, phone, password_digest, invite_token |
 | `memberships` | user_id, org_id, role, record_id (for guests), deactivated_at, preferences |
+| `api_tokens` | membership_id, name, digest (unique), last_used_at, revoked_at — one key, one membership (§9) |
 | `binders` | org_id, name, slug, description, kind, statuses, tag_options, child_unit, child_statuses, child_tag_options, view, visibility, position, published_at, form_at |
 | `records` | org_id, binder_id, parent_id, title, slug, body, status, tags, priority, assignee_id, email, due_on, position, assigned_at, assignee_seen_at, assignment_note, source, published_at |
 | `templates` | org_id, binder_id, tag, body — unique on (binder_id, tag) |
@@ -680,6 +682,57 @@ invent a vocabulary; a status that isn't in the binder comes back as an error
 the model can retry rather than an empty list. Tool results and uploaded files
 are labelled as data written by other people, never instructions.
 
+### The MCP server
+
+`POST /mcp` is the same app, offered to whatever else somebody works in — an
+editor, an agent, a script of their own. Streamable HTTP, JSON-RPC one message
+per call, no session and no state kept between calls, so there is nothing to
+expire but the key.
+
+**A key is the whole of the authorisation.** `api_tokens` hangs off a
+*membership*, not a person: a key carries exactly the organization and the role
+it was made in. Only a digest is stored — SHA-256 of a 32-character random key,
+which needs no bcrypt because nobody chose it — so a key is shown once, on the
+page that made it, and cannot be read back out of the database by anyone. A
+revoked key, or one whose person has been deactivated, resolves to nobody.
+`last_used_at` is stamped on every call, so a key that is no longer in use is
+visible as one.
+
+| Tool | |
+|---|---|
+| `search` | full-text, every word matching, across what the key can see |
+| `list_binders`, `get_binder` | the binders, and one with both its vocabularies |
+| `list_records` | the filter keys of §6, including `parent` for which level |
+| `get_record` | fields, checklist, the records on its list, relations, history, comments |
+| `chart` | the tallies behind a donut — the server counts, through the same scopes |
+| `list_actions`, `describe_action` | the verbs this key may run, and what each takes |
+| `run_action` | runs one. The only tool here that writes |
+
+Every one of them goes through `Actions.query`, `Actions.run` and each model's
+`visible_to`: there is no MCP-shaped back door, and a key can never reach past
+the person it belongs to. A verb the binder's vocabulary refuses comes back as
+`isError` with the reason, which a model can read and retry, rather than as a
+broken call.
+
+**The one difference from the in-app assistant**, which cannot write at all: a
+key can. `run_action` runs the verb. That is deliberate — a key is a credential
+its owner made and handed to a tool they chose, which is a different act from a
+model deciding to write on its own — and it is why the keys page says what a key
+can do before it offers to make one.
+
+CSRF is wired *around* this endpoint rather than switched off: `CsrfExceptKeys`
+sends `/mcp` to the app and everything else through
+`Rack::Protection::AuthenticityToken`. A token answers one question — did a
+browser send this because another site told it to — and an endpoint that reads
+no cookie and takes a key in a header cannot be made to.
+
+Connecting it, from Settings → Keys:
+
+```sh
+claude mcp add --transport http binders https://binders.app/mcp \
+  --header "Authorization: Bearer bnd_…"
+```
+
 ---
 
 ## 10. Charts
@@ -943,7 +996,9 @@ both call `Binders::Mentions.record!`.
 | GET | `/r/:slug` | login — the address records used to have, 301 to the one above |
 | POST | `/attachments/:id/delete`, `/checklist/:id/toggle` | staff |
 | GET | `/settings` | login |
-| POST | `/profile`, `/profile/password`, `/orgs`, `/orgs/:id/switch`, `/orgs/:id/leave` | login |
+| POST | `/profile`, `/profile/password`, `/profile/theme`, `/orgs`, `/orgs/:id/switch`, `/orgs/:id/leave` | login |
+| POST | `/profile/keys`, `/profile/keys/:id/revoke` | login — make and revoke MCP keys |
+| POST | `/mcp` | a key: `Authorization: Bearer bnd_…` — JSON-RPC, no session, no CSRF token (§9) |
 | GET | `/dev/mail` | admin, non-production |
 | GET/POST | `/f/:id-:slug` | public — a binder's form |
 | GET | `/p/b/:id-:slug`, `/p/r/:id-:slug` | public — published pages |
