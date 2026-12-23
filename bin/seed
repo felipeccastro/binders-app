@@ -1,9 +1,10 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Fills a demo workspace: four connected binders with records that point at
-# each other, the way a small company would actually use them.
-# `bin/seed --reset` wipes the database first.
+# Fills a demo workspace: three connected binders with records that point at
+# each other, the way a small company would actually use them — enough of them
+# that a list, a board and a calendar all look like a working week rather than
+# a feature demo. `bin/seed --reset` wipes the database first.
 #
 # Every account's password is password123:
 #   demo@example.com      admin, sees everything
@@ -42,6 +43,13 @@ ActiveRecord::Base.transaction do
     r
   end
 
+  # A record on another record's list. The parent is a record, so the binder
+  # comes from it, and the status and tags are the binder's list vocabulary
+  # rather than its own — an employee is "active", never "qualified".
+  on_list = lambda do |parent, title, status: nil, **attrs|
+    make.call(parent.binder, title, status:, parent_id: parent.id, **attrs)
+  end
+
   # A single newline is a line break in Markdown, so a description wrapped to fit
   # this file would keep that wrapping on the page — which is not what anyone
   # typing into the description would get. Paragraphs are run back together;
@@ -51,42 +59,154 @@ ActiveRecord::Base.transaction do
         .join("\n\n")
   end
 
-  # ── Clients ───────────────────────────────────────────────────────────────
+  # What a record is, as the person who keeps it would write it: a sentence,
+  # then the handful of facts they look up — the fields nobody had to design,
+  # because a description is where they go.
+  facts = lambda do |summary, **fields|
+    "#{summary}\n\n#{fields.map { |k, v| "- **#{k.to_s.tr("_", " ").capitalize}** #{v}" }.join("\n")}"
+  end
+
+  # ── Clients, each with the people who work there on its list ──────────────
   harbor = make.call(clients, "Harbor Coffee Co.", status: "active", assignee: team[:ana], tags: "customer",
-                     body: "Three-location roaster refreshing packaging and site.\n\n" \
-                           "- **Contact** Priya Shah\n- **Phone** +1 555 0188\n- **Site** harbor.test")
+                     body: facts.call(
+                       "Three-location roaster refreshing packaging and the site they sell beans through.",
+                       industry: "Specialty coffee · 3 locations · 40 staff",
+                       contact: "Priya Shah, operations", email: "priya@harbor.test", phone: "+1 555 0188",
+                       site: "harbor.test", since: "March 2024", plan: "Retainer — 20 hours a month",
+                       renews: "1 April"
+                     ))
+  [["Priya Shah", "active", "exec", "Operations lead. Signs off on anything that touches the shop floor.",
+    { role: "Head of operations", email: "priya@harbor.test", phone: "+1 555 0188", based: "Portland" }],
+   ["Marcus Hale", "active", "day-to-day", "Runs the webshop day to day and files most of the tickets.",
+    { role: "E-commerce manager", email: "marcus@harbor.test", based: "Portland" }],
+   ["Tess Okonjo", "new", "billing", "Took over invoices in November. Prefers everything in writing.",
+    { role: "Finance", email: "accounts@harbor.test", note: "Invoices by email, net 30" }]].each do |name, st, tag, line, fields|
+    on_list.call(harbor, name, status: st, tags: tag, body: facts.call(line, **fields))
+  end
+
   fieldnote = make.call(clients, "Fieldnote Legal", status: "active", assignee: team[:riley], tags: "customer",
-                        body: "Boutique firm with a calmer new website and intake forms.\n\n- **Contact** Dan Morris")
+                        body: facts.call(
+                          "Boutique firm with a calmer new website and intake forms their paralegals actually use.",
+                          industry: "Legal · 12 staff", contact: "Dan Morris, partner",
+                          email: "dan@fieldnote.test", phone: "+1 555 0144", site: "fieldnote.test",
+                          since: "September 2024", plan: "Project — phase two scoped"
+                        ))
+  [["Dan Morris", "active", "exec", "Partner, and the only person who answers email after six.",
+    { role: "Partner", email: "dan@fieldnote.test", phone: "+1 555 0144" }],
+   ["Alice Chen", "active", "day-to-day", "Paralegal. Tests every intake form change before it goes live.",
+    { role: "Senior paralegal", email: "alice@fieldnote.test" }]].each do |name, st, tag, line, fields|
+    on_list.call(fieldnote, name, status: st, tags: tag, body: facts.call(line, **fields))
+  end
+
   juniper = make.call(clients, "Juniper Clinics", status: "proposal", assignee: team[:ana], tags: "prospect",
-                      body: "Regional clinics evaluating a patient comms overhaul.")
-  make.call(clients, "Atlas Outdoor", status: "lead", tags: "prospect",
-            body: "Inbound lead from the outdoor trade show.")
+                      body: facts.call(
+                        "Regional clinics evaluating a patient comms overhaul. Proposal with them since the 9th.",
+                        industry: "Healthcare · 6 clinics", contact: "Dr. Nadia Rao",
+                        email: "n.rao@juniper.test", site: "juniperclinics.test",
+                        next_step: "Decision at their board meeting", worth: "About 60k over a year"
+                      ))
+  on_list.call(juniper, "Dr. Nadia Rao", status: "new", tags: "exec",
+               body: facts.call("Clinical director, and the person the proposal has to convince.",
+                                role: "Clinical director", email: "n.rao@juniper.test"))
+
   bakery = make.call(clients, "Demo Bakery", status: "onboarding", assignee: team[:riley], tags: "customer",
-                     body: "Neighborhood bakery launching online preorders.")
-  make.call(clients, "Copperline Bikes", status: "paused", assignee: team[:kai], tags: "partner",
-            body: "Paused e-commerce rebuild until spring.")
+                     body: facts.call(
+                       "Neighborhood bakery launching online preorders in time for the holidays.",
+                       industry: "Food · 1 location", contact: "Sam Okafor, owner",
+                       email: "sam@demobakery.test", phone: "+1 555 0171", site: "demobakery.test",
+                       since: "This month", plan: "Project — preorders, then a card reader"
+                     ))
+  [["Sam Okafor", "active", "exec", "Owner. Bakes in the morning, answers email at four.",
+    { role: "Owner", email: "sam@demobakery.test", phone: "+1 555 0171" }],
+   ["Lily Trent", "new", "day-to-day", "Front of house, and the one who will use the preorder screen.",
+    { role: "Counter manager", email: "lily@demobakery.test" }]].each do |name, st, tag, line, fields|
+    on_list.call(bakery, name, status: st, tags: tag, body: facts.call(line, **fields))
+  end
+
+  tidewater = make.call(clients, "Tidewater Dental", status: "active", assignee: team[:kai], tags: "customer",
+                        body: facts.call(
+                          "Two practices sharing one booking system and, until last month, one password.",
+                          industry: "Healthcare · 2 practices", contact: "Dr. Elise Park",
+                          email: "e.park@tidewater.test", phone: "+1 555 0112", site: "tidewaterdental.test",
+                          since: "January 2025", plan: "Retainer — 8 hours a month"
+                        ))
+  [["Dr. Elise Park", "active", "exec", "Principal dentist. Decides, quickly, and expects the same back.",
+    { role: "Principal", email: "e.park@tidewater.test", phone: "+1 555 0112" }],
+   ["Rob Mackie", "active", "billing", "Practice manager across both sites.",
+    { role: "Practice manager", email: "rob@tidewater.test", note: "Invoices monthly, one per practice" }]].each do |name, st, tag, line, fields|
+    on_list.call(tidewater, name, status: st, tags: tag, body: facts.call(line, **fields))
+  end
+
+  copperline = make.call(clients, "Copperline Bikes", status: "paused", assignee: team[:kai], tags: "partner",
+                         body: facts.call(
+                           "E-commerce rebuild paused until spring, at their request — the shop is their winter.",
+                           industry: "Retail · 2 shops", contact: "Jo Vance",
+                           email: "jo@copperline.test", site: "copperline.test",
+                           paused_until: "March", note: "They refer us work; keep the relationship warm"
+                         ))
+  on_list.call(copperline, "Jo Vance", status: "active", tags: "exec",
+               body: facts.call("Owner, and the reason three other clients found us.",
+                                role: "Owner", email: "jo@copperline.test"))
+
+  northside = make.call(clients, "Northside Co-op", status: "churned", tags: "customer",
+                        body: facts.call(
+                          "Left in June when their grant ended. Worth a call when the next funding round lands.",
+                          industry: "Grocery · co-operative", contact: "Hana Ito (no longer there)",
+                          site: "northside.test", was: "Retainer — 10 hours a month",
+                          why_they_left: "Funding, not the work"
+                        ))
+  on_list.call(northside, "Hana Ito", status: "left", tags: "exec",
+               body: facts.call("Was the general manager. Moved to a co-op two towns over.",
+                                role: "General manager, until June", email: "hana@northside.test"))
+
+  make.call(clients, "Atlas Outdoor", status: "lead", tags: "prospect",
+            body: facts.call("Inbound lead from the outdoor trade show. Wants a catalogue site before next season.",
+                             industry: "Outdoor equipment", contact: "Unknown — the form had no name",
+                             email: "hello@atlasoutdoor.test", source: "Trade show, booth 212",
+                             next_step: "Qualify on a call"))
+  make.call(clients, "Marrow & Sons", status: "qualified", assignee: team[:riley], tags: "prospect",
+            body: facts.call("Third-generation hardware shop that wants to stop taking orders on paper.",
+                             industry: "Hardware · 1 shop", contact: "Ben Marrow",
+                             email: "ben@marrowandsons.test", phone: "+1 555 0159",
+                             next_step: "Scope the counter workflow on site"))
+  make.call(clients, "Paper Lantern Press", status: "lead", assignee: team[:ana], tags: "prospect",
+            body: facts.call("Small press after a shop front for their back catalogue.",
+                             industry: "Publishing", contact: "Wren Castellanos",
+                             email: "wren@paperlantern.test", source: "Referred by Copperline Bikes"))
 
   # ── Support, linked to the client who raised it ───────────────────────────
+  # A relation is a link in a description, so the demo writes them that way:
+  # the client's address pasted into the prose relates the two records, and
+  # reads as the client's name on the page.
   tickets = [
-    ["Checkout fails on Safari", harbor, team[:riley], "in_progress", "urgent", "bug"],
-    ["How do I update the opening hours?", harbor, team[:riley], "triage", "normal", "question"],
-    ["Subscription page for beans", harbor, team[:ana], "triage", "high", "feature"],
-    ["Intake form loses attachments", fieldnote, nil, "triage", "high", "bug"],
-    ["Add a second attorney profile", fieldnote, team[:riley], "triage", "low", "question"],
-    ["Patient reminder texts", juniper, nil, "triage", "normal", "feature"],
-    ["Preorder form for holidays", bakery, team[:ana], "blocked", "high", "feature"],
-    ["Reset the admin password", bakery, team[:riley], "resolved", "normal", "question"]
-  ].map.with_index do |(title, client, assignee, status, priority, tags), i|
+    ["Checkout fails on Safari", harbor, team[:riley], "in_progress", "urgent", "bug", "Checkout", "Phone"],
+    ["How do I update the opening hours?", harbor, team[:riley], "triage", "normal", "question", "The site", "Email"],
+    ["Subscription page for beans", harbor, team[:ana], "triage", "high", "feature", "The shop", "Call"],
+    ["Wholesale prices show to everyone", harbor, team[:kai], "blocked", "urgent", "bug", "The shop", "Email"],
+    ["Intake form loses attachments", fieldnote, nil, "triage", "high", "bug", "Intake forms", "Email"],
+    ["Add a second attorney profile", fieldnote, team[:riley], "triage", "low", "question", "The site", "Email"],
+    ["Contact form sends twice", fieldnote, team[:kai], "resolved", "normal", "bug", "The site", "Email"],
+    ["Patient reminder texts", juniper, nil, "triage", "normal", "feature", "Comms", "Call"],
+    ["Preorder form for holidays", bakery, team[:ana], "blocked", "high", "feature", "Preorders", "Call"],
+    ["Reset the admin password", bakery, team[:riley], "resolved", "normal", "question", "Admin", "Phone"],
+    ["Card reader won't pair", bakery, team[:kai], "triage", "high", "question", "Payments", "Phone"],
+    ["Booking slots overlap at both practices", tidewater, team[:kai], "in_progress", "high", "bug", "Bookings", "Email"],
+    ["Export last quarter's appointments", tidewater, team[:ana], "triage", "low", "question", "Bookings", "Email"],
+    ["Winter banner on the shop", copperline, team[:riley], "resolved", "low", "feature", "The shop", "Email"]
+  ].map.with_index do |(title, client, assignee, status, priority, tags, area, channel), i|
     # Due dates spread across this month, so the calendar has something on it.
-    # A relation is a link in a description, so the demo writes them that way:
-    # the client's address pasted into the prose relates the two records, and
-    # reads as the client's name on the page.
     t = make.call(support, title, status:, assignee:, priority:, tags:,
-                  due_on: Date.current.beginning_of_month + (i * 3 + 2),
-                  body: "## What they asked\n#{title} — raised by #{client.link}.\n\n" \
-                        "## Where we are\n- [x] Reproduced or scoped\n- [ ] Fixed or answered\n- [ ] Confirmed with them")
-    ["Reproduce", "Fix or answer", "Confirm with them"].each_with_index { |s, i| t.checklist_items.create!(title: s, position: i, done: i.zero?) }
+                  due_on: Date.current.beginning_of_month + (i * 2 + 1),
+                  body: facts.call("## What they asked\n#{title} — raised by #{client.link}.",
+                                   raised_by: client.title, channel:, affects: area,
+                                   first_seen: (Date.current.beginning_of_month + i).strftime("%-d %B")))
     t
+  end
+  # The ones somebody has broken down carry the steps they were broken into.
+  [0, 4, 8, 11].each do |i|
+    ["Reproduce it", "Fix or answer", "Confirm with them"].each_with_index do |step, n|
+      tickets[i].checklist_items.create!(title: step, position: n, done: n.zero?)
+    end
   end
 
   # ── Engineering, linked to the support record that asked for it ───────────
@@ -97,7 +217,7 @@ ActiveRecord::Base.transaction do
                      body: flow.call(<<~MD))
                        Third-party checkout drops the payment token when Safari blocks third-party
                        storage. Reported as #{tickets[0].link}, and it is the cause behind
-                       #{tickets[6].link} as well.
+                       #{tickets[8].link} as well.
 
                        ## What actually happens
 
@@ -135,11 +255,42 @@ ActiveRecord::Base.transaction do
                        thing to check, and the walkthrough that says so is the one docs record we
                        point people at.
                      MD
-  make.call(engineering, "Build subscription checkout", status: "backlog", assignee: team[:kai], tags: "feature",
-                   body: "Recurring orders for whole beans: plans, pauses and skips.\n\n" \
-                         "Asked for in #{tickets[2].link}.")
+  [["Hold the token in memory for the checkout", "done", "frontend", "Shipped to staging on Tuesday."],
+   ["Add the DNS record for the first-party endpoint", "doing", "infra", "Waiting on the provider's beta to open."],
+   ["Say something on the payment page", "todo", "frontend", "Wording from support, not from us."],
+   ["Test on a real iPhone, not the simulator", "doing", "frontend", "The simulator keeps the old storage behaviour."]
+  ].each { |t, st, tag, line| on_list.call(safari, t, status: st, tags: tag, body: line) }
+
+  subscriptions = make.call(engineering, "Build subscription checkout", status: "backlog", assignee: team[:kai], tags: "feature",
+                            body: facts.call("Recurring orders for whole beans: plans, pauses and skips.\n\nAsked for in #{tickets[2].link}.",
+                                             shape: "Weekly or fortnightly, pause any time",
+                                             depends_on: "The payment provider's subscription API",
+                                             rough_size: "Two weeks, once the Safari work lands"))
+  [["Model plans and pauses", "todo", "backend", nil],
+   ["Checkout flow for a recurring order", "todo", "frontend", nil],
+   ["Dunning emails when a card fails", "todo", "backend", "Nobody enjoys this one."]
+  ].each { |t, st, tag, line| on_list.call(subscriptions, t, status: st, tags: tag, body: line) }
+
   make.call(engineering, "Raise the upload limit to 25 MB", status: "review", assignee: team[:kai], tags: "improvement",
-            body: "Intake forms silently drop files over 10 MB.\n\nReported as #{tickets[3].link}.")
+            body: facts.call("Intake forms silently drop files over 10 MB.\n\nReported as #{tickets[4].link}.",
+                             where: "Attachment storage and the form's own limit",
+                             risk: "Low — the storage takes it already"))
+  make.call(engineering, "Hide wholesale prices from retail customers", status: "in_progress", assignee: team[:ana],
+            priority: "urgent", tags: "bug",
+            body: facts.call("Price lists render for anyone with the link.\n\nReported as #{tickets[3].link}.",
+                             where: "The shop's price table", risk: "High — it is a commercial problem, not a bug"))
+  make.call(engineering, "Fix overlapping booking slots", status: "in_progress", assignee: team[:kai], tags: "bug",
+            body: facts.call("Two practices sharing a calendar can double-book the same chair.\n\nReported as #{tickets[11].link}.",
+                             where: "Booking rules", risk: "Medium"))
+  make.call(engineering, "Stop the contact form sending twice", status: "done", assignee: team[:riley], tags: "bug",
+            body: facts.call("A double submit on slow connections.\n\nReported as #{tickets[6].link}.",
+                             where: "Form handler", fixed_in: "Last week's deploy"))
+  make.call(engineering, "Appointment export as CSV", status: "backlog", assignee: team[:ana], tags: "feature",
+            body: facts.call("A quarter of appointments, as a file their accountant can read.\n\nAsked for in #{tickets[12].link}.",
+                             shape: "One row per appointment, filtered by date"))
+  make.call(engineering, "Seasonal banner, scheduled", status: "review", assignee: team[:riley], tags: "improvement",
+            body: facts.call("A banner with a start and an end date, so nobody has to remember to take it down.\n\nAsked for in #{tickets[13].link}.",
+                             where: "The shop's layout"))
 
   # ── Docs, tagged in Engineering and linked to what they explain ───────────
   make.call(engineering, "Changing your opening hours", tags: "docs",
@@ -148,6 +299,11 @@ ActiveRecord::Base.transaction do
   make.call(engineering, "Troubleshooting failed checkouts", tags: "docs",
             body: "Start with the browser. Safari with cross-site tracking prevention is the usual cause — " \
                   "see #{safari.link} for what is actually going wrong.")
+  make.call(engineering, "Pairing a card reader", tags: "docs",
+            body: facts.call("The reader pairs over Bluetooth, from the till app, not from the phone's settings.",
+                             before_you_start: "The till app updated, and the reader charged",
+                             if_it_fails: "Hold the button for ten seconds and start again") +
+                  "\n\nAsked in #{tickets[10].link}.")
   make.call(engineering, "How we onboard a new client", tags: "docs",
             body: flow.call(<<~MD))
               Five steps, in order. Nobody skips the kickoff call, however small the job looks.
@@ -192,6 +348,8 @@ ActiveRecord::Base.transaction do
   Membership.create!(user: guest, org:, role: "guest", record: harbor)
   tickets[0].comments.create!(org_id: org.id, user: demo, kind: "comment", body: "Priya asked about this on the call — we are on it.")
   tickets[0].comments.create!(org_id: org.id, user: guest, kind: "email_in", body: "Thanks! It's our busiest weekend.", filter_verdict: "pass")
+  tickets[3].comments.create!(org_id: org.id, user: team[:kai], kind: "comment", body: "Blocked until we know which price list is the public one.")
+  tickets[8].comments.create!(org_id: org.id, user: team[:ana], kind: "comment", body: "Sam wants this live by the 15th. Tight but doable.")
 
   ::Record.update_all(assignee_seen_at: Time.current)
 end
@@ -204,8 +362,10 @@ Binders::Actions.run(:assign_record, Current.membership,
                      assignee_id: User.find_by!(email: "kai@example.com").id,
                      comment: "Dan says it happens with PDFs over 10 MB — can you take a look today?")
 
+listed = ::Record.where(parent_id: nil).count
 puts <<~DONE
-  Seeded Northwind Studio: #{::Binder.count} binders, #{::Record.count} records, #{RecordLink.count} links.
+  Seeded Northwind Studio: #{::Binder.count} binders, #{::Record.count} records
+  (#{listed} in the binders, #{::Record.count - listed} on their lists), #{RecordLink.count} links.
   Password for everyone: password123
     demo@example.com      admin
     ana@example.com       team member

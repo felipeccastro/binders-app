@@ -52,7 +52,7 @@
 
     <% if m.admin? %>
       <span class="rail-split" aria-hidden="true"></span>
-      <% going = nested.positive? ? " The #{nested} #{b.child_units(nested)} on its list go with it." : "" %>
+      <% going = nested.positive? ? " Its list of #{nested} #{b.child_units(nested)} goes with it." : "" %>
       <form method="post" action="<%= record.link %>/delete" data-confirm="Delete <%= record.to_label %>?<%= going %> This can't be undone.">
         <%== csrf_field %>
         <button class="rail-btn danger" title="Delete <%= record.to_label %>">

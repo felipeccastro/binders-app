@@ -23,9 +23,14 @@
   --warn: #f5c451;
   --ok: #4ee0a6;
 
+  /* One per kind, because the kind a binder is dealt decides the colour it is
+     drawn in — and two binders drawn the same colour is the one thing that
+     dealing them out is for. `general` used to fall back to the accent, which
+     is the same violet as `work`, so a workspace could hold two of them. */
   --kind-people: #3cf0ff;
   --kind-work: #8b7bff;
   --kind-docs: #ff6bd6;
+  --kind-general: #4ee0a6;
 
   --stage-backlog: #6e7180;
   --stage-todo: #c9cbd3;
@@ -84,6 +89,7 @@
     --kind-people: #0097b2;
     --kind-work: #5b47f5;
     --kind-docs: #d1338f;
+    --kind-general: #0f9e6a;
     --stage-backlog: #a3a5ae;
     --stage-todo: #62646f;
     --stage-progress: #d89a00;
@@ -103,7 +109,7 @@
 [data-kind="people"] { --entity: var(--kind-people); }
 [data-kind="work"] { --entity: var(--kind-work); }
 [data-kind="docs"] { --entity: var(--kind-docs); }
-[data-kind="general"] { --entity: var(--accent); }
+[data-kind="general"] { --entity: var(--kind-general); }
 
 /* ── Base ─────────────────────────────────────────────────────────────── */
 

@@ -174,7 +174,8 @@ class AdminJourneyTest < JourneyTest
     xhr_get "#{clients.link}/new", parent_id: group.id
     assert_includes_text %(<input type="hidden" name="parent_id" value="#{group.id}">)
     assert_includes_text "Add to Harbor Group", "which says where it is going"
-    assert_includes_text %(placeholder="Name this record"), "and doesn't call it another client"
+    assert_includes_text %(placeholder="Name this employee"), "in the binder's word for what a list holds"
+    refute_includes_text %(placeholder="Name this client"), "not another of what the binder lists"
 
     post_form "/actions/create_record", binder_id: clients.id, parent_id: group.id, title: "Harbor Coffee Co."
     follow_redirect!
@@ -184,7 +185,7 @@ class AdminJourneyTest < JourneyTest
 
     get group.link
     assert_includes_text %(href="#{cafe.link}"), "it reads on the record it hangs off"
-    assert_includes_text %(title="1 record on this list")
+    assert_includes_text %(title="1 employee on this list")
 
     get cafe.link
     assert_equal "#{group.link}/r/harbor-coffee-co", cafe.link, "its address says what it hangs off"
@@ -220,7 +221,7 @@ class AdminJourneyTest < JourneyTest
 
     get group.link
     assert_equal 10, html.scan(/class="record-row/).size
-    assert_includes_text "Show all 11 records"
+    assert_includes_text "Show all 11 employees"
 
     get "#{group.link}?list=all"
     assert_equal 11, html.scan(/class="record-row/).size
@@ -228,7 +229,7 @@ class AdminJourneyTest < JourneyTest
 
     # A list is part of the record it is on, and goes with it.
     get group.link
-    assert_includes_text "The 11 records on its list go with it."
+    assert_includes_text "Its list of 11 employees goes with it."
     post_form "#{group.link}/delete"
     assert_nil ::Record.find_by(id: cafe.id), "the list goes with the record it was on"
     assert_equal 0, ::Record.where(parent_id: group.id).count
@@ -295,6 +296,21 @@ class AdminJourneyTest < JourneyTest
     assert_equal 403, last_response.status
     assert_includes_text "already on"
     assert_nil rival.reload.parent_id
+  end
+
+  # The kind a binder is drawn in is dealt out, and a caller that knows says so.
+  # "General" is also the column's default, which used to make a binder that
+  # asked for it look like one that hadn't asked at all.
+  def test_a_binder_is_drawn_in_the_colour_it_asked_for
+    sign_up
+    assert_equal %w[people work general], ::Binder.order(:position).pluck(:kind),
+                 "no two example binders are drawn the same"
+
+    post_form "/actions/create_binder", name: "Suppliers", kind: "general"
+    assert_equal "general", binder("suppliers").kind, "a kind that was asked for stands"
+
+    post_form "/actions/create_binder", name: "Shipments"
+    assert_includes ::Binder::KINDS, binder("shipments").kind, "and one nobody asked for takes the next along"
   end
 
   def test_csv_dropped_on_the_omnibar_offers_an_import

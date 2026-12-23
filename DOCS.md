@@ -36,7 +36,7 @@ Postgres, one stylesheet and one script, no build step. It is small on purpose �
 sudo apt install ruby ruby-sinatra ruby-rackup ruby-webrick ruby-erubi \
   ruby-activerecord ruby-sqlite3 ruby-pg ruby-bcrypt ruby-rack-test ruby-minitest
 
-bin/seed --reset    # a demo workspace: 4 binders, 20 records, 13 links
+bin/seed --reset    # a demo workspace: 3 binders, 55 records (19 of them on lists), 27 links
 bin/server          # http://localhost:4567
 ```
 
@@ -188,10 +188,15 @@ sticks.
 in — its nav link, its rows, its records' pages — so being asked was a question
 with no useful answer. A new binder takes the next colour along
 (`KINDS[binders in the org % 4]`), which keeps them apart on the dashboard
-without anyone choosing. The AI and the example workspaces still name a kind,
-because they know what they are making; `apply_defaults` tells "nobody asked"
-from "asked for general" by whether the attribute was written to at all, since
-the column carries a default of its own.
+without anyone choosing — so there is one colour per kind, `general` included:
+it used to fall back to the accent, which is the violet `work` already uses, and
+two of the four came out the same.
+
+The AI and the example workspace still name a kind, because they know what they
+are making, and a kind that was asked for stands. The writer is what remembers
+being asked: `kind_changed?` can't tell a deliberate "general" from the column's
+own default, which is also "general", so a binder asking for the first colour
+used to get quietly dealt whichever one the rotation was up to.
 
 ### There are no capabilities
 

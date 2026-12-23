@@ -10,20 +10,29 @@ module Binders
   # look at, and so `bin/seed` has somewhere to hang its demo records.
   module Demo
     EXAMPLE_BINDERS = [
+      # A client's list holds the people who work there, which is a different
+      # kind of thing from a client — so the binder says what one is called and
+      # the words it uses. Support says nothing about lists on purpose: a ticket
+      # that is broken into pieces carries no status and no tags on them, which
+      # is what a binder that hasn't set a list up looks like.
       { slug: "clients", name: "Clients", kind: "people",
         description: "Customers and prospects, with the history of your relationship.",
         statuses: "lead, qualified, proposal, onboarding, active, paused, churned",
         tag_options: "prospect, customer, partner",
+        child_unit: "Employee", child_statuses: "new, active, left",
+        child_tag_options: "exec, day-to-day, billing",
         view: "list", visibility: "team" },
       { slug: "support", name: "Support", kind: "work",
         description: "Questions and problems customers bring you.",
         statuses: "triage, in_progress, blocked, resolved",
         tag_options: "question, bug, feature",
         view: "board", visibility: "shared" },
-      { slug: "engineering", name: "Engineering", kind: "work",
+      { slug: "engineering", name: "Engineering", kind: "general",
         description: "Development work, linked to the support records that asked for it.",
         statuses: "backlog, in_progress, review, done",
         tag_options: "feature, bug, improvement, docs",
+        child_unit: "Task", child_statuses: "todo, doing, done",
+        child_tag_options: "frontend, backend, infra",
         view: "board", visibility: "team" }
     ].freeze
 

@@ -302,14 +302,22 @@ class Binder < ApplicationRecord
   def units(count = 2) = unit.pluralize(count)
   def search_text = [Binders::Markdown.plain(description), kind, tag_options, statuses].join(" ")
 
+  # Nobody is asked what kind a binder is, but a caller that knows can say — the
+  # AI, and the example workspace. `kind_changed?` can't tell a deliberate
+  # "general" from the column's own default, which is also "general", so the
+  # writer is what remembers having been told; otherwise a binder asking for the
+  # first colour quietly got whichever one the rotation was up to.
+  def kind=(value)
+    @kind_given = value.present?
+    super
+  end
+
   private
 
   # Defaults are a starting point, not a rule: they fill in only what a new
   # binder didn't say. Clearing a workflow or a capability later has to stick.
   def apply_defaults
-    # The column carries a default of its own, so "nobody asked" is told from
-    # "asked for general" by whether the attribute was written to at all.
-    self.kind = KINDS[::Binder.where(org_id:).count % KINDS.size] if new_record? && !kind_changed?
+    self.kind = KINDS[::Binder.where(org_id:).count % KINDS.size] if new_record? && !@kind_given
     self.view = "list" if view.blank?
   end
 end
