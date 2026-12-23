@@ -1387,6 +1387,26 @@ class TemplateGalleryTest < JourneyTest
     assert_equal 404, last_response.status
   end
 
+  # The AI section asks its own questions, one at a time. Every scene is in the
+  # page and the script only swaps which one shows, so the first one is the
+  # section with no script at all — and each is the shape the product really
+  # answers in, which is the only reason to show it.
+  def test_the_landing_page_asks_the_ai_its_own_questions
+    get "/"
+    assert_includes_text "Send an invite email to all pending clients."
+    assert_equal 5, html.scan(/class="lp-scene"/).size, "a scene per question, all of them server-rendered"
+    assert_equal 4, html.scan(/class="lp-scene" hidden/).size, "and one of them showing"
+
+    assert_includes_text "lp-donut-seg", "a chart block is a donut the server draws, never bars in text"
+    assert_includes_text ">create_record<", "a custom form says which verbs its button runs"
+    assert_includes_text ">invite_guest</span>" , "including the one that sends the invites"
+    assert_includes_text "writes nothing on its own", "which is the claim the section makes"
+    %w[create_record invite_guest].each do |verb|
+      action = Binders::Actions[verb]
+      assert action&.mutating, "#{verb} is a registered verb, which is what a custom form may run"
+    end
+  end
+
   def test_a_record_in_a_preview_opens_on_its_own_page
     get "/"
     assert_includes_text %(<h3 class="lp-template-name">CRM</h3>), "the name carries the card, at heading scale"

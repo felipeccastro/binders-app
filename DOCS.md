@@ -110,7 +110,7 @@ lib/binders/templates.rb   the landing page's examples, previewed in memory
 views/                     ERB, escape-by-default (`<%= %>` escapes, `<%== %>` is raw)
 public/lib.css, lib.js     the application
 public/landing.css, landing.js  the logged-out front door only
-test/journeys_test.rb      37 end-to-end journeys
+test/journeys_test.rb      50 end-to-end journeys
 ```
 
 ### A request
@@ -796,6 +796,23 @@ nothing. A gallery leads every card with the first image attached to the record
 an ordinary attachment whose storage key is the path the app serves it from —
 `public/samples/*.svg`, drawn rather than photographed, one per product. The
 record's own page shows the same picture at the size a page can give it.
+
+**The AI section asks its own questions.** Five of them, typed one at a time
+into a command bar, each answered in the shape the product really answers in —
+prose over the records it was drawn from, a form whose button runs five
+`create_record` steps, a donut the server tallied, a form with nothing in it but
+one button and five `invite_guest` steps, and a single action prefilled. Every
+scene is server-rendered into the page; `landing.js` types, waits, and swaps
+which one is showing, only while the block is on screen, so with no script (or
+with motion turned down) the first scene is the section.
+
+It is held to what the thing does. The assistant has no tool that changes
+anything: it reads, and it renders blocks (§9). Anything that would write
+arrives as a `form`, an `intake` or a `custom_form` — a signed plan of at most
+ten registered actions, bound to the person and run in one transaction when they
+submit it — which is why every scene on the page ends in a button the reader has
+to press, and why the invites are a real claim rather than a nice sentence. The
+chart is a donut because the model is told never to draw one out of text.
 
 **Nothing read** takes saying twice. A preview's records carry an id, so the
 markup and the links are stable — and an id is enough for Active Record to go

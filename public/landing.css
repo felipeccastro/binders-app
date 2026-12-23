@@ -322,6 +322,74 @@ ul { margin: 0; padding: 0; list-style: none; }
 .lp-asks li::before { content: "›"; color: var(--vi); font-size: 1.125rem; line-height: 1; flex: none; }
 .lp-asks li:hover { background: var(--card); }
 .lp-after-asks { margin: 24px 0 0; max-width: 60ch; color: var(--muted); }
+
+/* ── The demo: one question at a time, answered in the shape it takes ──── */
+/*    Every scene is in the page; the script types a question and swaps which
+      one is showing. Without it, the first scene is the section. */
+
+.lp-demo .lp-ask-a { min-height: 452px; }
+@media (max-width: 560px) { .lp-demo .lp-ask-a { min-height: 0; } }
+.lp-demo-typed { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.lp-scene { display: grid; align-content: start; }
+.lp-scene[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .lp-scene[data-in] { animation: lp-scene-in .38s cubic-bezier(.2,.8,.2,1); }
+}
+@keyframes lp-scene-in { from { opacity: 0; translate: 0 8px; } }
+
+/* While it reads, the answer is three dots and a line saying so. */
+.lp-working { display: none; align-items: center; gap: 6px; margin: 0; font: 400 .8125rem/1.6 var(--mono); color: var(--faint); }
+.lp-demo[data-working] .lp-working { display: flex; }
+.lp-demo[data-working] .lp-scene { display: none; }
+.lp-working span {
+  width: 5px; height: 5px; border-radius: 50%; background: var(--vi);
+  animation: lp-dot 1.05s ease-in-out infinite;
+}
+.lp-working span:nth-child(2) { animation-delay: .15s; }
+.lp-working span:nth-child(3) { animation-delay: .3s; margin-right: 5px; }
+@keyframes lp-dot { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+
+.lp-num { font: 400 .75rem var(--mono); text-align: right; }
+.lp-faint { color: var(--faint); }
+
+/* The steps behind one button: the verbs the app already has, in order. */
+.lp-mini-head { margin: 16px 0 8px; font: 500 .6875rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.lp-runs { list-style: none; margin: 0; padding: 0; counter-reset: lp-run; border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); overflow: hidden; }
+.lp-runs li { display: grid; grid-template-columns: 1.25rem max-content 1fr max-content; gap: 12px; align-items: center; padding: 8px 14px; font-size: .8125rem; }
+.lp-runs li + li { border-top: 1px solid var(--rule); }
+.lp-runs li::before { counter-increment: lp-run; content: counter(lp-run); font: 400 .6875rem/1 var(--mono); color: var(--faint); }
+.lp-verb { font: 400 .75rem/1 var(--mono); color: var(--vi); }
+.lp-run-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { .lp-runs li { grid-template-columns: 1.25rem 1fr; } .lp-runs .lp-verb, .lp-runs .lp-num { display: none; } }
+
+/* The chart is the donut the app draws, down to the geometry. */
+.lp-chart { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(16px, 3vw, 34px); }
+.lp-donut { width: 168px; height: 168px; flex: none; }
+.lp-donut-track { stroke: var(--rule); }
+.lp-donut-seg[data-slot="a"] { stroke: var(--vi); }
+.lp-donut-seg[data-slot="b"] { stroke: var(--cy); }
+.lp-donut-seg[data-slot="c"] { stroke: var(--pk); }
+.lp-donut-total { font: 600 1.375rem/1 var(--display); fill: var(--text); }
+.lp-donut-unit { font: 400 .6875rem var(--mono); fill: var(--faint); }
+.lp-legend { display: grid; gap: 8px; min-width: 190px; }
+.lp-legend-row { display: grid; grid-template-columns: 10px 1fr 2.5rem 3rem; gap: 10px; align-items: center; font-size: .875rem; }
+.lp-dot { width: 10px; height: 10px; border-radius: 3px; }
+.lp-legend-row[data-slot="a"] .lp-dot { background: var(--vi); }
+.lp-legend-row[data-slot="b"] .lp-dot { background: var(--cy); }
+.lp-legend-row[data-slot="c"] .lp-dot { background: var(--pk); }
+
+/* A form it filled in: what it would set, and nothing it has set. */
+.lp-fields { display: grid; grid-template-columns: max-content 1fr; gap: 1px 0; background: var(--rule); border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; }
+.lp-field-label, .lp-field-value { background: var(--card); padding: 10px 14px; font-size: .875rem; }
+.lp-field-label { font: 400 .75rem/1.6 var(--mono); color: var(--faint); }
+
+.lp-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; font-size: .8125rem; color: var(--faint); }
+.lp-demo-btn {
+  display: inline-flex; align-items: center; padding: 9px 15px; border-radius: 9px; flex: none;
+  font-size: .8125rem; font-weight: 500; color: #fff;
+  background: linear-gradient(135deg, var(--cy) -40%, var(--vi) 52%, var(--pk) 150%);
+}
 .lp-coda { margin: clamp(36px, 5vw, 52px) 0 0; max-width: 46ch; font-size: clamp(1.0625rem, 1rem + .3vw, 1.25rem); color: var(--text); }
 
 /* ── Growth: the only real sequence on the page ───────────────────────── */

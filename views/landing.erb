@@ -7,6 +7,16 @@
      "Summarize the history of this issue.",
      "Create a follow-up and assign it to Maria."
    ] %>
+<%# What the AI section types, in order. Each one is answered in a different
+    shape, because the product answers in different shapes: prose over records,
+    work waiting to be confirmed, a chart, a form. %>
+<% demo_asks = [
+     ["What problems have we encountered before?", "answer"],
+     ["Generate this month's invoices.", "confirm"],
+     ["Make a chart of clients per type.", "chart"],
+     ["Send an invite email to all pending clients.", "steps"],
+     ["Create a follow-up and assign it to Maria.", "form"]
+   ] %>
 <% stage_icon = {
      "todo" => '<circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
      "progress" => '<circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 3.5a3.5 3.5 0 0 1 0 7z" fill="currentColor"/>',
@@ -98,7 +108,7 @@
           </span>
         </div>
       </div>
-      <p class="lp-demo-note">Ask in plain language. Binders answers, or does the work.</p>
+      <p class="lp-demo-note">Ask in plain language. Binders answers — or fills the work in and waits for you.</p>
 
     </div>
   </section>
@@ -344,43 +354,156 @@ Browser, device, account:</pre>
       <div class="lp-section-intro">
         <p>Ask questions, find information and get things done using natural language.</p>
       </div>
-      <%# One question asked and answered: the reply, then the records it
-          drew the answer from. %>
-      <div class="lp-ask">
+      <%# Four questions, asked and answered — typed one after another, each
+          answered in the shape the answer takes: prose over the records it was
+          drawn from, work done and waiting to be confirmed, a chart, a form
+          filled in. The first scene is the whole thing without the script. %>
+      <div class="lp-ask lp-demo" data-ai-demo="<%= demo_asks.map(&:first).to_json %>">
         <p class="lp-ask-q">
           <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-          <%= asks[2] %>
+          <span class="lp-demo-typed"><%= demo_asks.first.first %></span><span class="lp-caret"></span>
         </p>
         <div class="lp-ask-a">
-          <p class="lp-ask-text">
-            Three times since March, and the same cause each time: the card reader drops its
-            pairing after a terminal firmware update. Re-pairing from terminal settings fixed
-            all three. Bell &amp; Co took longest because the reader had to be returned first.
-          </p>
-          <h3 class="lp-ask-head">From Support <small>3</small></h3>
-          <div class="lp-rows">
-            <% [["Bell &amp; Co — payments dropping", "Priya Shah", "done", "Sep 2"],
-                ["Lumen Studio — terminal won't pair", "Ana Lima", "done", "Jun 18"],
-                ["Harbor Coffee — card reader offline", "Priya Shah", "done", "Mar 4"]].each do |title, meta, stage, when_| %>
-              <div class="lp-row">
-                <span class="lp-row-main">
-                  <strong><%== title %></strong>
-                  <span class="lp-row-meta"><%= meta %></span>
-                </span>
-                <span class="lp-row-side">
-                  <%== pill.(stage, "Done") %>
-                  <small><%= when_ %></small>
-                </span>
-              </div>
-            <% end %>
+          <p class="lp-working" aria-hidden="true"><span></span><span></span><span></span> Reading your binders…</p>
+
+          <%# 1. An answer, and the records it came from. %>
+          <div class="lp-scene">
+            <p class="lp-ask-text">
+              Three times since March, and the same cause each time: the card reader drops its
+              pairing after a terminal firmware update. Re-pairing from terminal settings fixed
+              all three. Bell &amp; Co took longest because the reader had to be returned first.
+            </p>
+            <h3 class="lp-ask-head">From Support <small>3</small></h3>
+            <div class="lp-rows">
+              <% [["Bell &amp; Co — payments dropping", "Priya Shah", "Sep 2"],
+                  ["Lumen Studio — terminal won't pair", "Ana Lima", "Jun 18"],
+                  ["Harbor Coffee — card reader offline", "Priya Shah", "Mar 4"]].each do |title, meta, when_| %>
+                <div class="lp-row">
+                  <span class="lp-row-main">
+                    <strong><%== title %></strong>
+                    <span class="lp-row-meta"><%= meta %></span>
+                  </span>
+                  <span class="lp-row-side">
+                    <%== pill.("done", "Done") %>
+                    <small><%= when_ %></small>
+                  </span>
+                </div>
+              <% end %>
+            </div>
+            <p class="lp-more">Open support →</p>
           </div>
-          <p class="lp-more">Open support →</p>
+
+          <%# 2. The work, as the form it builds to do it: what you confirm, and
+              the steps the button runs — each one a verb the app already has. %>
+          <div class="lp-scene" hidden>
+            <p class="lp-ask-text">
+              Five retainers renew on the 1st, at the rate written on each client's record.
+              Check the month and the terms, and the button does all five.
+            </p>
+            <h3 class="lp-ask-head">Create 5 invoices <small>one form, five steps</small></h3>
+            <div class="lp-fields">
+              <% [["Month", "March 2026"], ["Terms", "Net 30"]].each do |label, value| %>
+                <span class="lp-field-label"><%= label %></span>
+                <span class="lp-field-value"><%= value %></span>
+              <% end %>
+            </div>
+            <p class="lp-mini-head">What the button runs, in order</p>
+            <ol class="lp-runs">
+              <% [["Harbor Coffee Co.", "£2,400"], ["Fieldnote Legal", "£6,800"], ["Lumen Studio", "£3,150"],
+                  ["Tidewater Dental", "£960"], ["Juniper Clinics", "£3,030"]].each_with_index do |(who, amount), i| %>
+                <li><span class="lp-verb">create_record</span><span class="lp-run-what">#<%= 2051 + i %> — <%= who %></span><span class="lp-num"><%= amount %></span></li>
+              <% end %>
+            </ol>
+            <p class="lp-confirm"><span class="lp-demo-btn">Create 5 invoices</span><span>all five, or none of them</span></p>
+          </div>
+
+          <%# 3. A chart, over the same records. %>
+          <div class="lp-scene" hidden>
+            <p class="lp-ask-text">
+              Twenty-two clients, by the tag each one carries — the words your Clients binder
+              was given, not a fixed list of types.
+            </p>
+            <h3 class="lp-ask-head">Clients per type <small>22</small></h3>
+            <%# The same donut the app draws, down to the geometry: the server
+                tallies it, and the model is told never to draw one out of text. %>
+            <% slices = [["Customer", 12, "a"], ["Prospect", 7, "b"], ["Partner", 3, "c"]] %>
+            <% total = slices.sum { _1[1] } %>
+            <% circ = (2 * Math::PI * 54).round(2) %>
+            <% run = 0.0 %>
+            <div class="lp-chart">
+              <svg class="lp-donut" viewBox="0 0 200 200" aria-hidden="true">
+                <g transform="rotate(-90 100 100)">
+                  <circle class="lp-donut-track" cx="100" cy="100" r="54" fill="none" stroke-width="20"></circle>
+                  <% slices.each do |label, n, slot| %>
+                    <% dash = (circ * n / total) - 2 %>
+                    <circle class="lp-donut-seg" data-slot="<%= slot %>" cx="100" cy="100" r="54" fill="none" stroke-width="20"
+                            stroke-dasharray="<%= dash.round(2) %> <%= (circ - dash).round(2) %>"
+                            stroke-dashoffset="<%= -run.round(2) %>"></circle>
+                    <% run += circ * n / total %>
+                  <% end %>
+                </g>
+                <text class="lp-donut-total" x="100" y="100" text-anchor="middle"><%= total %></text>
+                <text class="lp-donut-unit" x="100" y="117" text-anchor="middle">clients</text>
+              </svg>
+              <div class="lp-legend">
+                <% slices.each do |label, n, slot| %>
+                  <span class="lp-legend-row" data-slot="<%= slot %>">
+                    <span class="lp-dot"></span><span><%= label %></span>
+                    <span class="lp-num"><%= n %></span>
+                    <span class="lp-num lp-faint"><%= (100.0 * n / total).round %>%</span>
+                  </span>
+                <% end %>
+              </div>
+            </div>
+            <p class="lp-more">Open the 22 clients →</p>
+          </div>
+
+          <%# 4. Several verbs at once: a form whose button runs each of them,
+              in order, as you. Every invite is a real email. %>
+          <div class="lp-scene" hidden>
+            <p class="lp-ask-text">
+              Five clients sit at <strong>Onboarding</strong> — your Clients binder's word for
+              pending — and each carries an address. One button invites all five, and each of
+              them gets a link to their own records and nothing else.
+            </p>
+            <h3 class="lp-ask-head">Invite 5 guests <small>a form with one button on it</small></h3>
+            <p class="lp-mini-head">What the button runs, in order</p>
+            <ol class="lp-runs">
+              <% [["Harbor Coffee Co.", "priya@harbor.test"], ["Lumen Studio", "marco@lumen.test"],
+                  ["Demo Bakery", "sam@demobakery.test"], ["Marrow &amp; Sons", "ben@marrowandsons.test"],
+                  ["Juniper Clinics", "n.rao@juniper.test"]].each do |who, email| %>
+                <li><span class="lp-verb">invite_guest</span><span class="lp-run-what"><%== who %></span><span class="lp-num lp-faint"><%= email %></span></li>
+              <% end %>
+            </ol>
+            <p class="lp-confirm"><span class="lp-demo-btn">Send 5 invites</span><span>nothing leaves until you press it</span></p>
+          </div>
+
+          <%# 5. A verb, as the form it needs. %>
+          <div class="lp-scene" hidden>
+            <p class="lp-ask-text">
+              A record, filled in and waiting for the word — the binder, the person and the
+              date are already in it.
+            </p>
+            <h3 class="lp-ask-head">Create record <small>Support</small></h3>
+            <div class="lp-fields">
+              <% [["Title", "Follow up on the card reader"], ["Binder", "Support"],
+                  ["Assignee", "Maria Santos"], ["Due", "Friday"], ["Tags", "question"]].each do |label, value| %>
+                <span class="lp-field-label"><%= label %></span>
+                <span class="lp-field-value"><%= value %></span>
+              <% end %>
+            </div>
+            <p class="lp-confirm"><span class="lp-demo-btn">Add to Support</span><span>or change anything in it</span></p>
+          </div>
         </div>
       </div>
 
+      <p class="lp-demo-note">It reads everything you can see and writes nothing on its own. An
+        answer that would change something arrives as a form, a list or a table with a button on
+        it — and the button is yours to press.</p>
+
       <p class="lp-also">Also ask</p>
       <ul class="lp-asks">
-        <% asks.reject.with_index { |_, i| i == 2 }.each do |ask| %>
+        <% asks.reject { |a| demo_asks.any? { |q, _| q == a } }.each do |ask| %>
           <li><%= ask %></li>
         <% end %>
       </ul>
